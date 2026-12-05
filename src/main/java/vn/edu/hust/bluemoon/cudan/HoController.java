@@ -16,16 +16,21 @@ public class HoController {
     private final HoService hoService;
     private final CanHoService canHoService;
     private final NhanKhauService nhanKhauService;
+    private final TamTruService tamTruService;
 
-    public HoController(HoService hoService, CanHoService canHoService, NhanKhauService nhanKhauService) {
+    public HoController(HoService hoService, CanHoService canHoService, NhanKhauService nhanKhauService,
+                        TamTruService tamTruService) {
         this.hoService = hoService;
         this.canHoService = canHoService;
         this.nhanKhauService = nhanKhauService;
+        this.tamTruService = tamTruService;
     }
 
+    /** US-003 AC1, AC2: tìm theo mã hộ, căn hộ hoặc người đại diện. */
     @GetMapping
-    public String danhSach(Model model) {
-        model.addAttribute("dsHo", hoService.danhSach());
+    public String danhSach(@RequestParam(name = "q", required = false) String q, Model model) {
+        model.addAttribute("dsHo", hoService.timKiem(q));
+        model.addAttribute("q", q == null ? "" : q.trim());
         return "ho/danh-sach";
     }
 
@@ -53,6 +58,49 @@ public class HoController {
     @GetMapping("/{id}")
     public String chiTiet(@PathVariable Long id, Model model) {
         return trangChiTiet(id, model, null);
+    }
+
+    /** US-003 AC3 */
+    @GetMapping("/{id}/sua")
+    public String formSua(@PathVariable Long id, Model model) {
+        Ho ho = hoService.lay(id);
+        HoForm f = new HoForm();
+        f.setNguoiDaiDien(ho.getNguoiDaiDien());
+        f.setSoDienThoai(ho.getSoDienThoai());
+        model.addAttribute("form", f);
+        model.addAttribute("ho", ho);
+        return "ho/sua";
+    }
+
+    /** US-003 AC3, AC4 */
+    @PostMapping("/{id}/sua")
+    public String sua(@PathVariable Long id, @ModelAttribute("form") HoForm form, BindingResult br, Model model,
+                      RedirectAttributes ra) {
+        model.addAttribute("ho", hoService.lay(id));
+        if (br.hasErrors()) return "ho/sua";
+        try {
+            Ho ho = hoService.capNhat(id, form);
+            ra.addFlashAttribute("thongBao", "Đã cập nhật hộ " + ho.getMaHo());
+            return "redirect:/ho/" + id;
+        } catch (NghiepVuException e) {
+            LoiForm.ganVao(br, e);
+            return "ho/sua";
+        }
+    }
+
+    /** US-006 */
+    @PostMapping("/{id}/tam-tru")
+    public String ghiTamTru(@PathVariable Long id, @ModelAttribute("tamTruForm") TamTruForm form, BindingResult br,
+                            Principal nguoi, Model model, RedirectAttributes ra) {
+        if (br.hasErrors()) return trangChiTiet(id, model, "tamTru");
+        try {
+            TamTruTamVang t = tamTruService.ghi(id, form, nguoi.getName());
+            ra.addFlashAttribute("thongBao", "Đã ghi " + t.getLoai().getTen().toLowerCase() + ": " + t.getNhanKhau().getHoTen());
+            return "redirect:/ho/" + id;
+        } catch (NghiepVuException e) {
+            LoiForm.ganVao(br, e);
+            return trangChiTiet(id, model, "tamTru");
+        }
     }
 
     /** US-004 */
@@ -100,7 +148,12 @@ public class HoController {
 
     private String trangChiTiet(Long id, Model model, String formDangMo) {
         model.addAttribute("ho", hoService.lay(id));
-        model.addAttribute("dangO", nhanKhauService.dangO(id));
+        var dangO = nhanKhauService.dangO(id);
+        model.addAttribute("dangO", dangO);
+        model.addAttribute("cuTru", tamTruService.trangThaiHomNay(dangO));
+        model.addAttribute("dsTamTru", tamTruService.cuaHo(id));
+        model.addAttribute("loaiTamTru", LoaiTamTru.values());
+        if (!model.containsAttribute("tamTruForm")) model.addAttribute("tamTruForm", new TamTruForm());
         model.addAttribute("lichSu", nhanKhauService.lichSu(id));
         if (!model.containsAttribute("themForm")) model.addAttribute("themForm", new NhanKhauForm());
         if (!model.containsAttribute("denForm")) model.addAttribute("denForm", new NhanKhauForm());

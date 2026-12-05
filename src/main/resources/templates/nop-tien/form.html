@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Ghi nộp tiền')}"></head>
+<body>
+<nav th:replace="~{fragments/layout :: nav}"></nav>
+<main>
+    <h1>Ghi nộp tiền</h1>
+    <div class="the">
+        <div class="tong">
+            <div><span class="nho">Hộ</span><strong th:text="${phaiThu.ho.maHo} + ' – ' + ${phaiThu.ho.nguoiDaiDien}"></strong></div>
+            <div><span class="nho">Khoản, kỳ</span><strong th:text="${phaiThu.kyThu.ten}"></strong></div>
+            <div><span class="nho">Phải thu</span><strong th:text="${@dinhDang.tien(phaiThu.soPhaiThu)}"></strong></div>
+            <div><span class="nho">Đã thu</span><strong th:text="${@dinhDang.tien(phaiThu.soDaThu)}"></strong></div>
+            <div><span class="nho">Còn thiếu</span><strong th:text="${@dinhDang.tien(phaiThu.soConThieu)}"></strong></div>
+        </div>
+    </div>
+    <form class="the" th:object="${form}" th:action="@{/nop-tien}" method="post" id="form-nop">
+        <div class="bao xau" th:if="${#fields.hasGlobalErrors()}" th:each="e : ${#fields.globalErrors()}" th:text="${e}"></div>
+        <input type="hidden" th:field="*{khoanPhaiThuId}">
+        <input type="hidden" th:field="*{maPhien}">
+        <div class="luoi">
+            <div>
+                <label for="soTien">Số tiền nộp (đồng) *</label>
+                <input th:field="*{soTien}" th:errorclass="co-loi" inputmode="numeric" placeholder="VD: 500.000" autofocus>
+                <div class="loi-truong" th:if="${#fields.hasErrors('soTien')}" th:errors="*{soTien}"></div>
+            </div>
+            <div>
+                <label for="nguoiNop">Người nộp</label>
+                <input th:field="*{nguoiNop}" th:errorclass="co-loi">
+                <div class="loi-truong" th:if="${#fields.hasErrors('nguoiNop')}" th:errors="*{nguoiNop}"></div>
+            </div>
+            <div>
+                <label for="ghiChu">Ghi chú</label>
+                <input th:field="*{ghiChu}" th:errorclass="co-loi" placeholder="VD: tiền mặt, chuyển khoản">
+                <div class="loi-truong" th:if="${#fields.hasErrors('ghiChu')}" th:errors="*{ghiChu}"></div>
+            </div>
+        </div>
+        <div class="hanh-dong">
+            <button type="submit" id="nut-luu">Lưu lần nộp</button>
+            <a class="nut phu" th:href="@{/ky-thu/{id}(id=${phaiThu.kyThu.id})}">Hủy</a>
+        </div>
+        <p class="nho">Bấm lưu nhiều lần hoặc tải lại trang cũng chỉ ghi một lần nộp.</p>
+    </form>
+    <h2>Các lần đã nộp cho khoản này</h2>
+    <div th:replace="~{fragments/lan-nop :: bang(${dsLanNop})}"></div>
+    <script>
+        // chặn bấm hai lần ở phía trình duyệt; phía máy chủ vẫn chống ghi trùng bằng mã phiên
+        var nut = document.getElementById('nut-luu');
+        document.getElementById('form-nop').addEventListener('submit', function () { nut.disabled = true; });
+        // quay lại trang bằng nút Back: mở lại nút để thử lưu lại; máy chủ nhận ra cùng mã phiên và không ghi thêm
+        window.addEventListener('pageshow', function () { nut.disabled = false; });
+    </script>
+</main>
+</body>
+</html>

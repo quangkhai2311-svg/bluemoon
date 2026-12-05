@@ -1,0 +1,70 @@
+package vn.edu.hust.bluemoon.thuphi;
+
+import jakarta.persistence.*;
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+
+/** US-009: một kỳ (tháng) của một khoản thu bắt buộc. Đơn giá được chụp lại lúc lập kỳ. */
+@Entity
+@Table(name = "ky_thu", uniqueConstraints = @UniqueConstraint(name = "uk_ky_thu", columnNames = {"khoan_thu_id", "nam", "thang"}))
+public class KyThu {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    @ManyToOne(optional = false, fetch = FetchType.EAGER)
+    @JoinColumn(name = "khoan_thu_id", nullable = false)
+    private KhoanThu khoanThu;
+
+    @Column(nullable = false)
+    private int nam;
+
+    @Column(nullable = false)
+    private int thang;
+
+    @Column(name = "don_gia", nullable = false, precision = 15, scale = 2)
+    private BigDecimal donGia;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "cach_tinh", nullable = false, length = 20)
+    private CachTinh cachTinh;
+
+    @Column(name = "han_nop")
+    private LocalDate hanNop;
+
+    @Column(name = "nguoi_lap", nullable = false, length = 50)
+    private String nguoiLap;
+
+    @Column(name = "thoi_diem_lap", nullable = false)
+    private LocalDateTime thoiDiemLap;
+
+    protected KyThu() {
+    }
+
+    public KyThu(KhoanThu khoanThu, int nam, int thang, LocalDate hanNop, String nguoiLap, LocalDateTime thoiDiemLap) {
+        this.khoanThu = khoanThu;
+        this.nam = nam;
+        this.thang = thang;
+        this.donGia = khoanThu.getDonGia();
+        this.cachTinh = khoanThu.getCachTinh();
+        this.hanNop = hanNop;
+        this.nguoiLap = nguoiLap;
+        this.thoiDiemLap = thoiDiemLap;
+    }
+
+    public Long getId() { return id; }
+    public KhoanThu getKhoanThu() { return khoanThu; }
+    public int getNam() { return nam; }
+    public int getThang() { return thang; }
+    public BigDecimal getDonGia() { return donGia; }
+    public CachTinh getCachTinh() { return cachTinh; }
+    public LocalDate getHanNop() { return hanNop; }
+    public String getNguoiLap() { return nguoiLap; }
+    public LocalDateTime getThoiDiemLap() { return thoiDiemLap; }
+
+    public String getTenKy() { return "Tháng %02d/%d".formatted(thang, nam); }
+
+    public String getTen() { return khoanThu.getTenKhoanThu() + " – " + getTenKy(); }
+}

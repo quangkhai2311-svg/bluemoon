@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<body>
+<!-- Bảng lần nộp (US-010 AC3: hộ, khoản, kỳ, số tiền, người thu, thời điểm) -->
+<table th:fragment="bang(ds)">
+    <thead><tr><th>Thời điểm</th><th>Hộ</th><th>Khoản</th><th>Kỳ</th><th class="so">Số tiền</th><th>Người nộp</th><th>Người thu</th><th>Ghi chú</th></tr></thead>
+    <tbody>
+    <tr th:each="l : ${ds}">
+        <td><a th:href="@{/nop-tien/{id}(id=${l.id})}" th:text="${#temporals.format(l.thoiDiem, 'dd/MM/yyyy HH:mm:ss')}"></a></td>
+        <td th:text="${l.khoanPhaiThu.ho.maHo}"></td>
+        <td th:text="${l.khoanPhaiThu.kyThu.khoanThu.tenKhoanThu}"></td>
+        <td th:text="${l.khoanPhaiThu.kyThu.tenKy}"></td>
+        <td class="so" th:text="${@dinhDang.tien(l.soTien)}"></td>
+        <td th:text="${l.nguoiNop}"></td>
+        <td th:text="${l.nguoiThu}"></td>
+        <td th:text="${l.ghiChu}"></td>
+    </tr>
+    <tr th:if="${ds.isEmpty()}"><td colspan="8" class="nho">Chưa có lần nộp nào.</td></tr>
+    </tbody>
+</table>
+</body>
+</html>

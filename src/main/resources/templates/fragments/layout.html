@@ -12,6 +12,8 @@
     <a th:href="@{/}">Trang chủ</a>
     <a th:if="${quyen.contains('XEM_CU_DAN')}" th:href="@{/can-ho}">Căn hộ</a>
     <a th:if="${quyen.contains('XEM_CU_DAN')}" th:href="@{/ho}">Hộ, nhân khẩu</a>
+    <a th:if="${quyen.contains('XEM_THU_PHI')}" th:href="@{/khoan-thu}">Khoản thu</a>
+    <a th:if="${quyen.contains('XEM_THU_PHI')}" th:href="@{/nop-tien}">Nộp tiền</a>
     <a th:if="${quyen.contains('QUAN_TRI_TAI_KHOAN')}" th:href="@{/tai-khoan}">Tài khoản</a>
     <span class="phai">
         <span th:text="${tenNguoiDung}">admin</span>
@@ -20,6 +22,7 @@
 </nav>
 <div th:fragment="bao">
     <div class="bao tot" th:if="${thongBao}" th:text="${thongBao}"></div>
+    <div class="bao canh" th:if="${canhBao}" th:text="${canhBao}"></div>
     <div class="bao xau" th:if="${loi}" th:text="${loi}"></div>
 </div>
 </body>

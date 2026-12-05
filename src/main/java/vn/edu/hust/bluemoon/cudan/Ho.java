@@ -44,4 +44,10 @@ public class Ho {
     public String getNguoiDaiDien() { return nguoiDaiDien; }
     public String getSoDienThoai() { return soDienThoai; }
     public LocalDate getNgayLap() { return ngayLap; }
+
+    /** US-003: mã hộ và căn hộ không sửa vì các kỳ thu đã lập tham chiếu tới. */
+    void capNhat(String nguoiDaiDien, String soDienThoai) {
+        this.nguoiDaiDien = nguoiDaiDien;
+        this.soDienThoai = soDienThoai;
+    }
 }

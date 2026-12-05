@@ -10,6 +10,9 @@ import vn.edu.hust.bluemoon.cudan.HoRepository;
 import vn.edu.hust.bluemoon.cudan.NhanKhauRepository;
 import vn.edu.hust.bluemoon.cudan.TrangThaiCuTru;
 import vn.edu.hust.bluemoon.taikhoan.TaiKhoanRepository;
+import vn.edu.hust.bluemoon.thuphi.KhoanPhaiThuRepository;
+import vn.edu.hust.bluemoon.thuphi.KhoanThuRepository;
+import vn.edu.hust.bluemoon.thuphi.LanNopRepository;
 
 /** Dữ liệu demo phải nạp được qua đúng các quy tắc nghiệp vụ, không lỗi. */
 @SpringBootTest(properties = {"bluemoon.du-lieu-mau=true",
@@ -20,6 +23,9 @@ class DuLieuMauTest {
     @Autowired HoRepository hoRepo;
     @Autowired NhanKhauRepository nhanKhauRepo;
     @Autowired TaiKhoanRepository taiKhoanRepo;
+    @Autowired KhoanThuRepository khoanThuRepo;
+    @Autowired KhoanPhaiThuRepository phaiThuRepo;
+    @Autowired LanNopRepository lanNopRepo;
 
     @Test
     void napDuDuLieuMau() {
@@ -27,6 +33,9 @@ class DuLieuMauTest {
         assertThat(hoRepo.count()).isEqualTo(6);
         assertThat(nhanKhauRepo.count()).isEqualTo(14);
         assertThat(nhanKhauRepo.findAll()).filteredOn(n -> n.getTrangThai() == TrangThaiCuTru.DA_CHUYEN_DI).hasSize(1);
-        assertThat(taiKhoanRepo.count()).isEqualTo(4);
+        assertThat(taiKhoanRepo.count()).isEqualTo(5);
+        assertThat(khoanThuRepo.count()).isEqualTo(3);
+        assertThat(phaiThuRepo.count()).isEqualTo(12); // 2 khoản bắt buộc × 6 hộ
+        assertThat(lanNopRepo.count()).isEqualTo(3);
     }
 }

@@ -37,3 +37,15 @@ details summary { cursor: pointer; font-weight: 600; color: var(--xanh); }
 .the-trang-chu { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; }
 .the-trang-chu a { display: block; background: #fff; border: 1px solid var(--vien); border-radius: 8px; padding: 18px; text-decoration: none; color: var(--chu); }
 .the-trang-chu a strong { color: var(--xanh); display: block; margin-bottom: 4px; }
+.bao.canh { background: #fff4d6; color: #7a5300; }
+.nhan { display: inline-block; padding: 1px 8px; border-radius: 10px; font-size: 13px; background: #eef1f4; color: #3c4650; }
+.nhan.xanh { background: #e3f4e6; color: var(--xanh-la); }
+.nhan.do { background: #fbe4e2; color: var(--do); }
+.nhan.vang { background: #fff4d6; color: #7a5300; }
+.tim { display: flex; gap: 8px; margin-bottom: 14px; max-width: 560px; }
+.tim input { flex: 1; }
+.tong { display: flex; gap: 24px; flex-wrap: wrap; }
+.tong div strong { display: block; font-size: 18px; }
+tr.tong-dong td { font-weight: 600; background: #f5f7f9; }
+textarea { width: 100%; padding: 7px 9px; border: 1px solid var(--vien); border-radius: 6px; font: inherit; }
+@media print { nav.thanh, .khong-in { display: none; } body { background: #fff; } .the { border: 0; } }

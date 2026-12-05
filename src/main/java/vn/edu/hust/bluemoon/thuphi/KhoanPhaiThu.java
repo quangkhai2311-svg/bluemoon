@@ -1,0 +1,89 @@
+package vn.edu.hust.bluemoon.thuphi;
+
+import jakarta.persistence.*;
+import java.math.BigDecimal;
+import vn.edu.hust.bluemoon.cudan.Ho;
+
+/**
+ * Số một hộ phải nộp trong một kỳ. Mỗi hộ chỉ có một dòng trong mỗi kỳ (US-009 AC2).
+ * Diện tích được chụp lại lúc lập, nên sửa diện tích căn hộ sau đó không làm đổi kỳ đã lập (US-001 AC3).
+ */
+@Entity
+@Table(name = "khoan_phai_thu", uniqueConstraints = @UniqueConstraint(name = "uk_phai_thu_ky_ho", columnNames = {"ky_thu_id", "ho_id"}))
+public class KhoanPhaiThu {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    @ManyToOne(optional = false, fetch = FetchType.EAGER)
+    @JoinColumn(name = "ky_thu_id", nullable = false)
+    private KyThu kyThu;
+
+    @ManyToOne(optional = false, fetch = FetchType.EAGER)
+    @JoinColumn(name = "ho_id", nullable = false)
+    private Ho ho;
+
+    @Column(name = "dien_tich", precision = 8, scale = 2)
+    private BigDecimal dienTich;
+
+    /** Null khi chưa lập được (US-009 AC3: không ghi 0 đ). */
+    @Column(name = "so_phai_thu", precision = 15)
+    private BigDecimal soPhaiThu;
+
+    @Column(name = "so_da_thu", nullable = false, precision = 15)
+    private BigDecimal soDaThu = BigDecimal.ZERO;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "trang_thai", nullable = false, length = 20)
+    private TrangThaiPhaiThu trangThai;
+
+    @Column(name = "ly_do", length = 255)
+    private String lyDo;
+
+    protected KhoanPhaiThu() {
+    }
+
+    KhoanPhaiThu(KyThu kyThu, Ho ho) {
+        this.kyThu = kyThu;
+        this.ho = ho;
+    }
+
+    public Long getId() { return id; }
+    public KyThu getKyThu() { return kyThu; }
+    public Ho getHo() { return ho; }
+    public BigDecimal getDienTich() { return dienTich; }
+    public BigDecimal getSoPhaiThu() { return soPhaiThu; }
+    public BigDecimal getSoDaThu() { return soDaThu; }
+    public TrangThaiPhaiThu getTrangThai() { return trangThai; }
+    public String getLyDo() { return lyDo; }
+
+    public boolean isDaLap() { return trangThai == TrangThaiPhaiThu.DA_LAP; }
+
+    /** Null khi chưa lập được. */
+    public BigDecimal getSoConThieu() {
+        return soPhaiThu == null ? null : soPhaiThu.subtract(soDaThu);
+    }
+
+    public boolean isDaNopDu() {
+        return isDaLap() && getSoConThieu().signum() <= 0;
+    }
+
+    void daLap(BigDecimal dienTich, BigDecimal soPhaiThu) {
+        this.dienTich = dienTich;
+        this.soPhaiThu = soPhaiThu;
+        this.trangThai = TrangThaiPhaiThu.DA_LAP;
+        this.lyDo = null;
+    }
+
+    void chuaLapDuoc(String lyDo) {
+        this.dienTich = null;
+        this.soPhaiThu = null;
+        this.trangThai = TrangThaiPhaiThu.CHUA_LAP_DUOC;
+        this.lyDo = lyDo;
+    }
+
+    void ghiNhan(BigDecimal soTien) {
+        this.soDaThu = this.soDaThu.add(soTien);
+    }
+}

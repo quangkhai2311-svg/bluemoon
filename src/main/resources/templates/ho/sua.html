@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Sửa hộ ' + ${ho.maHo})}"></head>
+<body>
+<nav th:replace="~{fragments/layout :: nav}"></nav>
+<main>
+    <h1 th:text="'Sửa hộ ' + ${ho.maHo}">Sửa hộ</h1>
+    <form class="the" th:object="${form}" th:action="@{/ho/{id}/sua(id=${ho.id})}" method="post">
+        <div class="bao xau" th:if="${#fields.hasGlobalErrors()}" th:each="e : ${#fields.globalErrors()}" th:text="${e}"></div>
+        <div class="luoi">
+            <div>
+                <label>Mã hộ</label>
+                <input th:value="${ho.maHo}" disabled>
+            </div>
+            <div>
+                <label>Căn hộ</label>
+                <input th:value="${ho.canHo.maCanHo} + ' (' + ${ho.canHo.dienTich} + ' m²)'" disabled>
+            </div>
+            <div>
+                <label for="nguoiDaiDien">Người đại diện *</label>
+                <input th:field="*{nguoiDaiDien}" th:errorclass="co-loi">
+                <div class="loi-truong" th:if="${#fields.hasErrors('nguoiDaiDien')}" th:errors="*{nguoiDaiDien}"></div>
+            </div>
+            <div>
+                <label for="soDienThoai">Điện thoại</label>
+                <input th:field="*{soDienThoai}" th:errorclass="co-loi">
+                <div class="loi-truong" th:if="${#fields.hasErrors('soDienThoai')}" th:errors="*{soDienThoai}"></div>
+            </div>
+        </div>
+        <p class="nho">Mã hộ và căn hộ không sửa được vì các kỳ thu đã lập dựa trên chúng.</p>
+        <div class="hanh-dong">
+            <button type="submit">Lưu</button>
+            <a class="nut phu" th:href="@{/ho/{id}(id=${ho.id})}">Hủy</a>
+        </div>
+    </form>
+</main>
+</body>
+</html>

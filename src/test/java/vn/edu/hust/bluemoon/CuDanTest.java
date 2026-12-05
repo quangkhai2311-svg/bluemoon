@@ -13,7 +13,7 @@ import org.springframework.transaction.annotation.Transactional;
 import vn.edu.hust.bluemoon.chung.NghiepVuException;
 import vn.edu.hust.bluemoon.cudan.*;
 
-/** Kiểm thử theo tiêu chí chấp nhận (AC) của US-001, US-002, US-004, US-005. */
+/** Kiểm thử theo tiêu chí chấp nhận (AC) của US-001 … US-006. US-001 AC3 phần kỳ thu nằm ở ThuPhiTest. */
 @SpringBootTest
 @Transactional
 class CuDanTest {
@@ -24,6 +24,7 @@ class CuDanTest {
     @Autowired CanHoService canHoService;
     @Autowired HoService hoService;
     @Autowired NhanKhauService nhanKhauService;
+    @Autowired TamTruService tamTruService;
 
     static CanHoForm canHo(String ma, String dienTich) {
         CanHoForm f = new CanHoForm();
@@ -244,6 +245,125 @@ class CuDanTest {
             assertThatThrownBy(() -> nhanKhauService.chuyenDi(h.getId(), nk.getId(), chuyenDi("2026-02-30"), "canbo"))
                     .isInstanceOf(NghiepVuException.class);
             assertThat(nhanKhauService.dangO(h.getId())).hasSize(1);
+        }
+    }
+
+    @Nested
+    class US003_TimSuaHo {
+
+        @Test
+        void AC1_timTheoMaHoHoacCanHo() {
+            taoHo("A1203", "H001");
+            taoHo("B0705", "H002");
+            assertThat(hoService.timKiem("h002")).extracting(Ho::getMaHo).containsExactly("H002");
+            assertThat(hoService.timKiem("a1203")).extracting(Ho::getMaHo).containsExactly("H001");
+            assertThat(hoService.timKiem("  ")).hasSize(2);
+        }
+
+        @Test
+        void AC2_khongKhopThiDanhSachRong() {
+            taoHo("A1203", "H001");
+            assertThat(hoService.timKiem("H999")).isEmpty();
+            // ký tự đặc biệt của LIKE được hiểu đúng nghĩa đen, không khớp tất cả
+            assertThat(hoService.timKiem("%")).isEmpty();
+            assertThat(hoService.timKiem("_")).isEmpty();
+        }
+
+        @Test
+        void AC3_suaNguoiDaiDien() {
+            Ho h = taoHo("A1203", "H001");
+            HoForm f = new HoForm();
+            f.setNguoiDaiDien("Trần Thị Bình");
+            f.setSoDienThoai("0912 345 678");
+            hoService.capNhat(h.getId(), f);
+            Ho sau = hoService.lay(h.getId());
+            assertThat(sau.getNguoiDaiDien()).isEqualTo("Trần Thị Bình");
+            assertThat(sau.getSoDienThoai()).isEqualTo("0912 345 678");
+            assertThat(sau.getMaHo()).isEqualTo("H001");
+        }
+
+        @Test
+        void AC4_xoaTrongTruongBatBuocThiTuChoiGiuDuLieuCu() {
+            Ho h = taoHo("A1203", "H001");
+            HoForm f = new HoForm();
+            f.setNguoiDaiDien("   ");
+            f.setSoDienThoai("0999 999 999");
+            assertThatThrownBy(() -> hoService.capNhat(h.getId(), f))
+                    .isInstanceOf(NghiepVuException.class).hasMessageContaining("người đại diện");
+            Ho sau = hoService.lay(h.getId());
+            assertThat(sau.getNguoiDaiDien()).isEqualTo("Nguyễn Văn An");
+            assertThat(sau.getSoDienThoai()).isNull();
+        }
+    }
+
+    @Nested
+    class US006_TamTruTamVang {
+
+        NhanKhau nk;
+        Ho h;
+
+        @org.junit.jupiter.api.BeforeEach
+        void taoNhanKhau() {
+            h = taoHo("A1203", "H001");
+            nk = nhanKhauService.them(h.getId(), nhanKhau("NK001", "Nguyễn Văn An", "1980-05-20"), "canbo");
+        }
+
+        TamTruForm dot(LoaiTamTru loai, String tu, String den) {
+            TamTruForm f = new TamTruForm();
+            f.setNhanKhauId(nk.getId());
+            f.setLoai(loai);
+            f.setTuNgay(tu);
+            f.setDenNgay(den);
+            return f;
+        }
+
+        @Test
+        void AC1_trongKhoangThiHienTamTru() {
+            tamTruService.ghi(h.getId(), dot(LoaiTamTru.TAM_TRU, "2026-12-01", "2027-05-31"), "canbo");
+            assertThat(tamTruService.trangThai(nk.getId(), LocalDate.of(2026, 12, 1))).startsWith("Tạm trú");
+            assertThat(tamTruService.trangThai(nk.getId(), LocalDate.of(2027, 5, 31))).isEqualTo("Tạm trú đến 31/05/2027");
+            assertThat(tamTruService.trangThai(nk.getId(), LocalDate.of(2026, 11, 30))).isEqualTo(TamTruService.THUONG_TRU);
+            // hết hạn thì nhắc gia hạn hoặc ghi chuyển đi
+            assertThat(tamTruService.trangThai(nk.getId(), LocalDate.of(2027, 6, 1))).isEqualTo("Hết hạn tạm trú từ 01/06/2027");
+        }
+
+        @Test
+        void AC2_tamVangVanThuocHoCu() {
+            tamTruService.ghi(h.getId(), dot(LoaiTamTru.TAM_VANG, "2026-12-10", "2027-01-10"), "canbo");
+            assertThat(tamTruService.trangThai(nk.getId(), LocalDate.of(2026, 12, 25))).isEqualTo("Tạm vắng đến 10/01/2027");
+            assertThat(nhanKhauService.dangO(h.getId())).extracting(NhanKhau::getMaNhanKhau).containsExactly("NK001");
+            assertThat(tamTruService.trangThai(nk.getId(), LocalDate.of(2027, 1, 11))).isEqualTo(TamTruService.THUONG_TRU);
+        }
+
+        @Test
+        void AC3_ngayKetThucTruocNgayBatDauThiTuChoi() {
+            assertThatThrownBy(() -> tamTruService.ghi(h.getId(), dot(LoaiTamTru.TAM_VANG, "2026-12-10", "2026-12-09"), "canbo"))
+                    .isInstanceOf(NghiepVuException.class).hasMessageContaining("Ngày kết thúc");
+            assertThat(tamTruService.cuaHo(h.getId())).isEmpty();
+        }
+
+        @Test
+        void tuChoiThieuNgayHoacNgayKhongTonTai() {
+            assertThatThrownBy(() -> tamTruService.ghi(h.getId(), dot(LoaiTamTru.TAM_TRU, "2026-12-01", ""), "canbo"))
+                    .isInstanceOf(NghiepVuException.class).hasMessageContaining("ngày kết thúc");
+            assertThatThrownBy(() -> tamTruService.ghi(h.getId(), dot(LoaiTamTru.TAM_TRU, "2026-02-30", "2026-12-01"), "canbo"))
+                    .isInstanceOf(NghiepVuException.class).hasMessageContaining("không tồn tại");
+        }
+
+        @Test
+        void tuChoiHaiDotTrungThoiGian() {
+            tamTruService.ghi(h.getId(), dot(LoaiTamTru.TAM_VANG, "2026-12-10", "2027-01-10"), "canbo");
+            assertThatThrownBy(() -> tamTruService.ghi(h.getId(), dot(LoaiTamTru.TAM_TRU, "2027-01-10", "2027-02-10"), "canbo"))
+                    .isInstanceOf(NghiepVuException.class).hasMessageContaining("Trùng thời gian");
+            tamTruService.ghi(h.getId(), dot(LoaiTamTru.TAM_VANG, "2027-01-11", "2027-02-10"), "canbo");
+            assertThat(tamTruService.cuaHo(h.getId())).hasSize(2);
+        }
+
+        @Test
+        void nguoiDaChuyenDiKhongGhiDuoc() {
+            nhanKhauService.chuyenDi(h.getId(), nk.getId(), chuyenDi(HOM_NAY), "canbo");
+            assertThatThrownBy(() -> tamTruService.ghi(h.getId(), dot(LoaiTamTru.TAM_VANG, "2026-12-10", "2027-01-10"), "canbo"))
+                    .isInstanceOf(NghiepVuException.class).hasMessageContaining("không còn ở");
         }
     }
 }

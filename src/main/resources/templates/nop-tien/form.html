@@ -45,9 +45,10 @@
     <div th:replace="~{fragments/lan-nop :: bang(${dsLanNop})}"></div>
     <script>
         // chặn bấm hai lần ở phía trình duyệt; phía máy chủ vẫn chống ghi trùng bằng mã phiên
-        document.getElementById('form-nop').addEventListener('submit', function () {
-            document.getElementById('nut-luu').disabled = true;
-        });
+        var nut = document.getElementById('nut-luu');
+        document.getElementById('form-nop').addEventListener('submit', function () { nut.disabled = true; });
+        // quay lại trang bằng nút Back: mở lại nút để thử lưu lại; máy chủ nhận ra cùng mã phiên và không ghi thêm
+        window.addEventListener('pageshow', function () { nut.disabled = false; });
     </script>
 </main>
 </body>

@@ -24,7 +24,11 @@ Nhấp đúp `chay-bluemoon.bat` (hoặc `chay-demo.bat`), đợi cửa sổ đe
 Tài khoản quản trị tạo ở lần chạy đầu: `admin` / `admin12345`. **Đăng nhập rồi tạo tài khoản cho từng thành viên BQT; không dùng chung tài khoản admin.**
 Muốn đặt mật khẩu admin khác ngay từ đầu: trước lần chạy đầu, chạy lệnh `setx BLUEMOON_ADMIN_PASSWORD "mật-khẩu-mới"` rồi mở lại cửa sổ.
 
-Bản demo có thêm các tài khoản `canbo` (cán bộ cư dân), `xem` (chỉ xem), `thuquy` (thủ quỹ), mật khẩu `matkhau123`.
+Bản demo có thêm các tài khoản `canbo` (cán bộ cư dân), `canbothu` (cán bộ thu phí), `thuquy` (thủ quỹ), `xem` (chỉ xem), mật khẩu `matkhau123`.
+Muốn nạp lại dữ liệu demo từ đầu: tắt phần mềm, xóa thư mục `data\demo`, chạy lại `chay-demo.bat`.
+
+Khi dùng thật, quản trị viên tạo tài khoản theo vai trò: **Cán bộ thu phí** tạo khoản thu và lập kỳ; **Thủ quỹ** ghi nhận tiền nộp.
+Hai việc này nên giao cho hai người khác nhau.
 
 ## 4. Dùng MySQL (khuyến nghị khi dùng thật)
 

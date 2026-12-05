@@ -15,6 +15,7 @@ import vn.edu.hust.bluemoon.taikhoan.TaiKhoanForm;
 import vn.edu.hust.bluemoon.taikhoan.TaiKhoanRepository;
 import vn.edu.hust.bluemoon.taikhoan.TaiKhoanService;
 import vn.edu.hust.bluemoon.taikhoan.VaiTro;
+import vn.edu.hust.bluemoon.thuphi.*;
 
 /**
  * Dữ liệu giả lập cho buổi demo (profile "demo"). Chỉ nạp khi CSDL chưa có căn hộ nào.
@@ -34,15 +35,25 @@ public class DuLieuMau implements ApplicationRunner {
     private final NhanKhauService nhanKhauService;
     private final TaiKhoanService taiKhoanService;
     private final TaiKhoanRepository taiKhoanRepo;
+    private final KhoanThuService khoanThuService;
+    private final KyThuService kyThuService;
+    private final NopTienService nopTienService;
+    private final TamTruService tamTruService;
 
     public DuLieuMau(CanHoRepository canHoRepo, CanHoService canHoService, HoService hoService,
-                     NhanKhauService nhanKhauService, TaiKhoanService taiKhoanService, TaiKhoanRepository taiKhoanRepo) {
+                     NhanKhauService nhanKhauService, TaiKhoanService taiKhoanService, TaiKhoanRepository taiKhoanRepo,
+                     KhoanThuService khoanThuService, KyThuService kyThuService, NopTienService nopTienService,
+                     TamTruService tamTruService) {
         this.canHoRepo = canHoRepo;
         this.canHoService = canHoService;
         this.hoService = hoService;
         this.nhanKhauService = nhanKhauService;
         this.taiKhoanService = taiKhoanService;
         this.taiKhoanRepo = taiKhoanRepo;
+        this.khoanThuService = khoanThuService;
+        this.kyThuService = kyThuService;
+        this.nopTienService = nopTienService;
+        this.tamTruService = tamTruService;
     }
 
     @Override
@@ -53,6 +64,7 @@ public class DuLieuMau implements ApplicationRunner {
         taiKhoan("canbo", "Lê Thị Cúc", VaiTro.CAN_BO_CU_DAN);
         taiKhoan("xem", "Phạm Văn Dũng", VaiTro.CHI_XEM);
         taiKhoan("thuquy", "Hoàng Thị Em", VaiTro.THU_QUY);
+        taiKhoan("canbothu", "Đặng Văn Giang", VaiTro.CAN_BO_THU_PHI);
 
         // tầng 2–4, mỗi tầng 4 căn; căn 01 và 04 ở góc nên rộng hơn
         String[] dienTich = {"92.5", "68.0", "68.0", "85.3"};
@@ -130,8 +142,74 @@ public class DuLieuMau implements ApplicationRunner {
         den.setNoiChuyenTu("TP Hải Phòng");
         nhanKhauService.chuyenDen(h4.getId(), den, "canbo");
 
-        log.info("Đã nạp dữ liệu mẫu: {} căn hộ, {} hộ, tài khoản demo canbo / xem / thuquy (mật khẩu {}).",
+        // tạm vắng: con hộ H001 đi học xa trong học kỳ này (vẫn thuộc hộ H001)
+        java.time.LocalDate homNayD = java.time.LocalDate.parse(homNay);
+        Ho h1 = timHo("H001");
+        NhanKhau chau = nhanKhauService.dangO(h1.getId()).stream().filter(n -> n.getMaNhanKhau().equals("NK003")).findFirst().orElseThrow();
+        TamTruForm tv = new TamTruForm();
+        tv.setNhanKhauId(chau.getId());
+        tv.setLoai(LoaiTamTru.TAM_VANG);
+        tv.setTuNgay(homNayD.minusDays(10).toString());
+        tv.setDenNgay(homNayD.plusMonths(3).toString());
+        tv.setDiaDiem("Ký túc xá, TP Hồ Chí Minh");
+        tv.setLyDo("Đi học");
+        tamTruService.ghi(h1.getId(), tv, "canbo");
+
+        napThuPhi(homNayD);
+
+        log.info("Đã nạp dữ liệu mẫu: {} căn hộ, {} hộ, tài khoản demo canbo / xem / thuquy / canbothu (mật khẩu {}).",
                 canHoRepo.count(), dsHo.size(), MAT_KHAU_DEMO);
+    }
+
+    /** Đơn giá là số giả lập; thay bằng đơn giá BQT chốt (rủi ro R-01). */
+    private void napThuPhi(java.time.LocalDate homNay) {
+        KhoanThu pdv = khoanThu("PDV", "Phí dịch vụ", LoaiKhoanThu.BAT_BUOC, CachTinh.THEO_DIEN_TICH, "7.000");
+        KhoanThu pvs = khoanThu("PVS", "Phí vệ sinh", LoaiKhoanThu.BAT_BUOC, CachTinh.THEO_HO, "30.000");
+        KhoanThu qkh = khoanThu("QKH", "Quỹ khuyến học", LoaiKhoanThu.TU_NGUYEN, null, null);
+
+        DotDongGopForm dot = new DotDongGopForm();
+        dot.setTenDot("Khuyến học năm học " + homNay.getYear() + "–" + (homNay.getYear() + 1));
+        dot.setNgayBatDau(homNay.minusDays(5).toString());
+        dot.setNgayKetThuc(homNay.plusDays(25).toString());
+        khoanThuService.moDot(qkh.getId(), dot, "canbothu");
+
+        KyThuForm ky = new KyThuForm();
+        ky.setThang(homNay.getMonthValue());
+        ky.setNam(homNay.getYear());
+        ky.setHanNop(homNay.withDayOfMonth(homNay.lengthOfMonth()).toString());
+        KyThu kyDv = kyThuService.lapKy(pdv.getId(), ky, "canbothu").kyThu();
+        KyThu kyVs = kyThuService.lapKy(pvs.getId(), ky, "canbothu").kyThu();
+
+        // H001 nộp đủ phí dịch vụ, H002 nộp một phần, H003 nộp phí vệ sinh
+        nop(kyDv, "H001", null, "Tiền mặt");
+        nop(kyDv, "H002", "300.000", "Chuyển khoản, nộp trước một phần");
+        nop(kyVs, "H003", null, "Tiền mặt");
+    }
+
+    private KhoanThu khoanThu(String ma, String ten, LoaiKhoanThu loai, CachTinh cachTinh, String donGia) {
+        KhoanThuForm f = new KhoanThuForm();
+        f.setMaKhoanThu(ma);
+        f.setTenKhoanThu(ten);
+        f.setLoai(loai);
+        f.setCachTinh(cachTinh);
+        f.setDonGia(donGia);
+        return khoanThuService.tao(f, "canbothu");
+    }
+
+    private void nop(KyThu ky, String maHo, String soTien, String ghiChu) {
+        KhoanPhaiThu p = kyThuService.dsPhaiThu(ky.getId()).stream()
+                .filter(x -> x.getHo().getMaHo().equals(maHo)).findFirst().orElseThrow();
+        NopTienForm f = new NopTienForm();
+        f.setKhoanPhaiThuId(p.getId());
+        f.setMaPhien(java.util.UUID.randomUUID().toString());
+        f.setSoTien(soTien == null ? p.getSoConThieu().toPlainString() : soTien);
+        f.setNguoiNop(p.getHo().getNguoiDaiDien());
+        f.setGhiChu(ghiChu);
+        nopTienService.ghi(f, "thuquy");
+    }
+
+    private Ho timHo(String ma) {
+        return hoService.danhSach().stream().filter(h -> h.getMaHo().equals(ma)).findFirst().orElseThrow();
     }
 
     private void taiKhoan(String ten, String hoTen, VaiTro vaiTro) {

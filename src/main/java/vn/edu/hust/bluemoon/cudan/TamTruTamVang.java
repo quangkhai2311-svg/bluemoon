@@ -1,0 +1,81 @@
+package vn.edu.hust.bluemoon.cudan;
+
+import jakarta.persistence.*;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+
+/**
+ * US-006: một đợt tạm trú hoặc tạm vắng có thời hạn của nhân khẩu. Tạm vắng không đổi hộ của người đó (AC2).
+ * Ghi riêng với biến động chuyển đến / chuyển đi, vì đợt có thể ghi trước cho tương lai.
+ */
+@Entity
+@Table(name = "tam_tru_tam_vang")
+public class TamTruTamVang {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    @ManyToOne(optional = false, fetch = FetchType.EAGER)
+    @JoinColumn(name = "nhan_khau_id", nullable = false)
+    private NhanKhau nhanKhau;
+
+    /** Hộ lúc ghi, để lịch sử của hộ không đổi khi người này chuyển sang hộ khác. */
+    @ManyToOne(optional = false, fetch = FetchType.EAGER)
+    @JoinColumn(name = "ho_id", nullable = false)
+    private Ho ho;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 20)
+    private LoaiTamTru loai;
+
+    @Column(name = "tu_ngay", nullable = false)
+    private LocalDate tuNgay;
+
+    @Column(name = "den_ngay", nullable = false)
+    private LocalDate denNgay;
+
+    /** Tạm trú: nơi thường trú; tạm vắng: nơi đến. */
+    @Column(name = "dia_diem", length = 255)
+    private String diaDiem;
+
+    @Column(name = "ly_do", length = 255)
+    private String lyDo;
+
+    @Column(name = "nguoi_ghi", nullable = false, length = 50)
+    private String nguoiGhi;
+
+    @Column(name = "thoi_diem_ghi", nullable = false)
+    private LocalDateTime thoiDiemGhi;
+
+    protected TamTruTamVang() {
+    }
+
+    public TamTruTamVang(NhanKhau nhanKhau, LoaiTamTru loai, LocalDate tuNgay, LocalDate denNgay, String diaDiem,
+                         String lyDo, String nguoiGhi, LocalDateTime thoiDiemGhi) {
+        this.nhanKhau = nhanKhau;
+        this.ho = nhanKhau.getHo();
+        this.loai = loai;
+        this.tuNgay = tuNgay;
+        this.denNgay = denNgay;
+        this.diaDiem = diaDiem;
+        this.lyDo = lyDo;
+        this.nguoiGhi = nguoiGhi;
+        this.thoiDiemGhi = thoiDiemGhi;
+    }
+
+    public Long getId() { return id; }
+    public NhanKhau getNhanKhau() { return nhanKhau; }
+    public Ho getHo() { return ho; }
+    public LoaiTamTru getLoai() { return loai; }
+    public LocalDate getTuNgay() { return tuNgay; }
+    public LocalDate getDenNgay() { return denNgay; }
+    public String getDiaDiem() { return diaDiem; }
+    public String getLyDo() { return lyDo; }
+    public String getNguoiGhi() { return nguoiGhi; }
+    public LocalDateTime getThoiDiemGhi() { return thoiDiemGhi; }
+
+    public boolean baoGom(LocalDate ngay) {
+        return !ngay.isBefore(tuNgay) && !ngay.isAfter(denNgay);
+    }
+}

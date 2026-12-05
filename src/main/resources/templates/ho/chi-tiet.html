@@ -13,11 +13,15 @@
             <div><span class="nho">Điện thoại</span><br><strong th:text="${ho.soDienThoai} ?: '–'"></strong></div>
             <div><span class="nho">Số người đang ở</span><br><strong th:text="${dangO.size()}"></strong></div>
         </div>
+        <div class="hanh-dong">
+            <a class="nut phu" th:if="${duocSua}" th:href="@{/ho/{id}/sua(id=${ho.id})}">Sửa thông tin hộ</a>
+            <a class="nut phu" th:if="${quyen.contains('XEM_THU_PHI')}" th:href="@{/nop-tien/ho/{id}(id=${ho.id})}">Khoản phải thu, nộp tiền</a>
+        </div>
     </div>
 
     <h2>Nhân khẩu đang ở</h2>
     <table>
-        <thead><tr><th>Mã</th><th>Họ tên</th><th>Ngày sinh</th><th>Giới tính</th><th>Quan hệ với chủ hộ</th><th th:if="${duocSua}">Chuyển đi</th></tr></thead>
+        <thead><tr><th>Mã</th><th>Họ tên</th><th>Ngày sinh</th><th>Giới tính</th><th>Quan hệ với chủ hộ</th><th>Cư trú hôm nay</th><th th:if="${duocSua}">Chuyển đi</th></tr></thead>
         <tbody>
         <tr th:each="nk : ${dangO}">
             <td th:text="${nk.maNhanKhau}"></td>
@@ -25,6 +29,8 @@
             <td th:text="${#temporals.format(nk.ngaySinh, 'dd/MM/yyyy')}"></td>
             <td th:text="${nk.gioiTinh?.ten}"></td>
             <td th:text="${nk.quanHeChuHo}"></td>
+            <td><span class="nhan" th:with="tt=${cuTru.get(nk.id)}" th:text="${tt}"
+                      th:classappend="${#strings.startsWith(tt, 'Tạm trú')} ? 'xanh' : (${#strings.startsWith(tt, 'Tạm vắng')} ? 'vang' : (${#strings.startsWith(tt, 'Hết hạn')} ? 'do' : ''))"></span></td>
             <td th:if="${duocSua}">
                 <form class="dong-form" method="post" th:action="@{/ho/{h}/nhan-khau/{n}/chuyen-di(h=${ho.id},n=${nk.id})}">
                     <input type="date" name="ngayChuyenDi" required title="Ngày chuyển đi">
@@ -33,7 +39,7 @@
                 </form>
             </td>
         </tr>
-        <tr th:if="${dangO.isEmpty()}"><td colspan="6" class="nho">Chưa có nhân khẩu nào đang ở.</td></tr>
+        <tr th:if="${dangO.isEmpty()}"><td colspan="7" class="nho">Chưa có nhân khẩu nào đang ở.</td></tr>
         </tbody>
     </table>
 
@@ -65,7 +71,68 @@
                 <div class="hanh-dong"><button type="submit">Ghi chuyển đến</button></div>
             </form>
         </details>
+        <details class="the" th:open="${formDangMo == 'tamTru'}" th:if="${!dangO.isEmpty()}">
+            <summary>Ghi tạm trú, tạm vắng</summary>
+            <p class="nho">Tạm vắng: người đó vẫn thuộc hộ này. Tạm trú: người đến ở có thời hạn (thêm nhân khẩu trước rồi ghi tạm trú).</p>
+            <form th:object="${tamTruForm}" th:action="@{/ho/{id}/tam-tru(id=${ho.id})}" method="post">
+                <div class="bao xau" th:if="${#fields.hasGlobalErrors()}" th:each="e : ${#fields.globalErrors()}" th:text="${e}"></div>
+                <div class="luoi">
+                    <div>
+                        <label for="tt-nhanKhauId">Nhân khẩu *</label>
+                        <select th:field="*{nhanKhauId}" id="tt-nhanKhauId" th:errorclass="co-loi">
+                            <option value="">– Chọn –</option>
+                            <option th:each="nk : ${dangO}" th:value="${nk.id}" th:text="${nk.maNhanKhau} + ' – ' + ${nk.hoTen}"></option>
+                        </select>
+                        <div class="loi-truong" th:if="${#fields.hasErrors('nhanKhauId')}" th:errors="*{nhanKhauId}"></div>
+                    </div>
+                    <div>
+                        <label for="tt-loai">Loại *</label>
+                        <select th:field="*{loai}" id="tt-loai" th:errorclass="co-loi">
+                            <option value="">– Chọn –</option>
+                            <option th:each="l : ${loaiTamTru}" th:value="${l}" th:text="${l.ten}"></option>
+                        </select>
+                        <div class="loi-truong" th:if="${#fields.hasErrors('loai')}" th:errors="*{loai}"></div>
+                    </div>
+                    <div>
+                        <label for="tt-tuNgay">Từ ngày *</label>
+                        <input th:field="*{tuNgay}" id="tt-tuNgay" type="date" th:errorclass="co-loi">
+                        <div class="loi-truong" th:if="${#fields.hasErrors('tuNgay')}" th:errors="*{tuNgay}"></div>
+                    </div>
+                    <div>
+                        <label for="tt-denNgay">Đến ngày *</label>
+                        <input th:field="*{denNgay}" id="tt-denNgay" type="date" th:errorclass="co-loi">
+                        <div class="loi-truong" th:if="${#fields.hasErrors('denNgay')}" th:errors="*{denNgay}"></div>
+                    </div>
+                    <div>
+                        <label for="tt-diaDiem">Nơi thường trú / nơi đến</label>
+                        <input th:field="*{diaDiem}" id="tt-diaDiem">
+                    </div>
+                    <div>
+                        <label for="tt-lyDo">Lý do</label>
+                        <input th:field="*{lyDo}" id="tt-lyDo">
+                    </div>
+                </div>
+                <div class="hanh-dong"><button type="submit">Ghi</button></div>
+            </form>
+        </details>
     </th:block>
+
+    <h2>Tạm trú, tạm vắng</h2>
+    <table>
+        <thead><tr><th>Nhân khẩu</th><th>Loại</th><th>Từ ngày</th><th>Đến ngày</th><th>Nơi thường trú / nơi đến</th><th>Lý do</th><th>Người ghi</th></tr></thead>
+        <tbody>
+        <tr th:each="t : ${dsTamTru}">
+            <td th:text="${t.nhanKhau.maNhanKhau} + ' – ' + ${t.nhanKhau.hoTen}"></td>
+            <td th:text="${t.loai.ten}"></td>
+            <td th:text="${#temporals.format(t.tuNgay, 'dd/MM/yyyy')}"></td>
+            <td th:text="${#temporals.format(t.denNgay, 'dd/MM/yyyy')}"></td>
+            <td th:text="${t.diaDiem}"></td>
+            <td th:text="${t.lyDo}"></td>
+            <td th:text="${t.nguoiGhi}"></td>
+        </tr>
+        <tr th:if="${dsTamTru.isEmpty()}"><td colspan="7" class="nho">Chưa có đợt tạm trú, tạm vắng.</td></tr>
+        </tbody>
+    </table>
 
     <h2>Lịch sử biến động</h2>
     <table>

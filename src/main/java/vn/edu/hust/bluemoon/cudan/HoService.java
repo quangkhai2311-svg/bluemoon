@@ -8,7 +8,7 @@ import org.springframework.transaction.annotation.Transactional;
 import vn.edu.hust.bluemoon.chung.KhongTimThayException;
 import vn.edu.hust.bluemoon.chung.KiemTra;
 
-/** US-002: thêm hộ gắn với căn hộ và người đại diện. */
+/** US-002: thêm hộ gắn với căn hộ và người đại diện. US-003: tìm, sửa hộ. */
 @Service
 @Transactional
 public class HoService {
@@ -26,6 +26,16 @@ public class HoService {
     @Transactional(readOnly = true)
     public List<Ho> danhSach() {
         return hoRepo.findAllByOrderByMaHoAsc();
+    }
+
+    /** US-003 AC1, AC2: chuỗi rỗng thì trả về tất cả; danh sách rỗng nghĩa là không tìm thấy. */
+    @Transactional(readOnly = true)
+    public List<Ho> timKiem(String tuKhoa) {
+        String q = KiemTra.chuanHoa(tuKhoa);
+        if (q == null) return danhSach();
+        // thoát ký tự đặc biệt của LIKE bằng '!' (không dùng '\\' vì MySQL coi '\\' là ký tự thoát của chuỗi)
+        String thoat = q.toLowerCase().replace("!", "!!").replace("%", "!%").replace("_", "!_");
+        return hoRepo.timKiem("%" + thoat + "%");
     }
 
     @Transactional(readOnly = true)
@@ -50,5 +60,19 @@ public class HoService {
         }
         kt.nemNeuCoLoi();
         return hoRepo.save(new Ho(ma.toUpperCase(), canHo, daiDien, KiemTra.chuanHoa(f.getSoDienThoai()), LocalDate.now(clock)));
+    }
+
+    /** US-003 AC3, AC4: kiểm tra trước khi đổi, nên bị từ chối thì dữ liệu cũ giữ nguyên. */
+    public Ho capNhat(Long id, HoForm f) {
+        Ho ho = lay(id);
+        String daiDien = KiemTra.chuanHoa(f.getNguoiDaiDien());
+        String sdt = KiemTra.chuanHoa(f.getSoDienThoai());
+        new KiemTra()
+                .batBuoc("nguoiDaiDien", daiDien, "người đại diện")
+                .neu(daiDien != null && daiDien.length() > 100, "nguoiDaiDien", "Tên người đại diện tối đa 100 ký tự")
+                .neu(sdt != null && !sdt.matches("[0-9 +().-]{8,20}"), "soDienThoai", "Số điện thoại không hợp lệ")
+                .nemNeuCoLoi();
+        ho.capNhat(daiDien, sdt);
+        return ho;
     }
 }

@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Khoản thu')}"></head>
+<body>
+<nav th:replace="~{fragments/layout :: nav}"></nav>
+<main>
+    <h1>Khoản thu</h1>
+    <div th:replace="~{fragments/layout :: bao}"></div>
+    <p th:if="${quyen.contains('QUAN_LY_KHOAN_THU')}"><a class="nut" th:href="@{/khoan-thu/them}">+ Tạo khoản thu</a></p>
+    <table>
+        <thead><tr><th>Mã</th><th>Tên khoản thu</th><th>Loại</th><th>Cách tính</th><th class="so">Đơn giá</th><th>Ghi chú</th></tr></thead>
+        <tbody>
+        <tr th:each="k : ${dsKhoanThu}">
+            <td><a th:href="@{/khoan-thu/{id}(id=${k.id})}" th:text="${k.maKhoanThu}"></a></td>
+            <td th:text="${k.tenKhoanThu}"></td>
+            <td><span class="nhan" th:classappend="${k.batBuoc} ? 'do' : 'xanh'" th:text="${k.loai.ten}"></span></td>
+            <td th:text="${k.cachTinh?.ten} ?: 'Theo đợt đóng góp'"></td>
+            <td class="so" th:text="${k.donGia == null} ? '–' : ${@dinhDang.so(k.donGia)} + ' ' + (${k.cachTinh?.donVi} ?: 'đ (gợi ý)')"></td>
+            <td th:text="${k.ghiChu}"></td>
+        </tr>
+        <tr th:if="${dsKhoanThu.isEmpty()}"><td colspan="6" class="nho">Chưa có khoản thu nào.</td></tr>
+        </tbody>
+    </table>
+</main>
+</body>
+</html>

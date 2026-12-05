@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Thu phí hộ ' + ${ho.maHo})}"></head>
+<body>
+<nav th:replace="~{fragments/layout :: nav}"></nav>
+<main th:with="duocGhi=${quyen.contains('GHI_NOP_TIEN')}">
+    <h1 th:text="'Khoản phải thu của hộ ' + ${ho.maHo}">Hộ</h1>
+    <div th:replace="~{fragments/layout :: bao}"></div>
+    <div class="the">
+        <div class="tong">
+            <div><span class="nho">Căn hộ</span><strong th:text="${ho.canHo.maCanHo} + ' – ' + ${ho.canHo.dienTich} + ' m²'"></strong></div>
+            <div><span class="nho">Người đại diện</span><strong th:text="${ho.nguoiDaiDien}"></strong></div>
+            <div><span class="nho">Điện thoại</span><strong th:text="${ho.soDienThoai} ?: '–'"></strong></div>
+        </div>
+    </div>
+    <table>
+        <thead><tr><th>Khoản, kỳ</th><th class="so">Phải thu</th><th class="so">Đã thu</th><th class="so">Còn thiếu</th><th>Ghi chú</th><th th:if="${duocGhi}"></th></tr></thead>
+        <tbody>
+        <tr th:each="p : ${dsPhaiThu}">
+            <td><a th:href="@{/ky-thu/{id}(id=${p.kyThu.id})}" th:text="${p.kyThu.ten}"></a></td>
+            <td class="so" th:text="${@dinhDang.tien(p.soPhaiThu)}"></td>
+            <td class="so" th:text="${@dinhDang.tien(p.soDaThu)}"></td>
+            <td class="so" th:text="${@dinhDang.tien(p.soConThieu)}"></td>
+            <td>
+                <span class="nhan vang" th:unless="${p.daLap}" th:text="${p.trangThai.ten} + ': ' + ${p.lyDo}"></span>
+                <span class="nhan xanh" th:if="${p.daNopDu}">Đã nộp đủ</span>
+            </td>
+            <td th:if="${duocGhi}"><a class="nut" th:if="${p.daLap && !p.daNopDu}" th:href="@{/nop-tien/moi(phaiThu=${p.id})}">Ghi nộp</a></td>
+        </tr>
+        <tr th:if="${dsPhaiThu.isEmpty()}"><td colspan="6" class="nho">Hộ chưa có khoản phải thu nào.</td></tr>
+        </tbody>
+    </table>
+    <h2>Lịch sử nộp tiền của hộ</h2>
+    <div th:replace="~{fragments/lan-nop :: bang(${dsLanNop})}"></div>
+    <p><a th:if="${quyen.contains('XEM_CU_DAN')}" th:href="@{/ho/{id}(id=${ho.id})}">← Hồ sơ hộ</a></p>
+</main>
+</body>
+</html>

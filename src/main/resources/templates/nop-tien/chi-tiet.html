@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Lần nộp')}"></head>
+<body>
+<nav th:replace="~{fragments/layout :: nav}"></nav>
+<main>
+    <div class="khong-in" th:insert="~{fragments/layout :: bao}"></div>
+    <div class="the">
+        <h1>Phiếu ghi nhận nộp tiền</h1>
+        <table>
+            <tr><th style="width:30%">Hộ</th><td th:text="${lan.khoanPhaiThu.ho.maHo} + ' – căn hộ ' + ${lan.khoanPhaiThu.ho.canHo.maCanHo}"></td></tr>
+            <tr><th>Người nộp</th><td th:text="${lan.nguoiNop} ?: '–'"></td></tr>
+            <tr><th>Khoản thu</th><td th:text="${lan.khoanPhaiThu.kyThu.khoanThu.tenKhoanThu}"></td></tr>
+            <tr><th>Kỳ</th><td th:text="${lan.khoanPhaiThu.kyThu.tenKy}"></td></tr>
+            <tr><th>Số tiền</th><td><strong th:text="${@dinhDang.tien(lan.soTien)}"></strong></td></tr>
+            <tr><th>Người thu</th><td th:text="${lan.nguoiThu}"></td></tr>
+            <tr><th>Thời điểm</th><td th:text="${#temporals.format(lan.thoiDiem, 'dd/MM/yyyy HH:mm:ss')}"></td></tr>
+            <tr><th>Ghi chú</th><td th:text="${lan.ghiChu}"></td></tr>
+            <tr><th>Mã lần nộp</th><td th:text="${lan.id}"></td></tr>
+            <tr><th>Còn thiếu sau các lần nộp</th><td th:text="${@dinhDang.tien(phaiThu.soConThieu)}"></td></tr>
+        </table>
+    </div>
+    <div class="hanh-dong khong-in">
+        <button type="button" class="phu" onclick="window.print()">In</button>
+        <a class="nut phu" th:href="@{/nop-tien/ho/{id}(id=${lan.khoanPhaiThu.ho.id})}">Các khoản của hộ</a>
+        <a class="nut phu" th:href="@{/ky-thu/{id}(id=${lan.khoanPhaiThu.kyThu.id})}">Về kỳ thu</a>
+    </div>
+</main>
+</body>
+</html>

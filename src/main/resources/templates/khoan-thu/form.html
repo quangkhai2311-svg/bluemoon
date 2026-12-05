@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Tạo khoản thu')}"></head>
+<body>
+<nav th:replace="~{fragments/layout :: nav}"></nav>
+<main>
+    <h1>Tạo khoản thu</h1>
+    <form class="the" th:object="${form}" th:action="@{/khoan-thu}" method="post">
+        <div class="bao xau" th:if="${#fields.hasGlobalErrors()}" th:each="e : ${#fields.globalErrors()}" th:text="${e}"></div>
+        <div class="luoi">
+            <div>
+                <label for="maKhoanThu">Mã khoản thu *</label>
+                <input th:field="*{maKhoanThu}" th:errorclass="co-loi" placeholder="VD: PDV">
+                <div class="loi-truong" th:if="${#fields.hasErrors('maKhoanThu')}" th:errors="*{maKhoanThu}"></div>
+            </div>
+            <div>
+                <label for="tenKhoanThu">Tên khoản thu *</label>
+                <input th:field="*{tenKhoanThu}" th:errorclass="co-loi" placeholder="VD: Phí dịch vụ">
+                <div class="loi-truong" th:if="${#fields.hasErrors('tenKhoanThu')}" th:errors="*{tenKhoanThu}"></div>
+            </div>
+            <div>
+                <label>Loại *</label>
+                <label th:each="l : ${dsLoai}" style="font-weight:400">
+                    <input type="radio" th:field="*{loai}" th:value="${l}" style="width:auto"> <span th:text="${l.ten}"></span>
+                </label>
+                <div class="loi-truong" th:if="${#fields.hasErrors('loai')}" th:errors="*{loai}"></div>
+            </div>
+            <div>
+                <label for="cachTinh">Cách tính (khoản bắt buộc)</label>
+                <select th:field="*{cachTinh}" th:errorclass="co-loi">
+                    <option value="">–</option>
+                    <option th:each="c : ${dsCachTinh}" th:value="${c}" th:text="${c.ten}"></option>
+                </select>
+                <div class="loi-truong" th:if="${#fields.hasErrors('cachTinh')}" th:errors="*{cachTinh}"></div>
+            </div>
+            <div>
+                <label for="donGia">Đơn giá (đồng)</label>
+                <input th:field="*{donGia}" th:errorclass="co-loi" placeholder="VD: 7.000" inputmode="numeric">
+                <div class="loi-truong" th:if="${#fields.hasErrors('donGia')}" th:errors="*{donGia}"></div>
+                <div class="nho">Bắt buộc với khoản bắt buộc; khoản tự nguyện có thể để trống hoặc ghi mức gợi ý.</div>
+            </div>
+            <div>
+                <label for="ghiChu">Ghi chú</label>
+                <input th:field="*{ghiChu}">
+            </div>
+        </div>
+        <div class="hanh-dong">
+            <button type="submit">Lưu</button>
+            <a class="nut phu" th:href="@{/khoan-thu}">Hủy</a>
+        </div>
+    </form>
+</main>
+</body>
+</html>

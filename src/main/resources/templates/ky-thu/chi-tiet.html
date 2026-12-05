@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head(${ky.ten})}"></head>
+<body>
+<nav th:replace="~{fragments/layout :: nav}"></nav>
+<main th:with="duocGhi=${quyen.contains('GHI_NOP_TIEN')}">
+    <h1 th:text="${ky.ten}">Kỳ thu</h1>
+    <div th:replace="~{fragments/layout :: bao}"></div>
+    <div class="the">
+        <div class="tong">
+            <div><span class="nho">Đơn giá áp dụng</span><strong th:text="${@dinhDang.so(ky.donGia)} + ' ' + ${ky.cachTinh.donVi}"></strong></div>
+            <div><span class="nho">Hạn nộp</span><strong th:text="${ky.hanNop == null} ? '–' : ${#temporals.format(ky.hanNop, 'dd/MM/yyyy')}"></strong></div>
+            <div><span class="nho">Tổng phải thu</span><strong th:text="${@dinhDang.tien(tongPhaiThu)}"></strong></div>
+            <div><span class="nho">Đã thu</span><strong th:text="${@dinhDang.tien(tongDaThu)}"></strong></div>
+            <div><span class="nho">Hộ đã nộp đủ</span><strong th:text="${soDaNopDu} + ' / ' + ${dsPhaiThu.size()}"></strong></div>
+        </div>
+        <div class="bao canh" th:if="${soChuaLapDuoc > 0}" style="margin-top:12px"
+             th:text="${soChuaLapDuoc} + ' hộ chưa lập được số phải thu. Bổ sung diện tích căn hộ rồi bấm Lập lại.'"></div>
+        <form class="hanh-dong" th:if="${quyen.contains('QUAN_LY_KHOAN_THU')}" th:action="@{/ky-thu/{id}/lap-lai(id=${ky.id})}" method="post">
+            <button type="submit" class="phu">Lập lại (bổ sung hộ mới, không tạo trùng)</button>
+            <span class="nho" th:text="'Lập bởi ' + ${ky.nguoiLap} + ' lúc ' + ${#temporals.format(ky.thoiDiemLap, 'dd/MM/yyyy HH:mm')}"></span>
+        </form>
+    </div>
+    <table>
+        <thead><tr><th>Hộ</th><th>Căn hộ</th><th class="so">Diện tích (m²)</th><th class="so">Phải thu</th><th class="so">Đã thu</th><th class="so">Còn thiếu</th><th>Ghi chú</th><th th:if="${duocGhi}"></th></tr></thead>
+        <tbody>
+        <tr th:each="p : ${dsPhaiThu}">
+            <td><a th:href="@{/nop-tien/ho/{id}(id=${p.ho.id})}" th:text="${p.ho.maHo} + ' – ' + ${p.ho.nguoiDaiDien}"></a></td>
+            <td th:text="${p.ho.canHo.maCanHo}"></td>
+            <td class="so" th:text="${p.dienTich} ?: '–'"></td>
+            <td class="so" th:text="${@dinhDang.tien(p.soPhaiThu)}"></td>
+            <td class="so" th:text="${@dinhDang.tien(p.soDaThu)}"></td>
+            <td class="so" th:text="${@dinhDang.tien(p.soConThieu)}"></td>
+            <td>
+                <span class="nhan vang" th:unless="${p.daLap}" th:text="${p.trangThai.ten} + ': ' + ${p.lyDo}"></span>
+                <span class="nhan xanh" th:if="${p.daNopDu}">Đã nộp đủ</span>
+            </td>
+            <td th:if="${duocGhi}">
+                <a class="nut" th:if="${p.daLap && !p.daNopDu}" th:href="@{/nop-tien/moi(phaiThu=${p.id})}">Ghi nộp</a>
+            </td>
+        </tr>
+        <tr th:if="${dsPhaiThu.isEmpty()}"><td colspan="8" class="nho">Chưa có hộ nào trong kỳ.</td></tr>
+        </tbody>
+    </table>
+    <p><a th:href="@{/khoan-thu/{id}(id=${ky.khoanThu.id})}" th:text="'← ' + ${ky.khoanThu.tenKhoanThu}"></a></p>
+</main>
+</body>
+</html>

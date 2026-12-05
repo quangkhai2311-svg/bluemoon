@@ -113,8 +113,9 @@ class BaoMatTest {
             mvc.perform(post("/can-ho").with(user("xem1").authorities(() -> "XEM_CU_DAN")).with(csrf())
                             .param("maCanHo", "A1203").param("dienTich", "75"))
                     .andExpect(status().isForbidden());
+            // từ Sprint 2 trang form cũng cần quyền sửa, không chỉ thao tác lưu
             mvc.perform(get("/can-ho/them").with(user("xem1").authorities(() -> "XEM_CU_DAN")))
-                    .andExpect(status().isOk()); // trang form xem được nhưng lưu bị từ chối ở trên
+                    .andExpect(status().isForbidden());
         }
 
         @Test

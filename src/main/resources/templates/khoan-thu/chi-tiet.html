@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Khoản thu ' + ${khoanThu.maKhoanThu})}"></head>
+<body>
+<nav th:replace="~{fragments/layout :: nav}"></nav>
+<main th:with="duocQuanLy=${quyen.contains('QUAN_LY_KHOAN_THU')}">
+    <h1 th:text="${khoanThu.maKhoanThu} + ' – ' + ${khoanThu.tenKhoanThu}">Khoản thu</h1>
+    <div th:replace="~{fragments/layout :: bao}"></div>
+    <div class="the">
+        <div class="luoi">
+            <div><span class="nho">Loại</span><br><strong th:text="${khoanThu.loai.ten}"></strong></div>
+            <div th:if="${khoanThu.batBuoc}"><span class="nho">Cách tính</span><br><strong th:text="${khoanThu.cachTinh.ten}"></strong></div>
+            <div><span class="nho" th:text="${khoanThu.batBuoc} ? 'Đơn giá' : 'Mức gợi ý'">Đơn giá</span><br>
+                <strong th:text="${khoanThu.donGia == null} ? '–' : ${@dinhDang.so(khoanThu.donGia)} + ' ' + (${khoanThu.cachTinh?.donVi} ?: 'đ')"></strong></div>
+            <div><span class="nho">Người tạo</span><br><strong th:text="${khoanThu.nguoiTao} + ', ' + ${#temporals.format(khoanThu.thoiDiemTao, 'dd/MM/yyyy')}"></strong></div>
+        </div>
+        <p class="nho" th:if="${khoanThu.ghiChu}" th:text="${khoanThu.ghiChu}"></p>
+    </div>
+
+    <th:block th:if="${khoanThu.batBuoc}">
+        <h2>Các kỳ thu</h2>
+        <form class="the" th:if="${duocQuanLy}" th:object="${kyForm}" th:action="@{/khoan-thu/{id}/ky(id=${khoanThu.id})}" method="post">
+            <div class="bao xau" th:if="${#fields.hasGlobalErrors()}" th:each="e : ${#fields.globalErrors()}" th:text="${e}"></div>
+            <div class="luoi">
+                <div>
+                    <label for="thang">Tháng *</label>
+                    <input th:field="*{thang}" type="number" min="1" max="12" th:errorclass="co-loi">
+                    <div class="loi-truong" th:if="${#fields.hasErrors('thang')}" th:errors="*{thang}"></div>
+                </div>
+                <div>
+                    <label for="nam">Năm *</label>
+                    <input th:field="*{nam}" type="number" min="2000" max="2100" th:errorclass="co-loi">
+                    <div class="loi-truong" th:if="${#fields.hasErrors('nam')}" th:errors="*{nam}"></div>
+                </div>
+                <div>
+                    <label for="hanNop">Hạn nộp</label>
+                    <input th:field="*{hanNop}" type="date" th:errorclass="co-loi">
+                    <div class="loi-truong" th:if="${#fields.hasErrors('hanNop')}" th:errors="*{hanNop}"></div>
+                </div>
+            </div>
+            <p class="nho">Số phải thu từng hộ = diện tích căn hộ × đơn giá (hoặc đơn giá cố định mỗi hộ). Lập lại một tháng đã có chỉ bổ sung hộ còn thiếu, không tạo trùng.</p>
+            <div class="hanh-dong"><button type="submit">Lập kỳ</button></div>
+        </form>
+        <table>
+            <thead><tr><th>Kỳ</th><th class="so">Đơn giá áp dụng</th><th>Hạn nộp</th><th>Người lập</th><th>Thời điểm lập</th></tr></thead>
+            <tbody>
+            <tr th:each="ky : ${dsKy}">
+                <td><a th:href="@{/ky-thu/{id}(id=${ky.id})}" th:text="${ky.tenKy}"></a></td>
+                <td class="so" th:text="${@dinhDang.so(ky.donGia)} + ' ' + ${ky.cachTinh.donVi}"></td>
+                <td th:text="${#temporals.format(ky.hanNop, 'dd/MM/yyyy')}"></td>
+                <td th:text="${ky.nguoiLap}"></td>
+                <td th:text="${#temporals.format(ky.thoiDiemLap, 'dd/MM/yyyy HH:mm')}"></td>
+            </tr>
+            <tr th:if="${dsKy.isEmpty()}"><td colspan="5" class="nho">Chưa lập kỳ nào.</td></tr>
+            </tbody>
+        </table>
+    </th:block>
+
+    <th:block th:unless="${khoanThu.batBuoc}">
+        <h2>Các đợt đóng góp</h2>
+        <form class="the" th:if="${duocQuanLy}" th:object="${dotForm}" th:action="@{/khoan-thu/{id}/dot(id=${khoanThu.id})}" method="post">
+            <div class="bao xau" th:if="${#fields.hasGlobalErrors()}" th:each="e : ${#fields.globalErrors()}" th:text="${e}"></div>
+            <div class="luoi">
+                <div>
+                    <label for="tenDot">Tên đợt *</label>
+                    <input th:field="*{tenDot}" th:errorclass="co-loi" placeholder="VD: Ủng hộ đồng bào lũ lụt 2026">
+                    <div class="loi-truong" th:if="${#fields.hasErrors('tenDot')}" th:errors="*{tenDot}"></div>
+                </div>
+                <div>
+                    <label for="ngayBatDau">Ngày bắt đầu *</label>
+                    <input th:field="*{ngayBatDau}" type="date" th:errorclass="co-loi">
+                    <div class="loi-truong" th:if="${#fields.hasErrors('ngayBatDau')}" th:errors="*{ngayBatDau}"></div>
+                </div>
+                <div>
+                    <label for="ngayKetThuc">Ngày kết thúc *</label>
+                    <input th:field="*{ngayKetThuc}" type="date" th:errorclass="co-loi">
+                    <div class="loi-truong" th:if="${#fields.hasErrors('ngayKetThuc')}" th:errors="*{ngayKetThuc}"></div>
+                </div>
+            </div>
+            <div class="hanh-dong"><button type="submit">Mở đợt</button></div>
+        </form>
+        <table>
+            <thead><tr><th>Đợt</th><th>Từ ngày</th><th>Đến ngày</th><th>Trạng thái hôm nay</th><th>Người mở</th></tr></thead>
+            <tbody>
+            <tr th:each="d : ${dsDot}">
+                <td th:text="${d.tenDot}"></td>
+                <td th:text="${#temporals.format(d.ngayBatDau, 'dd/MM/yyyy')}"></td>
+                <td th:text="${#temporals.format(d.ngayKetThuc, 'dd/MM/yyyy')}"></td>
+                <td><span class="nhan" th:classappend="${d.nhanDongGop(homNay)} ? 'xanh' : ''" th:text="${d.trangThai(homNay)}"></span></td>
+                <td th:text="${d.nguoiMo}"></td>
+            </tr>
+            <tr th:if="${dsDot.isEmpty()}"><td colspan="5" class="nho">Chưa mở đợt nào.</td></tr>
+            </tbody>
+        </table>
+        <p class="nho">Ghi nhận từng khoản đóng góp tự nguyện (US-012) có ở Sprint 3.</p>
+    </th:block>
+    <p><a th:href="@{/khoan-thu}">← Danh sách khoản thu</a></p>
+</main>
+</body>
+</html>

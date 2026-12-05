@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Nộp tiền')}"></head>
+<body>
+<nav th:replace="~{fragments/layout :: nav}"></nav>
+<main>
+    <h1>Nộp tiền</h1>
+    <div th:replace="~{fragments/layout :: bao}"></div>
+    <form class="tim" th:action="@{/nop-tien}" method="get">
+        <input name="q" th:value="${q}" placeholder="Tìm hộ để thu tiền: mã hộ, mã căn hộ, người đại diện" aria-label="Tìm hộ">
+        <button type="submit">Tìm hộ</button>
+    </form>
+    <th:block th:if="${dsHo != null}">
+        <table style="margin-bottom:18px">
+            <thead><tr><th>Mã hộ</th><th>Căn hộ</th><th>Người đại diện</th><th></th></tr></thead>
+            <tbody>
+            <tr th:each="h : ${dsHo}">
+                <td th:text="${h.maHo}"></td>
+                <td th:text="${h.canHo.maCanHo}"></td>
+                <td th:text="${h.nguoiDaiDien}"></td>
+                <td><a th:href="@{/nop-tien/ho/{id}(id=${h.id})}">Khoản phải thu, nộp tiền</a></td>
+            </tr>
+            <tr th:if="${dsHo.isEmpty()}"><td colspan="4" class="nho" th:text="'Không tìm thấy hộ nào khớp với “' + ${q} + '”.'"></td></tr>
+            </tbody>
+        </table>
+    </th:block>
+    <h2>Lịch sử nộp tiền (200 lần gần nhất)</h2>
+    <div th:replace="~{fragments/lan-nop :: bang(${dsLanNop})}"></div>
+</main>
+</body>
+</html>

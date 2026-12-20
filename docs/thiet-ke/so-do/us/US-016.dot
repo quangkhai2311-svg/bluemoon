@@ -1,0 +1,31 @@
+digraph G { fontname="Arial"; fontsize=11; bgcolor="white"; pad=0.3; rankdir=LR; newrank=true;
+labelloc=t; fontsize=15; fontcolor="#1F3A5F"; label=<<b>US-016 · Đăng nhập</b><br/><font point-size="10">Thành viên BQT · Sprint 1 · 2 SP · Must</font><br/> >;
+nodesep=0.12; ranksep=0.7;
+node [fontname="Arial", fontsize=9.5, shape=box, style="rounded,filled", color="#1F3A5F", penwidth=1];
+edge [fontname="Arial", fontsize=8, color="#1F3A5F", arrowsize=0.6, fontcolor="#444444"];
+subgraph cluster_TrangChungController { label="TrangChungController"; style="rounded,dashed"; color="#6B7280"; fontcolor="#1F3A5F"; fontsize=10; margin=8;
+n_TrangChungController_dangNhap [label=<<b>dangNhap()</b><br/><font point-size="7.5" color="#6B7280">chung/TrangChungController.java:17</font>>, fillcolor="#DCEBF5"];
+n_TrangChungController_khongCoQuyen [label=<<b>khongCoQuyen()</b><br/><font point-size="7.5" color="#6B7280">chung/TrangChungController.java:23</font>>, fillcolor="#DCEBF5"];
+}
+subgraph cluster_TaiKhoanRepository { label="TaiKhoanRepository"; style="rounded,dashed"; color="#6B7280"; fontcolor="#1F3A5F"; fontsize=10; margin=8;
+n_TaiKhoanRepository_findByTenDangNhapIgnoreCase [label=<<b>findByTenDangNhapIgnoreCase()</b><br/><font point-size="7.5" color="#6B7280">taikhoan/TaiKhoanRepository.java:9</font>>, fillcolor="#EDE7F6"];
+}
+subgraph cluster_NguoiDungService { label="NguoiDungService"; style="rounded,dashed"; color="#6B7280"; fontcolor="#1F3A5F"; fontsize=10; margin=8;
+n_NguoiDungService_loadUserByUsername [label=<<b>loadUserByUsername()</b><br/><font point-size="7.5" color="#6B7280">taikhoan/NguoiDungService.java:23</font>>, fillcolor="#E3F1E6"];
+}
+subgraph cluster_SecurityConfig { label="SecurityConfig"; style="rounded,dashed"; color="#6B7280"; fontcolor="#1F3A5F"; fontsize=10; margin=8;
+n_SecurityConfig_securityFilterChain [label=<<b>securityFilterChain()</b><br/><font point-size="7.5" color="#6B7280">cauhinh/SecurityConfig.java:26</font>>, fillcolor="#F3F4F6"];
+}
+n_db_TaiKhoan [shape=cylinder, style=filled, fillcolor="#F4F8FB", label=<<b>tai_khoan</b><br/><font point-size="8">TaiKhoan</font>>];
+n_tpl_dang_nhap [shape=note, style=filled, fillcolor="#FFF4E0", label=<<b>dang-nhap.html</b>>];
+n_tpl_dang_nhap -> n_TrangChungController_dangNhap [dir=back, style=dotted, label="render"];
+n_tpl_khong_co_quyen [shape=note, style=filled, fillcolor="#FFF4E0", label=<<b>khong-co-quyen.html</b>>];
+n_tpl_khong_co_quyen -> n_TrangChungController_khongCoQuyen [dir=back, style=dotted, label="render"];
+n_tpl_fragments_layout [shape=note, style="filled,dashed", fillcolor="#FFF4E0", label=<<b>fragments/layout.html</b><br/><font point-size="7.5">(fragment / dùng chung)</font>>];
+tests [shape=plain, label=<<table border="1" color="#BE185D" cellborder="0" cellpadding="3" bgcolor="#FDF2F8"><tr><td><b>Test</b></td></tr><tr><td align="left">BaoMatTest.US016_DangNhap  <font color="#6B7280">(3 test)</font></td></tr></table>>];
+{rank=same; tests; n_tpl_dang_nhap; n_tpl_khong_co_quyen; n_tpl_fragments_layout}
+{rank=same; n_SecurityConfig_securityFilterChain}
+{rank=same; n_db_TaiKhoan}
+n_NguoiDungService_loadUserByUsername -> n_TaiKhoanRepository_findByTenDangNhapIgnoreCase [style=solid];
+n_TaiKhoanRepository_findByTenDangNhapIgnoreCase -> n_db_TaiKhoan [style=solid];
+}

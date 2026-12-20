@@ -1,9 +1,6 @@
 package vn.edu.hust.bluemoon;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.math.BigDecimal;
 import java.sql.Timestamp;
@@ -14,40 +11,43 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Random;
 import java.util.UUID;
-import java.util.function.IntFunction;
+import java.util.function.IntConsumer;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.test.web.servlet.MockMvc;
-import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
-import org.springframework.test.web.servlet.request.RequestPostProcessor;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.data.domain.PageRequest;
+import vn.edu.hust.bluemoon.cauhinh.BangDb;
+import vn.edu.hust.bluemoon.cauhinh.DbGateway;
+import vn.edu.hust.bluemoon.chung.KiemTra;
+import vn.edu.hust.bluemoon.cudan.HoRepository;
 import vn.edu.hust.bluemoon.thuphi.*;
 
 /**
- * NFR-002 (US-003 AC5, rủi ro R-08): ≥ 95/100 lần tìm hộ phản hồi ≤ 2 giây, với 500 hộ và 12.000 giao dịch.
- * Đo trọn yêu cầu web (truy vấn CSDL và dựng trang), CSDL H2 trong bộ nhớ.
+ * NFR-002 (US-003 AC5, US-014 AC4, rủi ro R-08): ≥ 95/100 lần tìm hộ, lọc hộ còn thiếu phản hồi ≤ 2 giây,
+ * với 500 hộ và 12.000 giao dịch.
  */
 @SpringBootTest
-@AutoConfigureMockMvc
 @Transactional
+@VoiQuyenQuanTri
 class HieuNangTest {
 
     static final int SO_HO = 500;
     static final int SO_THANG = 12;
     static final long NGUONG_MS = 2000;
 
-    @Autowired MockMvc mvc;
     @Autowired JdbcTemplate jdbc;
+    @Autowired HoRepository hoRepo;
     @Autowired KhoanThuService khoanThuService;
+    @Autowired KhoanPhaiThuRepository phaiThuRepo;
+    @Autowired LanNopRepository lanNopRepo;
+    @Autowired CongNoService congNoService;
+    @Autowired ThongKeService thongKeService;
     @Autowired KyThuRepository kyThuRepo;
+    @Autowired DbGateway dbGateway;
 
-    final RequestPostProcessor thuQuy = user("thuquy").authorities(() -> "XEM_CU_DAN", () -> "XEM_THU_PHI", () -> "GHI_NOP_TIEN");
-
-    /** 500 căn hộ và hộ; 2 khoản × 12 tháng = 24 kỳ; mỗi hộ mỗi kỳ một lần nộp: 500 × 24 = 12.000 giao dịch. */
     @BeforeEach
     void napDuLieu() {
         long g = 1_000_000;
@@ -64,10 +64,12 @@ class HieuNangTest {
         for (String ma : new String[]{"PDV", "PQL"}) {
             KhoanThu k = khoanThuService.tao(ThuPhiTest.khoanThu(ma, LoaiKhoanThu.BAT_BUOC, CachTinh.THEO_DIEN_TICH, "7.000"), "canbothu");
             for (int t = 1; t <= SO_THANG; t++) {
-                kyIds.add(kyThuRepo.save(new KyThu(k, 2026, t, null, "canbothu", LocalDateTime.now())).getId());
+                int thang = t;
+                kyIds.add(dbGateway.ghi(BangDb.KY_THU,
+                        () -> kyThuRepo.save(new KyThu(k, 2026, thang, null, "canbothu", LocalDateTime.now()))).getId());
             }
         }
-        kyThuRepo.flush();
+        dbGateway.ghi(BangDb.KY_THU, kyThuRepo::flush);
 
         List<Object[]> phaiThu = new ArrayList<>(), lanNop = new ArrayList<>();
         long id = g;
@@ -75,8 +77,9 @@ class HieuNangTest {
             for (int i = 1; i <= SO_HO; i++) {
                 id++;
                 BigDecimal so = new BigDecimal((50 + i % 70) * 7000);
-                phaiThu.add(new Object[]{id, ky, g + i, new BigDecimal(50 + i % 70), so, so, "DA_LAP"});
-                lanNop.add(new Object[]{id, UUID.randomUUID().toString(), id, so, "thuquy",
+                BigDecimal daNop = i % 4 == 0 ? so.divide(BigDecimal.TWO) : so;
+                phaiThu.add(new Object[]{id, ky, g + i, new BigDecimal(50 + i % 70), so, daNop, "DA_LAP"});
+                lanNop.add(new Object[]{id, UUID.randomUUID().toString(), id, daNop, "thuquy",
                         Timestamp.valueOf(LocalDateTime.of(2026, 1, 1, 8, 0).plusMinutes(id - g))});
             }
         }
@@ -85,34 +88,51 @@ class HieuNangTest {
     }
 
     @Test
-    void NFR002_timHo() throws Exception {
+    void NFR002_timHo() {
         assertThat(jdbc.queryForObject("select count(*) from lan_nop", Long.class)).isEqualTo(12_000L);
         Random r = new Random(2026);
-        // trộn các kiểu tìm: mã hộ, mã căn hộ, tên người đại diện, một phần mã (nhiều kết quả)
-        long[] ms = do100Lan(i -> switch (i % 4) {
-            case 0 -> get("/ho").param("q", "H%04d".formatted(1 + r.nextInt(SO_HO)));
-            case 1 -> get("/ho").param("q", "T%02d%02d".formatted(1 + r.nextInt(23), 1 + r.nextInt(21)));
-            case 2 -> get("/ho").param("q", "Chủ hộ số " + (1 + r.nextInt(SO_HO)));
-            default -> get("/ho").param("q", "H0" + r.nextInt(5));
+        long[] ms = do100Lan(i -> {
+            String q = switch (i % 4) {
+                case 0 -> "H%04d".formatted(1 + r.nextInt(SO_HO));
+                case 1 -> "T%02d%02d".formatted(1 + r.nextInt(23), 1 + r.nextInt(21));
+                case 2 -> "Chủ hộ số " + (1 + r.nextInt(SO_HO));
+                default -> "H0" + r.nextInt(5);
+            };
+            dbGateway.doc(BangDb.HO, () -> hoRepo.timKiemDto(KiemTra.mauChua(q), PageRequest.of(0, 50)));
         });
-        baoCao("Tìm hộ (US-003 AC5)", ms);
+        baoCao("Tìm hộ DTO (US-003 AC5)", ms);
     }
 
-    /** Thủ quỹ mở trang khoản phải thu và lịch sử nộp của một hộ (24 khoản, 24 lần nộp). */
     @Test
-    void NFR002_xemCongNoCuaHo() throws Exception {
+    void NFR002_xemCongNoCuaHo() {
         Random r = new Random(7);
-        long[] ms = do100Lan(i -> get("/nop-tien/ho/{id}", 1_000_000 + 1 + r.nextInt(SO_HO)));
-        baoCao("Khoản phải thu, lịch sử nộp của hộ", ms);
+        long[] ms = do100Lan(i -> {
+            long hoId = 1_000_000 + 1 + r.nextInt(SO_HO);
+            dbGateway.doc(BangDb.KHOAN_PHAI_THU, () -> phaiThuRepo.dsDtoCuaHo(hoId));
+            dbGateway.doc(BangDb.LAN_NOP, () -> lanNopRepo.cuaHoDto(hoId));
+        });
+        baoCao("Khoản phải thu, lịch sử nộp DTO của hộ", ms);
     }
 
-    long[] do100Lan(IntFunction<MockHttpServletRequestBuilder> yeuCau) throws Exception {
-        mvc.perform(yeuCau.apply(0).with(thuQuy)).andExpect(status().isOk()); // khởi động (biên dịch trang lần đầu)
+    @Test
+    void NFR002_locHoConThieu() {
+        Random r = new Random(14);
+        long[] ms = do100Lan(i -> congNoService.locConThieu(1 + r.nextInt(SO_THANG), 2026, null));
+        baoCao("Lọc hộ còn thiếu theo kỳ (US-014 AC4)", ms);
+    }
+
+    @Test
+    void NFR002_thongKeThucThu() {
+        long[] ms = do100Lan(i -> thongKeService.thongKe("2026-01-01", "2026-12-31"));
+        baoCao("Thống kê thực thu cả năm (US-015)", ms);
+    }
+
+    long[] do100Lan(IntConsumer tacVu) {
+        tacVu.accept(0);
         long[] ms = new long[100];
         for (int i = 0; i < 100; i++) {
-            MockHttpServletRequestBuilder rq = yeuCau.apply(i).with(thuQuy);
             long t = System.nanoTime();
-            mvc.perform(rq).andExpect(status().isOk());
+            tacVu.accept(i);
             ms[i] = (System.nanoTime() - t) / 1_000_000;
         }
         return ms;

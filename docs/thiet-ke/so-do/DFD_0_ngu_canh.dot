@@ -1,0 +1,22 @@
+digraph G { fontname="Arial"; fontsize=11; bgcolor="white"; pad=0.25; labelloc=t; fontsize=14; fontcolor="#1F3A5F"; label="DFD mức 0 – Biểu đồ ngữ cảnh hệ thống BlueMoon\n ";
+rankdir=LR; nodesep=0.5; ranksep=1.6; node [fontname="Arial", fontsize=10, color="#1F3A5F", penwidth=1.2]; edge [fontname="Arial", fontsize=8.5, color="#1F3A5F", fontcolor="#333333", arrowsize=0.7];
+node [shape=box, style="filled", fillcolor="#DCEBF5", penwidth=1.6, margin="0.15,0.08"];
+cd [label="Cán bộ cư dân"]; tp [label="Cán bộ thu phí"]; tq [label="Thủ quỹ"];
+qt [label="Quản trị viên"]; bqt [label="Thành viên BQT\n(mọi vai trò)"];
+cq [label="Cơ quan chức năng"]; dan [label="Cư dân / hộ gia đình"];
+sys [shape=box, style="rounded,filled", fillcolor="white", penwidth=1.6, margin="0.18,0.1", label=<<table border="0" cellspacing="0" cellpadding="3"><tr><td><b>0</b></td></tr><hr/><tr><td>Hệ thống quản lý<br/>thu phí BlueMoon</td></tr></table>>, fontsize=12, width=2.2, height=1.4];
+{rank=same; cd; tp; tq;}
+{rank=same; qt; bqt; cq; dan;}
+cd -> sys [label="căn hộ, hộ, nhân khẩu,\nchuyển đến/đi, tạm trú/tạm vắng,\ntiêu chí tra cứu"];
+sys -> cd [label="hồ sơ hộ, kết quả tra cứu,\ntệp Excel danh sách"];
+tp -> sys [label="khoản thu, đơn giá, cách tính,\nđợt đóng góp, yêu cầu lập kỳ"];
+sys -> tp [label="số phải thu từng hộ,\nhộ chưa lập được"];
+tq -> sys [label="lần nộp (hộ, số tiền, người nộp),\nkhoản đóng góp"];
+sys -> tq [label="phiếu ghi nhận NT-/DG-,\ngiấy xác nhận, báo lỗi"];
+sys -> qt [dir=back, label="tài khoản mới, vai trò,\nkhóa / mở khóa"];
+sys -> qt [label="danh sách tài khoản"];
+sys -> bqt [dir=back, label="đăng nhập, đổi mật khẩu,\nkỳ / khoảng ngày cần xem"];
+sys -> bqt [label="hộ còn thiếu, thống kê thực thu\n(Excel), thông tin cá nhân"];
+sys -> cq [label="danh sách hộ, nhân khẩu,\ntạm trú, tạm vắng (Excel)", style=dashed];
+sys -> dan [label="giấy xác nhận giao dịch\n(qua thủ quỹ)", style=dashed];
+}

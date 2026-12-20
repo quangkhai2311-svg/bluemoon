@@ -9,19 +9,23 @@ import java.time.LocalDateTime;
  * Ghi riêng với biến động chuyển đến / chuyển đi, vì đợt có thể ghi trước cho tương lai.
  */
 @Entity
-@Table(name = "tam_tru_tam_vang")
+@Table(name = "tam_tru_tam_vang", indexes = {
+        @Index(name = "ix_tam_tru_nk_ngay", columnList = "nhan_khau_id, tu_ngay, den_ngay"),
+        @Index(name = "ix_tam_tru_ho_ngay", columnList = "ho_id, tu_ngay, id"),
+        @Index(name = "ix_tam_tru_hieu_luc", columnList = "tu_ngay, den_ngay")
+})
 public class TamTruTamVang {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @ManyToOne(optional = false, fetch = FetchType.EAGER)
+    @ManyToOne(optional = false, fetch = FetchType.LAZY)
     @JoinColumn(name = "nhan_khau_id", nullable = false)
     private NhanKhau nhanKhau;
 
     /** Hộ lúc ghi, để lịch sử của hộ không đổi khi người này chuyển sang hộ khác. */
-    @ManyToOne(optional = false, fetch = FetchType.EAGER)
+    @ManyToOne(optional = false, fetch = FetchType.LAZY)
     @JoinColumn(name = "ho_id", nullable = false)
     private Ho ho;
 

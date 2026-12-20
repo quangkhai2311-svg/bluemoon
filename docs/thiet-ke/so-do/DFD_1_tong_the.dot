@@ -1,0 +1,33 @@
+digraph G { fontname="Arial"; fontsize=11; bgcolor="white"; pad=0.25; labelloc=t; fontsize=14; fontcolor="#1F3A5F"; label="DFD mức 1 – Phân rã tiến trình 0\n ";
+rankdir=LR; nodesep=0.32; ranksep=1.0; node [fontname="Arial", fontsize=10, color="#1F3A5F", penwidth=1.2]; edge [fontname="Arial", fontsize=8.5, color="#1F3A5F", fontcolor="#333333", arrowsize=0.7];
+node [shape=box, style="filled", fillcolor="#DCEBF5", penwidth=1.6, margin="0.15,0.08"];
+cd [label="Cán bộ cư dân"]; tp [label="Cán bộ thu phí"]; tq [label="Thủ quỹ"]; qt [label="Quản trị viên"];
+bqt [label="Thành viên BQT"]; cq [label="Cơ quan\nchức năng"];
+node [shape=box, style="rounded,filled", fillcolor="white", penwidth=1.6, margin="0.18,0.1"];
+p1 [label=<<table border="0" cellspacing="0" cellpadding="3"><tr><td><b>1.0</b></td></tr><hr/><tr><td>Quản lý cư dân</td></tr></table>>]; p2 [label=<<table border="0" cellspacing="0" cellpadding="3"><tr><td><b>2.0</b></td></tr><hr/><tr><td>Quản lý khoản thu<br/>và lập kỳ thu</td></tr></table>>];
+p3 [label=<<table border="0" cellspacing="0" cellpadding="3"><tr><td><b>3.0</b></td></tr><hr/><tr><td>Ghi nhận thu tiền</td></tr></table>>]; p4 [label=<<table border="0" cellspacing="0" cellpadding="3"><tr><td><b>4.0</b></td></tr><hr/><tr><td>Theo dõi công nợ<br/>và thống kê</td></tr></table>>];
+p5 [label=<<table border="0" cellspacing="0" cellpadding="3"><tr><td><b>5.0</b></td></tr><hr/><tr><td>Xác thực và<br/>quản lý tài khoản</td></tr></table>>];
+node [shape=record, style="filled", fillcolor="#F4F8FB", color="#6B7280"];
+d1 [label="{D1|can_ho}"]; d2 [label="{D2|ho}"]; d3 [label="{D3|nhan_khau, bien_dong,\ntam_tru_tam_vang}"];
+d4 [label="{D4|khoan_thu, dot_dong_gop}"]; d5 [label="{D5|ky_thu, khoan_phai_thu}"];
+d6 [label="{D6|lan_nop}"]; d7 [label="{D7|dong_gop}"]; d8 [label="{D8|tai_khoan}"];
+{rank=same; cd; tp; tq; qt;}
+{rank=same; p1; p2; p3; p5;}
+{rank=same; d1; d2; d3; d4; d5; d6; d7; d8;}
+{rank=same; bqt; cq;}
+cd -> p1 [label="hồ sơ, biến động"]; p1 -> cd [label="hồ sơ hộ, tra cứu"];
+p1 -> cq [label="Excel danh sách", style=dashed];
+p1 -> d1 [label="căn hộ, diện tích"]; p1 -> d2 [label="hộ"]; p1 -> d3 [label="nhân khẩu, biến động"];
+d3 -> p1 [label="trạng thái cư trú", style=dotted];
+tp -> p2 [label="khoản thu, đơn giá,\nyêu cầu lập kỳ"]; p2 -> tp [label="số phải thu"];
+d1 -> p2 [label="diện tích"]; d2 -> p2 [label="danh sách hộ"];
+p2 -> d4 [label="khoản thu, đợt"]; p2 -> d5 [label="kỳ, phải thu\n(chụp đơn giá)"];
+tq -> p3 [label="lần nộp, đóng góp"]; p3 -> tq [label="phiếu, giấy xác nhận"];
+d5 -> p3 [label="số còn thiếu"]; p3 -> d5 [label="cộng số đã thu"];
+d4 -> p3 [label="đợt đang mở"]; p3 -> d6 [label="lần nộp + mã phiên"]; p3 -> d7 [label="đóng góp"];
+d5 -> p4 [label="phải thu, đã thu"]; d6 -> p4 [label="lần nộp theo ngày"]; d7 -> p4 [label="đóng góp theo ngày"];
+bqt -> p4 [label="kỳ, khoảng ngày"]; p4 -> bqt [label="hộ còn thiếu,\nthống kê (Excel)"];
+qt -> p5 [label="tài khoản, vai trò"]; p5 -> qt [label="danh sách tài khoản"];
+bqt -> p5 [label="đăng nhập,\nđổi mật khẩu"];
+p5 -> d8 [label="tài khoản\n(mật khẩu băm)"]; d8 -> p5 [label="vai trò, quyền", style=dotted];
+}

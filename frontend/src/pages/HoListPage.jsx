@@ -1,0 +1,145 @@
+import React, { useCallback, useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { apiFetch } from '../api.js';
+
+const EMPTY = { maHo: '', canHoId: '', nguoiDaiDien: '', soDienThoai: '' };
+
+export default function HoListPage({ coQuyenSua, liveTick }) {
+  const [list, setList] = useState([]);
+  const [canHoList, setCanHoList] = useState([]);
+  const [q, setQ] = useState('');
+  const [form, setForm] = useState(EMPTY);
+  const [msg, setMsg] = useState('');
+  const [err, setErr] = useState('');
+  const [fieldErr, setFieldErr] = useState({});
+
+  const load = useCallback(async (query = q) => {
+    try {
+      const qs = query.trim() ? `?q=${encodeURIComponent(query.trim())}` : '';
+      const [hoData, chData] = await Promise.all([
+        apiFetch(`/api/ho${qs}`),
+        coQuyenSua ? apiFetch('/api/can-ho') : Promise.resolve([]),
+      ]);
+      setList(hoData);
+      if (coQuyenSua) setCanHoList(chData);
+    } catch (e) {
+      setErr(e.message);
+    }
+  }, [coQuyenSua, q]);
+
+  useEffect(() => {
+    load();
+  }, [load, liveTick]);
+
+  const submit = async (e) => {
+    e.preventDefault();
+    setMsg('');
+    setErr('');
+    setFieldErr({});
+    try {
+      const created = await apiFetch('/api/ho', {
+        method: 'POST',
+        body: JSON.stringify({
+          maHo: form.maHo,
+          canHoId: form.canHoId ? Number(form.canHoId) : null,
+          nguoiDaiDien: form.nguoiDaiDien,
+          soDienThoai: form.soDienThoai,
+        }),
+      });
+      setMsg(`Đã thêm hộ ${created.maHo}`);
+      setForm(EMPTY);
+      load();
+    } catch (e2) {
+      setErr(e2.message);
+      setFieldErr(e2.loi || {});
+    }
+  };
+
+  return (
+    <div>
+      <div className="page-header">
+        <h1>Quản lý hộ gia đình (US-002)</h1>
+        <form onSubmit={(e) => { e.preventDefault(); load(q); }} style={{ display: 'flex', gap: 8 }}>
+          <input
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+            placeholder="Tìm mã hộ, căn hộ, người đại diện..."
+            style={{ padding: '7px 10px', borderRadius: 6, border: '1px solid #cbd5e1', minWidth: 250 }}
+          />
+          <button type="submit" className="secondary">Tìm</button>
+        </form>
+      </div>
+
+      {msg && <div className="alert success">{msg}</div>}
+      {err && <div className="alert error">{err}</div>}
+
+      {coQuyenSua && (
+        <div className="card">
+          <h2>Thêm hộ mới</h2>
+          <form onSubmit={submit}>
+            <div className="grid-2">
+              <div className="field">
+                <label>Mã hộ *</label>
+                <input value={form.maHo} onChange={(e) => setForm({ ...form, maHo: e.target.value })} placeholder="VD: H001" />
+                {fieldErr.maHo && <span className="err">{fieldErr.maHo}</span>}
+              </div>
+              <div className="field">
+                <label>Căn hộ *</label>
+                <select value={form.canHoId} onChange={(e) => setForm({ ...form, canHoId: e.target.value })}>
+                  <option value="">-- Chọn căn hộ --</option>
+                  {canHoList.map((c) => (
+                    <option key={c.id} value={c.id}>{c.maCanHo} ({c.dienTich} m²)</option>
+                  ))}
+                </select>
+                {fieldErr.canHoId && <span className="err">{fieldErr.canHoId}</span>}
+              </div>
+              <div className="field">
+                <label>Người đại diện *</label>
+                <input value={form.nguoiDaiDien} onChange={(e) => setForm({ ...form, nguoiDaiDien: e.target.value })} />
+                {fieldErr.nguoiDaiDien && <span className="err">{fieldErr.nguoiDaiDien}</span>}
+              </div>
+              <div className="field">
+                <label>Số điện thoại</label>
+                <input value={form.soDienThoai} onChange={(e) => setForm({ ...form, soDienThoai: e.target.value })} />
+                {fieldErr.soDienThoai && <span className="err">{fieldErr.soDienThoai}</span>}
+              </div>
+            </div>
+            <div className="actions">
+              <button type="submit">Thêm hộ</button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      <div className="card">
+        <table>
+          <thead>
+            <tr>
+              <th>Mã hộ</th>
+              <th>Căn hộ</th>
+              <th>Diện tích</th>
+              <th>Người đại diện</th>
+              <th>Điện thoại</th>
+              <th>Chi tiết</th>
+            </tr>
+          </thead>
+          <tbody>
+            {list.map((h) => (
+              <tr key={h.id}>
+                <td><strong>{h.maHo}</strong></td>
+                <td>{h.maCanHo}</td>
+                <td>{h.dienTich} m²</td>
+                <td>{h.nguoiDaiDien}</td>
+                <td>{h.soDienThoai || '—'}</td>
+                <td><Link className="btn secondary sm" to={`/ho/${h.id}`}>Nhân khẩu &amp; biến động</Link></td>
+              </tr>
+            ))}
+            {list.length === 0 && (
+              <tr><td colSpan={6} style={{ color: '#64748b' }}>Không tìm thấy hộ nào.</td></tr>
+            )}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}

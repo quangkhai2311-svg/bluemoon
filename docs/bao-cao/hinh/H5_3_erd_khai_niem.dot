@@ -1,0 +1,11 @@
+graph G { fontname="Arial"; fontsize=11; bgcolor="white"; pad=0.2; layout=dot; rankdir=LR; nodesep=0.3; ranksep=0.5;
+node [fontname="Arial", fontsize=10, color="#1F3A5F"]; edge [fontname="Arial", fontsize=9, color="#1F3A5F"];
+node [shape=box, style=filled, fillcolor="#DCEBF5"];
+CanHo [label="Căn hộ"]; Ho [label="Hộ"]; NK [label="Nhân khẩu"]; KT [label="Khoản thu"]; Ky [label="Kỳ thu"]; Dot [label="Đợt đóng góp"]; PT [label="Khoản phải thu"]; TK [label="Tài khoản"];
+node [shape=diamond, style=filled, fillcolor="#F4F8FB", fontsize=9];
+r1 [label="ở tại"]; r2 [label="gồm"]; r3 [label="có biến động /\ntạm trú, tạm vắng"]; r4 [label="lập theo"]; r5 [label="mở"]; r6 [label="phải thu\ncủa"]; r7 [label="nộp\n(lần nộp)"]; r8 [label="đóng góp\nvào"]; r9 [label="ghi nhận\nbởi"];
+CanHo -- r1 [label="1"]; r1 -- Ho [label="0..1"]; Ho -- r2 [label="1"]; r2 -- NK [label="n"]; NK -- r3 [label="1"]; r3 -- NK [label="n (sự kiện)"];
+KT -- r4 [label="1"]; r4 -- Ky [label="n"]; KT -- r5 [label="1"]; r5 -- Dot [label="n"];
+Ky -- r6 [label="1"]; r6 -- PT [label="n"]; Ho -- r6 [label="1"];
+PT -- r7 [label="1"]; r7 -- TK [label="n … 1"]; Ho -- r8 [label="n"]; r8 -- Dot [label="n"]; r8 -- r9 [style=dotted]; r9 -- TK [label="1"];
+}

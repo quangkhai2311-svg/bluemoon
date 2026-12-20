@@ -1,0 +1,49 @@
+package vn.edu.hust.bluemoon.taikhoan;
+
+import jakarta.persistence.*;
+
+/**
+ * Vai trò RBAC động lưu trong CSDL.
+ * Chuỗi quyền có định dạng "<bang>:<r|w|e>" ngăn cách bằng dấu phẩy, ví dụ: "can_ho:rw,nhan_khau:rwe" hoặc "*:rwe".
+ */
+@Entity
+@Table(name = "vai_tro")
+public class VaiTroEntity {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    @Column(name = "ma_vai_tro", nullable = false, unique = true, length = 40)
+    private String maVaiTro;
+
+    @Column(name = "ten_vai_tro", nullable = false, length = 100)
+    private String tenVaiTro;
+
+    @Column(name = "quyen_chuoi", nullable = false, length = 1000)
+    private String quyenChuoi;
+
+    @Column(name = "mac_dinh", nullable = false)
+    private boolean macDinh;
+
+    protected VaiTroEntity() {
+    }
+
+    public VaiTroEntity(String maVaiTro, String tenVaiTro, String quyenChuoi, boolean macDinh) {
+        this.maVaiTro = maVaiTro;
+        this.tenVaiTro = tenVaiTro;
+        this.quyenChuoi = quyenChuoi;
+        this.macDinh = macDinh;
+    }
+
+    public Long getId() { return id; }
+    public String getMaVaiTro() { return maVaiTro; }
+    public String getTenVaiTro() { return tenVaiTro; }
+    public String getQuyenChuoi() { return quyenChuoi; }
+    public boolean isMacDinh() { return macDinh; }
+
+    public void capNhat(String tenVaiTro, String quyenChuoi) {
+        this.tenVaiTro = tenVaiTro;
+        this.quyenChuoi = quyenChuoi;
+    }
+}

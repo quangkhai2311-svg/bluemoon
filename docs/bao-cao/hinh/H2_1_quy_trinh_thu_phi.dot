@@ -1,0 +1,26 @@
+digraph G { fontname="Arial"; fontsize=11; bgcolor="white"; pad=0.2; rankdir=TB; newrank=true; nodesep=0.35; ranksep=0.32; compound=true;
+node [fontname="Arial", fontsize=10, color="#1F3A5F", penwidth=1.2]; edge [fontname="Arial", fontsize=9, color="#1F3A5F", arrowsize=0.7];
+node [shape=box, style="rounded,filled", fillcolor="#F4F8FB"];
+start [shape=circle, label="", width=0.22, style=filled, fillcolor="#1F3A5F"];
+end [shape=doublecircle, label="", width=0.16, style=filled, fillcolor="#1F3A5F"];
+subgraph cluster_cb { label="Cán bộ thu phí"; style="rounded"; color="#6B7280"; fontcolor="#1F3A5F"; fontsize=12;
+  a1 [label="Chọn khoản thu bắt buộc\nvà tháng, năm"]; }
+subgraph cluster_ht { label="Hệ thống BlueMoon"; style="rounded,filled"; fillcolor="#FAFAFA"; color="#6B7280"; fontcolor="#1F3A5F"; fontsize=12;
+  d1 [shape=diamond, label="Kỳ đã lập?", fillcolor="#DCEBF5"];
+  a2 [label="Tạo kỳ, chụp lại\nđơn giá, cách tính"]; a3 [label="Chỉ bổ sung\nhộ chưa có"];
+  d2 [shape=diamond, label="Căn hộ có\ndiện tích?", fillcolor="#DCEBF5"];
+  a4 [label="Phải thu = diện tích × đơn giá\n(làm tròn đến đồng)"]; a5 [label="Đánh dấu \"Chưa lập được\",\nkhông ghi 0 đ", fillcolor="#FDF3E1", color="#B7791F"];
+  d3 [shape=diamond, label="Mã phiên\nđã lưu?", fillcolor="#DCEBF5"];
+  a7 [label="Báo \"đã lưu trước đó\",\nkhông ghi thêm", fillcolor="#FDF3E1", color="#B7791F"];
+  d4 [shape=diamond, label="0 < số tiền ≤\nsố còn thiếu?", fillcolor="#DCEBF5"];
+  a8 [label="Báo lỗi ngay ô Số tiền", fillcolor="#FDF3E1", color="#B7791F"];
+  a9 [label="Ghi lần nộp và cộng số đã thu\ntrong một giao dịch CSDL"]; }
+subgraph cluster_tq { label="Thủ quỹ"; style="rounded"; color="#6B7280"; fontcolor="#1F3A5F"; fontsize=12;
+  a6 [label="Tìm hộ, chọn khoản phải thu,\nnhập số tiền, bấm Lưu"]; a10 [label="Nhận phiếu ghi nhận,\nxuất giấy xác nhận"]; }
+subgraph cluster_bqt { label="Cán bộ BQT"; style="rounded"; color="#6B7280"; fontcolor="#1F3A5F"; fontsize=12;
+  a11 [label="Lọc hộ còn thiếu theo kỳ,\nthống kê thực thu"]; }
+start -> a1 -> d1; d1 -> a2 [label="Chưa"]; d1 -> a3 [label="Rồi"]; a2 -> d2; a3 -> d2;
+d2 -> a4 [label="Có"]; d2 -> a5 [label="Không"]; a4 -> a6; a6 -> d3;
+d3 -> a7 [label="Rồi"]; d3 -> d4 [label="Chưa"]; d4 -> a8 [label="Không"]; a8:w -> a6:s [style=dashed, constraint=false, label="nhập lại"];
+d4 -> a9 [label="Có"]; a9 -> a10 -> a11 -> end; a7 -> a10 [style=dashed];
+}

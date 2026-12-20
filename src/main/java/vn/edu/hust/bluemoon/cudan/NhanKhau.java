@@ -4,7 +4,10 @@ import jakarta.persistence.*;
 import java.time.LocalDate;
 
 @Entity
-@Table(name = "nhan_khau")
+@Table(name = "nhan_khau", indexes = {
+        @Index(name = "ix_nhan_khau_ho_tt", columnList = "ho_id, trang_thai"),
+        @Index(name = "ix_nhan_khau_tt", columnList = "trang_thai")
+})
 public class NhanKhau {
 
     @Id
@@ -31,7 +34,7 @@ public class NhanKhau {
     private String quanHeChuHo;
 
     /** Hộ hiện tại; khi đã chuyển đi thì là hộ cuối cùng người đó ở. */
-    @ManyToOne(optional = false, fetch = FetchType.EAGER)
+    @ManyToOne(optional = false, fetch = FetchType.LAZY)
     @JoinColumn(name = "ho_id", nullable = false)
     private Ho ho;
 

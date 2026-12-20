@@ -20,30 +20,60 @@ public class TaiKhoan {
     @Column(name = "ho_ten", nullable = false, length = 100)
     private String hoTen;
 
-    @Enumerated(EnumType.STRING)
-    @Column(name = "vai_tro", nullable = false, length = 20)
-    private VaiTro vaiTro;
+    @Column(name = "vai_tro", nullable = false, length = 40)
+    private String maVaiTro;
 
     @Column(name = "hoat_dong", nullable = false)
     private boolean hoatDong = true;
+
+    /** US-018: thông tin cá nhân người dùng tự sửa. */
+    @Column(name = "so_dien_thoai", length = 20)
+    private String soDienThoai;
+
+    @Version
+    @Column(name = "phien_ban", nullable = false, columnDefinition = "bigint default 0")
+    private Long phienBan = 0L;
 
     protected TaiKhoan() {
     }
 
     public TaiKhoan(String tenDangNhap, String matKhau, String hoTen, VaiTro vaiTro) {
+        this(tenDangNhap, matKhau, hoTen, vaiTro.name());
+    }
+
+    public TaiKhoan(String tenDangNhap, String matKhau, String hoTen, String maVaiTro) {
         this.tenDangNhap = tenDangNhap;
         this.matKhau = matKhau;
         this.hoTen = hoTen;
-        this.vaiTro = vaiTro;
+        this.maVaiTro = maVaiTro;
     }
 
     public Long getId() { return id; }
     public String getTenDangNhap() { return tenDangNhap; }
     public String getMatKhau() { return matKhau; }
     public String getHoTen() { return hoTen; }
-    public VaiTro getVaiTro() { return vaiTro; }
-    public boolean isHoatDong() { return hoatDong; }
+    public String getMaVaiTro() { return maVaiTro; }
 
-    void doiVaiTro(VaiTro vaiTro) { this.vaiTro = vaiTro; }
+    /** Giữ tương thích với 5 vai trò mặc định; vai trò tùy chỉnh trả về null (dùng getMaVaiTro()). */
+    public VaiTro getVaiTro() {
+        try {
+            return VaiTro.valueOf(maVaiTro);
+        } catch (IllegalArgumentException e) {
+            return null;
+        }
+    }
+
+    public boolean isHoatDong() { return hoatDong; }
+    public String getSoDienThoai() { return soDienThoai; }
+    public Long getPhienBan() { return phienBan; }
+
+    void doiVaiTro(VaiTro vaiTro) { this.maVaiTro = vaiTro.name(); }
+    void doiMaVaiTro(String maVaiTro) { this.maVaiTro = maVaiTro; }
     void datHoatDong(boolean hoatDong) { this.hoatDong = hoatDong; }
+    void doiMatKhau(String matKhauDaBam) { this.matKhau = matKhauDaBam; }
+
+    void capNhatThongTin(String hoTen, String soDienThoai) {
+        this.hoTen = hoTen;
+        this.soDienThoai = soDienThoai;
+    }
 }

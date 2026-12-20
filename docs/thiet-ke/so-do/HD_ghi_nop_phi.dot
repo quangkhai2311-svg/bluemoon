@@ -1,0 +1,33 @@
+digraph G { fontname="Arial"; fontsize=11; bgcolor="white"; pad=0.25; labelloc=t; fontsize=14; fontcolor="#1F3A5F"; label="Biểu đồ hoạt động (UML) – UC-011 Ghi nhận nộp phí\n(NopTienController → NopTienService.ghi)\n ";
+rankdir=TB; newrank=true; nodesep=0.35; ranksep=0.3; node [fontname="Arial", fontsize=10, color="#1F3A5F", penwidth=1.2]; edge [fontname="Arial", fontsize=8.5, color="#1F3A5F", fontcolor="#333333", arrowsize=0.7];
+node [shape=box, style="rounded,filled", fillcolor="#F4F8FB", margin="0.15,0.06"];
+subgraph cluster_tq { label="Thủ quỹ"; style="rounded"; color="#6B7280"; fontcolor="#1F3A5F"; fontsize=12;
+  st [shape=circle, label="", width=0.22, style=filled, fillcolor="#1F3A5F"];
+  a1 [label="Tìm hộ, chọn khoản còn thiếu"];
+  a3 [label="Nhập số tiền, người nộp,\nghi chú; bấm Lưu"];
+  a9 [label="Xem phiếu NT-…"];
+  dx [shape=diamond, style="filled", fillcolor="#DCEBF5", fontsize=9, margin="0.02,0.02", label="In xác\nnhận?"];
+  a10 [label="Xuất giấy xác nhận\n(XacNhanController)"];
+  en [shape=doublecircle, label="", width=0.16, style=filled, fillcolor="#1F3A5F"];
+}
+subgraph cluster_ht { label="Hệ thống"; style="rounded,filled"; fillcolor="#FAFAFA"; color="#6B7280"; fontcolor="#1F3A5F"; fontsize=12;
+  a2 [label="Sinh mã phiên UUID,\nđiền sẵn số còn thiếu"];
+  a4 [label="Khóa dòng khoản phải thu\n(khoaDeGhi)"];
+  d1 [shape=diamond, style="filled", fillcolor="#DCEBF5", fontsize=9, margin="0.02,0.02", label="Mã phiên\nđã có?"];
+  a5 [label="Báo \"đã được lưu trước đó\",\nhiện lại phiếu cũ", fillcolor="#FDF3E1", color="#B7791F"];
+  d2 [shape=diamond, style="filled", fillcolor="#DCEBF5", fontsize=9, margin="0.02,0.02", label="Số tiền > 0\nvà ≤ còn thiếu?"];
+  a6 [label="Báo lỗi cạnh ô,\ngiữ dữ liệu đã nhập", fillcolor="#FDECEC", color="#B91C1C"];
+  a7 [label="Cộng số đã thu;\nghi LanNop (ma_phien UNIQUE)"];
+  d3 [shape=diamond, style="filled", fillcolor="#DCEBF5", fontsize=9, margin="0.02,0.02", label="Lỗi CSDL?"];
+  a8 [label="Hoàn tác giao dịch,\nkhông ghi gì", fillcolor="#FDECEC", color="#B91C1C"];
+}
+st -> a1 -> a2 -> a3 -> a4 -> d1;
+{rank=same; a5; d2;}
+d1 -> a5 [label="[có]"]; d1 -> d2 [label="[không]"];
+d2 -> a6 [label="[không]"];
+{rank=same; a7; a6;} a7 -> a6 [style=invis]; a6 -> a3 [constraint=false];
+d2 -> a7 [label="[có]"]; a7 -> d3;
+d3 -> a8 [label="[có]"]; a8 -> a3 [constraint=false];
+d3 -> a9 [label="[không]"]; a5:w -> a9:n;
+a9 -> dx; dx -> a10 [label="[có]"]; dx -> en [label="[không]"]; a10 -> en;
+}

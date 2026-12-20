@@ -8,6 +8,7 @@ public class CanHoForm {
     private Integer tang;
     private BigDecimal dienTich;
     private String ghiChu;
+    private Long phienBan;
 
     public static CanHoForm tu(CanHo c) {
         CanHoForm f = new CanHoForm();
@@ -15,6 +16,7 @@ public class CanHoForm {
         f.tang = c.getTang();
         f.dienTich = c.getDienTich();
         f.ghiChu = c.getGhiChu();
+        f.phienBan = c.getPhienBan();
         return f;
     }
 
@@ -26,4 +28,6 @@ public class CanHoForm {
     public void setDienTich(BigDecimal dienTich) { this.dienTich = dienTich; }
     public String getGhiChu() { return ghiChu; }
     public void setGhiChu(String ghiChu) { this.ghiChu = ghiChu; }
+    public Long getPhienBan() { return phienBan; }
+    public void setPhienBan(Long phienBan) { this.phienBan = phienBan; }
 }

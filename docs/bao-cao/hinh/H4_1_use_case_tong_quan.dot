@@ -1,0 +1,26 @@
+digraph G { fontname="Arial"; fontsize=11; bgcolor="white"; pad=0.2; rankdir=LR; nodesep=0.12; ranksep=1.0;
+node [fontname="Arial", fontsize=10, color="#1F3A5F", penwidth=1.2]; edge [fontname="Arial", fontsize=9, color="#1F3A5F", arrowsize=0.7]; edge [arrowhead=none];
+node [shape=box, style="rounded,filled", fillcolor="#F4F8FB", width=1.5];
+tv [label="Thành viên BQT"]; qt [label="Quản trị viên"]; cd [label="Cán bộ cư dân"]; tp [label="Cán bộ thu phí"]; tq [label="Thủ quỹ"];
+subgraph cluster_sys { label="Phần mềm BlueMoon"; style=rounded; color="#6B7280"; fontcolor="#1F3A5F"; fontsize=12;
+node [shape=ellipse, style=solid, width=2.2, fontsize=9];
+  u1 [label="Đăng nhập\n(UC-001)"];
+  u2 [label="Quản lý tài khoản,\nphân quyền\n(UC-002)"];
+  u3 [label="Đổi mật khẩu,\nthông tin cá nhân\n(UC-003)"];
+  u4 [label="Quản lý căn hộ\n(UC-004)"];
+  u5 [label="Thêm, tìm, sửa hộ\n(UC-005)"];
+  u6 [label="Quản lý nhân khẩu,\nchuyển đến, chuyển đi\n(UC-006)"];
+  u7 [label="Ghi tạm trú, tạm vắng\n(UC-007)"];
+  u8 [label="Tra cứu, xuất\ndanh sách cư dân\n(UC-008)"];
+  u9 [label="Quản lý khoản thu,\nđợt đóng góp\n(UC-009)"];
+  u10 [label="Lập kỳ thu,\ntính số phải thu\n(UC-010)"];
+  u11 [label="Ghi nhận nộp phí\n(UC-011)", style=filled, fillcolor="#DCEBF5", penwidth=2];
+  u12 [label="Ghi đóng góp tự nguyện\n(UC-012)"];
+  u13 [label="Xuất xác nhận giao dịch\n(UC-013)"];
+  u14 [label="Lọc hộ còn thiếu\n(UC-014)"];
+  u15 [label="Thống kê thực thu\n(UC-015)"];
+}
+qt -> tv [arrowhead=empty, style=solid, constraint=false]; cd -> tv [arrowhead=empty, constraint=false]; tp -> tv [arrowhead=empty, constraint=false]; tq -> tv [arrowhead=empty, constraint=false];
+tv -> u1; tv -> u3; tv -> u14; tv -> u15; qt -> u2;
+cd -> u4; cd -> u5; cd -> u6; cd -> u7; cd -> u8; tp -> u9; tp -> u10; tq -> u11; tq -> u12; tq -> u13;
+}

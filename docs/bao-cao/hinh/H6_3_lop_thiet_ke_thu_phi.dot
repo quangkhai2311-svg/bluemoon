@@ -1,0 +1,17 @@
+digraph G { fontname="Arial"; fontsize=11; bgcolor="white"; pad=0.2; rankdir=TB; nodesep=0.4; ranksep=0.6; node [fontname="Arial", fontsize=10, color="#1F3A5F", penwidth=1.2]; edge [fontname="Arial", fontsize=9, color="#1F3A5F", arrowsize=0.7];
+NopTienDongGopApiController [shape=record, style=filled, fillcolor="#F4F8FB", label="{«RestController»\nNopTienDongGopApiController|- nopTienService\l- lanNopRepo, db: DbGateway\l- liveService\l|+ ghiNop(form, principal): KetQuaNopDto  «POST /api/nop-tien»\l+ thuPhiCuaHo(hoId): HoThuPhiDto\l+ xacNhanNopTien(id): GiayXacNhanDto\l}"];
+NopTienService [shape=record, style=filled, fillcolor="#F4F8FB", label="{«service»\nNopTienService|- phaiThuRepo, lanNopRepo\l- db: DbGateway\l- clock: Clock\l|+ ghi(f: NopTienForm, nguoiThu): KetQuaGhiNop\l  «@PreAuthorize khoan_phai_thu:w, lan_nop:w»\l}"];
+DbGateway [shape=record, style=filled, fillcolor="#F4F8FB", label="{«component»\nDbGateway| |+ doc(bang, lenh): T\l+ ghi(bang, lenh): T\l}"];
+NopTienForm [shape=record, style=filled, fillcolor="#F4F8FB", label="{NopTienForm|khoanPhaiThuId\lmaPhien: String (UUID do trình duyệt sinh)\lsoTien, nguoiNop, ghiChu\l| }"];
+KetQuaGhiNop [shape=record, style=filled, fillcolor="#F4F8FB", label="{«record»\nKetQuaGhiNop|lanNop: LanNop\lghiTrung: boolean\l| }"];
+KhoanPhaiThuRepository [shape=record, style=filled, fillcolor="#F4F8FB", label="{«interface»\nKhoanPhaiThuRepository| |+ khoaDeGhi(id): Optional  «PESSIMISTIC_WRITE»\l+ conThieuDto(nam, thang, khoanThuId): List\l}"];
+LanNopRepository [shape=record, style=filled, fillcolor="#F4F8FB", label="{«interface»\nLanNopRepository| |+ findByMaPhien(maPhien): Optional\l+ layDto(id): Optional (LanNopDto)\l+ thongKe(tu, den): List\l}"];
+KhoanPhaiThu [shape=record, style=filled, fillcolor="#F4F8FB", label="{«entity»\nKhoanPhaiThu|- soPhaiThu: BigDecimal\l- soDaThu: BigDecimal\l- trangThai\l|+ getSoConThieu(): BigDecimal\l+ ghiNhan(soTien)\l+ isDaLap(): boolean\l}"];
+LanNop [shape=record, style=filled, fillcolor="#F4F8FB", label="{«entity»\nLanNop|- maPhien: String «unique»\l- soTien: BigDecimal\l- nguoiThu, thoiDiem\l|+ getMaGiaoDich(): String\l}"];
+KiemTra [shape=record, style=filled, fillcolor="#F4F8FB", label="{KiemTra| |+ batBuoc(), neu(), coLoi()\l+ nemNeuCoLoi()\l}"];
+NopTienDongGopApiController -> NopTienService; NopTienDongGopApiController -> NopTienForm [style=dashed, label="@RequestBody"]; NopTienService -> KetQuaGhiNop [style=dashed, label="tạo"];
+NopTienService -> DbGateway; NopTienDongGopApiController -> DbGateway [style=dashed, label="đọc DTO"];
+DbGateway -> KhoanPhaiThuRepository [style=dashed]; DbGateway -> LanNopRepository [style=dashed]; NopTienService -> KiemTra [style=dashed];
+KhoanPhaiThuRepository -> KhoanPhaiThu [style=dashed]; LanNopRepository -> LanNop [style=dashed];
+LanNop -> KhoanPhaiThu [label="* … 1", arrowhead=vee];
+}

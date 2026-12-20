@@ -1,0 +1,32 @@
+digraph G { fontname="Arial"; fontsize=11; bgcolor="white"; pad=0.25; labelloc=t; fontsize=14; fontcolor="#1F3A5F"; label="Biểu đồ trạng thái (UML) – Khoản phải thu, Nhân khẩu, Tài khoản\n ";
+rankdir=LR; nodesep=0.45; ranksep=0.7; compound=true; node [fontname="Arial", fontsize=10, color="#1F3A5F", penwidth=1.2]; edge [fontname="Arial", fontsize=8.5, color="#1F3A5F", fontcolor="#333333", arrowsize=0.7];
+node [shape=box, style="rounded,filled", fillcolor="#F4F8FB", margin="0.15,0.08"];
+subgraph cluster_kpt { label="KhoanPhaiThu (thuphi/KhoanPhaiThu.java)"; style="rounded,dashed"; color="#6B7280"; fontcolor="#1F3A5F"; fontsize=11;
+  s0 [shape=circle, label="", width=0.2, style=filled, fillcolor="#1F3A5F"];
+  clap [label="Chưa lập được\n(soPhaiThu = null, có lý do)"];
+  thieu [label="Đã lập – còn thiếu\n0 ≤ soDaThu < soPhaiThu"];
+  du [label="Đã nộp đủ\nsoDaThu = soPhaiThu"];
+  s0 -> clap [label="lập kỳ\n[căn hộ thiếu diện tích]"];
+  s0 -> thieu [label="lập kỳ\n[có diện tích] / phải thu =\ndiện tích × đơn giá"];
+  clap -> thieu [label="lập lại kỳ\n[đã bổ sung diện tích]"];
+  thieu -> thieu [label="ghi nộp [số tiền < còn thiếu]"];
+  thieu -> du [label="ghi nộp\n[số tiền = còn thiếu]"];
+  du -> du [label="ghi nộp / từ chối\n\"đã nộp đủ\"", color="#B91C1C", fontcolor="#B91C1C"];
+}
+subgraph cluster_nk { label="NhanKhau (cudan/NhanKhau.java)"; style="rounded,dashed"; color="#6B7280"; fontcolor="#1F3A5F"; fontsize=11;
+  n0 [shape=circle, label="", width=0.2, style=filled, fillcolor="#1F3A5F"];
+  o [label="Đang ở"]; di [label="Đã chuyển đi"];
+  n0 -> o [label="thêm nhân khẩu /\nchuyển đến"];
+  o -> di [label="chuyển đi\n(ghi biến động)"];
+  di -> o [label="chuyển đến lại\n(cùng mã nhân khẩu)"];
+  o -> o [label="tạm trú / tạm vắng\n(trạng thái phụ theo ngày)", style=dashed];
+}
+subgraph cluster_tk { label="TaiKhoan (taikhoan/TaiKhoan.java)"; style="rounded,dashed"; color="#6B7280"; fontcolor="#1F3A5F"; fontsize=11;
+  t0 [shape=circle, label="", width=0.2, style=filled, fillcolor="#1F3A5F"];
+  hd [label="Hoạt động"]; kh [label="Bị khóa\n(không đăng nhập được)"];
+  t0 -> hd [label="quản trị viên đăng ký"];
+  hd -> kh [label="khóa\n[không tự khóa mình]"];
+  kh -> hd [label="mở khóa"];
+  hd -> hd [label="đổi vai trò / đổi mật khẩu", style=dashed];
+}
+}

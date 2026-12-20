@@ -1,0 +1,67 @@
+digraph G { fontname="Arial"; fontsize=11; bgcolor="white"; pad=0.3; rankdir=LR; newrank=true;
+labelloc=t; fontsize=15; fontcolor="#1F3A5F"; label=<<b>US-011 · Chống ghi trùng lần nộp</b><br/><font point-size="10">Thủ quỹ · Sprint 2 · 3 SP · Must</font><br/> >;
+nodesep=0.12; ranksep=0.7;
+node [fontname="Arial", fontsize=9.5, shape=box, style="rounded,filled", color="#1F3A5F", penwidth=1];
+edge [fontname="Arial", fontsize=8, color="#1F3A5F", arrowsize=0.6, fontcolor="#444444"];
+subgraph cluster_NopTienController { label="NopTienController"; style="rounded,dashed"; color="#6B7280"; fontcolor="#1F3A5F"; fontsize=10; margin=8;
+n_NopTienController_formMoi [label=<<b>formMoi()</b><br/><font point-size="7.5" color="#6B7280">thuphi/NopTienController.java:57</font>>, fillcolor="#DCEBF5"];
+n_NopTienController_ghi [label=<<b>ghi()</b><br/><font point-size="7.5" color="#6B7280">thuphi/NopTienController.java:69</font>>, fillcolor="#DCEBF5"];
+n_NopTienController_moForm [label=<<b>moForm()</b><br/><font point-size="7.5" color="#6B7280">thuphi/NopTienController.java:98</font>>, fillcolor="#DCEBF5"];
+}
+subgraph cluster_KhoanPhaiThuRepository { label="KhoanPhaiThuRepository"; style="rounded,dashed"; color="#6B7280"; fontcolor="#1F3A5F"; fontsize=10; margin=8;
+n_KhoanPhaiThuRepository_findById [label=<<b>findById()</b><br/><font point-size="7.5" color="#6B7280">kế thừa JpaRepository</font>>, fillcolor="#EDE7F6"];
+n_KhoanPhaiThuRepository_khoaDeGhi [label=<<b>khoaDeGhi()</b><br/><font point-size="7.5" color="#6B7280">thuphi/KhoanPhaiThuRepository.java:38</font>>, fillcolor="#EDE7F6"];
+}
+subgraph cluster_LanNopRepository { label="LanNopRepository"; style="rounded,dashed"; color="#6B7280"; fontcolor="#1F3A5F"; fontsize=10; margin=8;
+n_LanNopRepository_saveAndFlush [label=<<b>saveAndFlush()</b><br/><font point-size="7.5" color="#6B7280">kế thừa JpaRepository</font>>, fillcolor="#EDE7F6"];
+n_LanNopRepository_findByMaPhien [label=<<b>findByMaPhien()</b><br/><font point-size="7.5" color="#6B7280">thuphi/LanNopRepository.java:10</font>>, fillcolor="#EDE7F6"];
+n_LanNopRepository_findByKhoanPhaiThuIdOrderByThoiDiemDescIdDesc [label=<<b>findByKhoanPhaiThuIdOrderByThoiDiemDescIdDesc()</b><br/><font point-size="7.5" color="#6B7280">thuphi/LanNopRepository.java:17</font>>, fillcolor="#EDE7F6"];
+}
+subgraph cluster_KyThuService { label="KyThuService"; style="rounded,dashed"; color="#6B7280"; fontcolor="#1F3A5F"; fontsize=10; margin=8;
+n_KyThuService_layPhaiThu [label=<<b>layPhaiThu()</b><br/><font point-size="7.5" color="#6B7280">thuphi/KyThuService.java:64</font>>, fillcolor="#E3F1E6"];
+}
+subgraph cluster_NopTienService { label="NopTienService"; style="rounded,dashed"; color="#6B7280"; fontcolor="#1F3A5F"; fontsize=10; margin=8;
+n_NopTienService_timTheoMaPhien [label=<<b>timTheoMaPhien()</b><br/><font point-size="7.5" color="#6B7280">thuphi/NopTienService.java:38</font>>, fillcolor="#E3F1E6"];
+n_NopTienService_lichSuCuaKhoan [label=<<b>lichSuCuaKhoan()</b><br/><font point-size="7.5" color="#6B7280">thuphi/NopTienService.java:54</font>>, fillcolor="#E3F1E6"];
+n_NopTienService_ghi [label=<<b>ghi()</b><br/><font point-size="7.5" color="#6B7280">thuphi/NopTienService.java:59</font>>, fillcolor="#E3F1E6"];
+}
+subgraph cluster_SoTien { label="SoTien"; style="rounded,dashed"; color="#6B7280"; fontcolor="#1F3A5F"; fontsize=10; margin=8;
+n_SoTien_doc [label=<<b>doc()</b><br/><font point-size="7.5" color="#6B7280">chung/SoTien.java:22</font>>, fillcolor="#F3F4F6"];
+n_SoTien_laSoAm [label=<<b>laSoAm()</b><br/><font point-size="7.5" color="#6B7280">chung/SoTien.java:31</font>>, fillcolor="#F3F4F6"];
+n_SoTien_hienThi [label=<<b>hienThi()</b><br/><font point-size="7.5" color="#6B7280">chung/SoTien.java:40</font>>, fillcolor="#F3F4F6"];
+}
+n_db_LanNop [shape=cylinder, style=filled, fillcolor="#F4F8FB", label=<<b>lan_nop</b><br/><font point-size="8">LanNop</font>>];
+n_db_KhoanPhaiThu [shape=cylinder, style=filled, fillcolor="#F4F8FB", label=<<b>khoan_phai_thu</b><br/><font point-size="8">KhoanPhaiThu</font>>];
+n_tpl_nop_tien_form [shape=note, style=filled, fillcolor="#FFF4E0", label=<<b>nop-tien/form.html</b>>];
+n_tpl_nop_tien_form -> n_NopTienController_moForm [dir=back, style=dotted, label="render"];
+tests [shape=plain, label=<<table border="1" color="#BE185D" cellborder="0" cellpadding="3" bgcolor="#FDF2F8"><tr><td><b>Test</b></td></tr><tr><td align="left">ThuPhiTest.US011_ChongGhiTrung  <font color="#6B7280">(3 test)</font></td></tr><tr><td align="left">GiaoDichNopTienTest.US011_haiLanLuuCungLucChiGhiMotLan  <font color="#6B7280">(1 test)</font></td></tr><tr><td align="left">ThuPhiWebTest.US011_guiLaiCungFormHaiLanChiGhiMotLan  <font color="#6B7280">(1 test)</font></td></tr></table>>];
+{rank=same; tests; n_tpl_nop_tien_form}
+{rank=same; n_SoTien_doc; n_SoTien_laSoAm; n_SoTien_hienThi}
+{rank=same; n_db_LanNop; n_db_KhoanPhaiThu}
+n_KhoanPhaiThuRepository_findById -> n_db_KhoanPhaiThu [style=solid];
+n_KhoanPhaiThuRepository_khoaDeGhi -> n_db_KhoanPhaiThu [style=solid];
+n_KyThuService_layPhaiThu -> n_KhoanPhaiThuRepository_findById [style=solid];
+n_LanNopRepository_findByKhoanPhaiThuIdOrderByThoiDiemDescIdDesc -> n_db_LanNop [style=solid];
+n_LanNopRepository_findByMaPhien -> n_db_LanNop [style=solid];
+n_LanNopRepository_saveAndFlush -> n_db_LanNop [style=solid];
+n_NopTienController_formMoi -> n_KyThuService_layPhaiThu [style=solid];
+n_NopTienController_formMoi -> n_NopTienController_moForm [style=solid];
+n_NopTienController_formMoi -> n_SoTien_hienThi [style=solid];
+n_NopTienController_ghi -> n_NopTienController_moForm [style=solid];
+n_NopTienController_ghi -> n_NopTienService_ghi [style=solid];
+n_NopTienController_ghi -> n_NopTienService_timTheoMaPhien [style=solid];
+n_NopTienController_ghi -> n_SoTien_hienThi [style=solid];
+n_NopTienController_moForm -> n_KyThuService_layPhaiThu [style=solid];
+n_NopTienController_moForm -> n_NopTienService_lichSuCuaKhoan [style=solid];
+n_NopTienService_ghi -> n_KhoanPhaiThuRepository_khoaDeGhi [style=solid];
+n_NopTienService_ghi -> n_LanNopRepository_findByMaPhien [style=solid];
+n_NopTienService_ghi -> n_LanNopRepository_saveAndFlush [style=solid];
+n_NopTienService_ghi -> n_SoTien_doc [style=solid];
+n_NopTienService_ghi -> n_SoTien_hienThi [style=solid];
+n_NopTienService_ghi -> n_SoTien_laSoAm [style=solid];
+n_NopTienService_ghi -> n_db_KhoanPhaiThu [style=dashed, label="ghiNhan()"];
+n_NopTienService_ghi -> n_db_LanNop [style=dashed, label="new"];
+n_NopTienService_lichSuCuaKhoan -> n_LanNopRepository_findByKhoanPhaiThuIdOrderByThoiDiemDescIdDesc [style=solid];
+n_NopTienService_timTheoMaPhien -> n_LanNopRepository_findByMaPhien [style=solid];
+n_SoTien_laSoAm -> n_SoTien_doc [style=solid];
+}

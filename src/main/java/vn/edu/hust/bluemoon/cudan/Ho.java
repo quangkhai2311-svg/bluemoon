@@ -4,7 +4,9 @@ import jakarta.persistence.*;
 import java.time.LocalDate;
 
 @Entity
-@Table(name = "ho")
+@Table(name = "ho",
+        uniqueConstraints = @UniqueConstraint(name = "uk_ho_can_ho", columnNames = "can_ho_id"),
+        indexes = @Index(name = "ix_ho_nguoi_dai_dien", columnList = "nguoi_dai_dien"))
 public class Ho {
 
     @Id
@@ -14,7 +16,7 @@ public class Ho {
     @Column(name = "ma_ho", nullable = false, unique = true, length = 20)
     private String maHo;
 
-    @ManyToOne(optional = false, fetch = FetchType.EAGER)
+    @ManyToOne(optional = false, fetch = FetchType.LAZY)
     @JoinColumn(name = "can_ho_id", nullable = false)
     private CanHo canHo;
 
@@ -26,6 +28,10 @@ public class Ho {
 
     @Column(name = "ngay_lap", nullable = false)
     private LocalDate ngayLap;
+
+    @Version
+    @Column(name = "phien_ban", nullable = false, columnDefinition = "bigint default 0")
+    private Long phienBan = 0L;
 
     protected Ho() {
     }
@@ -44,6 +50,7 @@ public class Ho {
     public String getNguoiDaiDien() { return nguoiDaiDien; }
     public String getSoDienThoai() { return soDienThoai; }
     public LocalDate getNgayLap() { return ngayLap; }
+    public Long getPhienBan() { return phienBan; }
 
     /** US-003: mã hộ và căn hộ không sửa vì các kỳ thu đã lập tham chiếu tới. */
     void capNhat(String nguoiDaiDien, String soDienThoai) {

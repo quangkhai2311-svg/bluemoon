@@ -16,6 +16,7 @@ import vn.edu.hust.bluemoon.cudan.*;
 /** Kiểm thử theo tiêu chí chấp nhận (AC) của US-001 … US-006. US-001 AC3 phần kỳ thu nằm ở ThuPhiTest. */
 @SpringBootTest
 @Transactional
+@VoiQuyenQuanTri
 class CuDanTest {
 
     /** Thêm nhân khẩu ghi ngày hôm nay, nên các biến động sau đó trong test cũng dùng ngày hôm nay. */

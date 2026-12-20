@@ -1,0 +1,50 @@
+digraph G { fontname="Arial"; fontsize=11; bgcolor="white"; pad=0.3; rankdir=LR; newrank=true;
+labelloc=t; fontsize=15; fontcolor="#1F3A5F"; label=<<b>US-015 · Thống kê thực thu</b><br/><font point-size="10">Cán bộ BQT · Sprint 3 · 3 SP · Must</font><br/> >;
+nodesep=0.12; ranksep=0.7;
+node [fontname="Arial", fontsize=9.5, shape=box, style="rounded,filled", color="#1F3A5F", penwidth=1];
+edge [fontname="Arial", fontsize=8, color="#1F3A5F", arrowsize=0.6, fontcolor="#444444"];
+subgraph cluster_ThongKeController { label="ThongKeController"; style="rounded,dashed"; color="#6B7280"; fontcolor="#1F3A5F"; fontsize=10; margin=8;
+n_ThongKeController_thongKe [label=<<b>thongKe()</b><br/><font point-size="7.5" color="#6B7280">thuphi/ThongKeController.java:35</font>>, fillcolor="#DCEBF5"];
+n_ThongKeController_xuat [label=<<b>xuat()</b><br/><font point-size="7.5" color="#6B7280">thuphi/ThongKeController.java:50</font>>, fillcolor="#DCEBF5"];
+}
+subgraph cluster_DongGopRepository { label="DongGopRepository"; style="rounded,dashed"; color="#6B7280"; fontcolor="#1F3A5F"; fontsize=10; margin=8;
+n_DongGopRepository_thongKe [label=<<b>thongKe()</b><br/><font point-size="7.5" color="#6B7280">thuphi/DongGopRepository.java:29</font>>, fillcolor="#EDE7F6"];
+}
+subgraph cluster_LanNopRepository { label="LanNopRepository"; style="rounded,dashed"; color="#6B7280"; fontcolor="#1F3A5F"; fontsize=10; margin=8;
+n_LanNopRepository_thongKe [label=<<b>thongKe()</b><br/><font point-size="7.5" color="#6B7280">thuphi/LanNopRepository.java:28</font>>, fillcolor="#EDE7F6"];
+}
+subgraph cluster_ThongKeService { label="ThongKeService"; style="rounded,dashed"; color="#6B7280"; fontcolor="#1F3A5F"; fontsize=10; margin=8;
+n_ThongKeService_thongKe [label=<<b>thongKe()</b><br/><font point-size="7.5" color="#6B7280">thuphi/ThongKeService.java:28</font>>, fillcolor="#E3F1E6"];
+n_ThongKeService_tong [label=<<b>tong()</b><br/><font point-size="7.5" color="#6B7280">thuphi/ThongKeService.java:42</font>>, fillcolor="#E3F1E6"];
+}
+subgraph cluster_XuatExcel { label="XuatExcel"; style="rounded,dashed"; color="#6B7280"; fontcolor="#1F3A5F"; fontsize=10; margin=8;
+n_XuatExcel_taoFile [label=<<b>taoFile()</b><br/><font point-size="7.5" color="#6B7280">chung/XuatExcel.java:24</font>>, fillcolor="#F3F4F6"];
+n_XuatExcel_dongXml [label=<<b>dongXml()</b><br/><font point-size="7.5" color="#6B7280">chung/XuatExcel.java:75</font>>, fillcolor="#F3F4F6"];
+n_XuatExcel_cot [label=<<b>cot()</b><br/><font point-size="7.5" color="#6B7280">chung/XuatExcel.java:94</font>>, fillcolor="#F3F4F6"];
+n_XuatExcel_tenSheet [label=<<b>tenSheet()</b><br/><font point-size="7.5" color="#6B7280">chung/XuatExcel.java:101</font>>, fillcolor="#F3F4F6"];
+n_XuatExcel_thoat [label=<<b>thoat()</b><br/><font point-size="7.5" color="#6B7280">chung/XuatExcel.java:107</font>>, fillcolor="#F3F4F6"];
+n_XuatExcel_ghi [label=<<b>ghi()</b><br/><font point-size="7.5" color="#6B7280">chung/XuatExcel.java:123</font>>, fillcolor="#F3F4F6"];
+}
+n_db_DongGop [shape=cylinder, style=filled, fillcolor="#F4F8FB", label=<<b>dong_gop</b><br/><font point-size="8">DongGop</font>>];
+n_db_LanNop [shape=cylinder, style=filled, fillcolor="#F4F8FB", label=<<b>lan_nop</b><br/><font point-size="8">LanNop</font>>];
+n_tpl_thong_ke [shape=note, style=filled, fillcolor="#FFF4E0", label=<<b>thong-ke.html</b>>];
+n_tpl_thong_ke -> n_ThongKeController_thongKe [dir=back, style=dotted, label="render"];
+tests [shape=plain, label=<<table border="1" color="#BE185D" cellborder="0" cellpadding="3" bgcolor="#FDF2F8"><tr><td><b>Test</b></td></tr><tr><td align="left">CongNoThongKeTest.US015_ThongKeThucThu  <font color="#6B7280">(6 test)</font></td></tr><tr><td align="left">HieuNangTest.NFR002_thongKeThucThu  <font color="#6B7280">(1 test)</font></td></tr></table>>];
+{rank=same; tests; n_tpl_thong_ke}
+{rank=same; n_XuatExcel_taoFile; n_XuatExcel_dongXml; n_XuatExcel_cot; n_XuatExcel_tenSheet; n_XuatExcel_thoat; n_XuatExcel_ghi}
+{rank=same; n_db_DongGop; n_db_LanNop}
+n_DongGopRepository_thongKe -> n_db_DongGop [style=solid];
+n_LanNopRepository_thongKe -> n_db_LanNop [style=solid];
+n_ThongKeController_thongKe -> n_ThongKeService_thongKe [style=solid];
+n_ThongKeController_xuat -> n_ThongKeService_thongKe [style=solid];
+n_ThongKeController_xuat -> n_XuatExcel_taoFile [style=solid];
+n_ThongKeService_thongKe -> n_DongGopRepository_thongKe [style=solid];
+n_ThongKeService_thongKe -> n_LanNopRepository_thongKe [style=solid];
+n_ThongKeService_thongKe -> n_ThongKeService_tong [style=solid];
+n_XuatExcel_dongXml -> n_XuatExcel_cot [style=solid];
+n_XuatExcel_dongXml -> n_XuatExcel_thoat [style=solid];
+n_XuatExcel_taoFile -> n_XuatExcel_dongXml [style=solid];
+n_XuatExcel_taoFile -> n_XuatExcel_ghi [style=solid];
+n_XuatExcel_taoFile -> n_XuatExcel_tenSheet [style=solid];
+n_XuatExcel_taoFile -> n_XuatExcel_thoat [style=solid];
+}

@@ -9,18 +9,23 @@ import vn.edu.hust.bluemoon.cudan.Ho;
  * Diện tích được chụp lại lúc lập, nên sửa diện tích căn hộ sau đó không làm đổi kỳ đã lập (US-001 AC3).
  */
 @Entity
-@Table(name = "khoan_phai_thu", uniqueConstraints = @UniqueConstraint(name = "uk_phai_thu_ky_ho", columnNames = {"ky_thu_id", "ho_id"}))
+@Table(name = "khoan_phai_thu",
+        uniqueConstraints = @UniqueConstraint(name = "uk_phai_thu_ky_ho", columnNames = {"ky_thu_id", "ho_id"}),
+        indexes = {
+                @Index(name = "ix_phai_thu_ho", columnList = "ho_id"),
+                @Index(name = "ix_phai_thu_ky_tt", columnList = "ky_thu_id, trang_thai, so_da_thu, so_phai_thu")
+        })
 public class KhoanPhaiThu {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @ManyToOne(optional = false, fetch = FetchType.EAGER)
+    @ManyToOne(optional = false, fetch = FetchType.LAZY)
     @JoinColumn(name = "ky_thu_id", nullable = false)
     private KyThu kyThu;
 
-    @ManyToOne(optional = false, fetch = FetchType.EAGER)
+    @ManyToOne(optional = false, fetch = FetchType.LAZY)
     @JoinColumn(name = "ho_id", nullable = false)
     private Ho ho;
 

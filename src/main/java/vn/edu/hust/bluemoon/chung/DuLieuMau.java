@@ -8,6 +8,9 @@ import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.core.annotation.Order;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 import vn.edu.hust.bluemoon.cudan.*;
@@ -39,11 +42,12 @@ public class DuLieuMau implements ApplicationRunner {
     private final KyThuService kyThuService;
     private final NopTienService nopTienService;
     private final TamTruService tamTruService;
+    private final DongGopService dongGopService;
 
     public DuLieuMau(CanHoRepository canHoRepo, CanHoService canHoService, HoService hoService,
                      NhanKhauService nhanKhauService, TaiKhoanService taiKhoanService, TaiKhoanRepository taiKhoanRepo,
                      KhoanThuService khoanThuService, KyThuService kyThuService, NopTienService nopTienService,
-                     TamTruService tamTruService) {
+                     TamTruService tamTruService, DongGopService dongGopService) {
         this.canHoRepo = canHoRepo;
         this.canHoService = canHoService;
         this.hoService = hoService;
@@ -54,12 +58,27 @@ public class DuLieuMau implements ApplicationRunner {
         this.kyThuService = kyThuService;
         this.nopTienService = nopTienService;
         this.tamTruService = tamTruService;
+        this.dongGopService = dongGopService;
     }
 
     @Override
     @Transactional
     public void run(ApplicationArguments args) {
         if (canHoRepo.count() > 0) return;
+        var prev = SecurityContextHolder.getContext();
+        try {
+            var ctx = SecurityContextHolder.createEmptyContext();
+            var auth = new UsernamePasswordAuthenticationToken("he-thong", null,
+                    VaiTro.QUAN_TRI.getQuyen().stream().map(SimpleGrantedAuthority::new).toList());
+            ctx.setAuthentication(auth);
+            SecurityContextHolder.setContext(ctx);
+            napToanBo();
+        } finally {
+            SecurityContextHolder.setContext(prev);
+        }
+    }
+
+    private void napToanBo() {
 
         taiKhoan("canbo", "Lê Thị Cúc", VaiTro.CAN_BO_CU_DAN);
         taiKhoan("xem", "Phạm Văn Dũng", VaiTro.CHI_XEM);
@@ -103,7 +122,9 @@ public class DuLieuMau implements ApplicationRunner {
 
         Long idCanHo;
         for (HoMau h : dsHo) {
-            idCanHo = canHoRepo.findAll().stream().filter(c -> c.getMaCanHo().equals(h.canHo())).findFirst().orElseThrow().getId();
+            idCanHo = canHoService.danhSach().stream()
+                    .filter(c -> c.getMaCanHo().equalsIgnoreCase(h.canHo()))
+                    .findFirst().orElseThrow().getId();
             HoForm hf = new HoForm();
             hf.setMaHo(h.ma());
             hf.setCanHoId(idCanHo);
@@ -171,7 +192,7 @@ public class DuLieuMau implements ApplicationRunner {
         dot.setTenDot("Khuyến học năm học " + homNay.getYear() + "–" + (homNay.getYear() + 1));
         dot.setNgayBatDau(homNay.minusDays(5).toString());
         dot.setNgayKetThuc(homNay.plusDays(25).toString());
-        khoanThuService.moDot(qkh.getId(), dot, "canbothu");
+        DotDongGop dotKh = khoanThuService.moDot(qkh.getId(), dot, "canbothu");
 
         KyThuForm ky = new KyThuForm();
         ky.setThang(homNay.getMonthValue());
@@ -184,6 +205,22 @@ public class DuLieuMau implements ApplicationRunner {
         nop(kyDv, "H001", null, "Tiền mặt");
         nop(kyDv, "H002", "300.000", "Chuyển khoản, nộp trước một phần");
         nop(kyVs, "H003", null, "Tiền mặt");
+
+        // đóng góp tự nguyện (US-012): H001 và H004 tham gia; các hộ khác không bị tính nợ
+        dongGop(dotKh, "H001", "200.000");
+        dongGop(dotKh, "H004", "100.000");
+    }
+
+    private void dongGop(DotDongGop dot, String maHo, String soTien) {
+        Ho ho = timHo(maHo);
+        DongGopForm f = new DongGopForm();
+        f.setDotId(dot.getId());
+        f.setHoId(ho.getId());
+        f.setMaPhien(java.util.UUID.randomUUID().toString());
+        f.setSoTien(soTien);
+        f.setNguoiDong(ho.getNguoiDaiDien());
+        f.setGhiChu("Tiền mặt");
+        dongGopService.ghi(f, "thuquy");
     }
 
     private KhoanThu khoanThu(String ma, String ten, LoaiKhoanThu loai, CachTinh cachTinh, String donGia) {
@@ -213,7 +250,7 @@ public class DuLieuMau implements ApplicationRunner {
     }
 
     private void taiKhoan(String ten, String hoTen, VaiTro vaiTro) {
-        if (taiKhoanRepo.existsByTenDangNhapIgnoreCase(ten)) return;
+        if (taiKhoanRepo.findByTenDangNhapIgnoreCase(ten).isPresent()) return;
         TaiKhoanForm f = new TaiKhoanForm();
         f.setTenDangNhap(ten);
         f.setHoTen(hoTen);

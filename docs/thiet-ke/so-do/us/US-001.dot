@@ -1,0 +1,50 @@
+digraph G { fontname="Arial"; fontsize=11; bgcolor="white"; pad=0.3; rankdir=LR; newrank=true;
+labelloc=t; fontsize=15; fontcolor="#1F3A5F"; label=<<b>US-001 · Quản lý căn hộ</b><br/><font point-size="10">Cán bộ cư dân · Sprint 1 · 3 SP · Must</font><br/> >;
+nodesep=0.12; ranksep=0.7;
+node [fontname="Arial", fontsize=9.5, shape=box, style="rounded,filled", color="#1F3A5F", penwidth=1];
+edge [fontname="Arial", fontsize=8, color="#1F3A5F", arrowsize=0.6, fontcolor="#444444"];
+subgraph cluster_CanHoController { label="CanHoController"; style="rounded,dashed"; color="#6B7280"; fontcolor="#1F3A5F"; fontsize=10; margin=8;
+n_CanHoController_danhSach [label=<<b>danhSach()</b><br/><font point-size="7.5" color="#6B7280">cudan/CanHoController.java:21</font>>, fillcolor="#DCEBF5"];
+n_CanHoController_them [label=<<b>them()</b><br/><font point-size="7.5" color="#6B7280">cudan/CanHoController.java:33</font>>, fillcolor="#DCEBF5"];
+n_CanHoController_sua [label=<<b>sua()</b><br/><font point-size="7.5" color="#6B7280">cudan/CanHoController.java:53</font>>, fillcolor="#DCEBF5"];
+}
+subgraph cluster_CanHoRepository { label="CanHoRepository"; style="rounded,dashed"; color="#6B7280"; fontcolor="#1F3A5F"; fontsize=10; margin=8;
+n_CanHoRepository_findById [label=<<b>findById()</b><br/><font point-size="7.5" color="#6B7280">kế thừa JpaRepository</font>>, fillcolor="#EDE7F6"];
+n_CanHoRepository_save [label=<<b>save()</b><br/><font point-size="7.5" color="#6B7280">kế thừa JpaRepository</font>>, fillcolor="#EDE7F6"];
+n_CanHoRepository_existsByMaCanHoIgnoreCase [label=<<b>existsByMaCanHoIgnoreCase()</b><br/><font point-size="7.5" color="#6B7280">cudan/CanHoRepository.java:8</font>>, fillcolor="#EDE7F6"];
+n_CanHoRepository_findAllByOrderByMaCanHoAsc [label=<<b>findAllByOrderByMaCanHoAsc()</b><br/><font point-size="7.5" color="#6B7280">cudan/CanHoRepository.java:10</font>>, fillcolor="#EDE7F6"];
+}
+subgraph cluster_CanHoService { label="CanHoService"; style="rounded,dashed"; color="#6B7280"; fontcolor="#1F3A5F"; fontsize=10; margin=8;
+n_CanHoService_danhSach [label=<<b>danhSach()</b><br/><font point-size="7.5" color="#6B7280">cudan/CanHoService.java:21</font>>, fillcolor="#E3F1E6"];
+n_CanHoService_lay [label=<<b>lay()</b><br/><font point-size="7.5" color="#6B7280">cudan/CanHoService.java:26</font>>, fillcolor="#E3F1E6"];
+n_CanHoService_tao [label=<<b>tao()</b><br/><font point-size="7.5" color="#6B7280">cudan/CanHoService.java:31</font>>, fillcolor="#E3F1E6"];
+n_CanHoService_capNhat [label=<<b>capNhat()</b><br/><font point-size="7.5" color="#6B7280">cudan/CanHoService.java:44</font>>, fillcolor="#E3F1E6"];
+n_CanHoService_kiemTraDienTich [label=<<b>kiemTraDienTich()</b><br/><font point-size="7.5" color="#6B7280">cudan/CanHoService.java:53</font>>, fillcolor="#E3F1E6"];
+}
+n_db_CanHo [shape=cylinder, style=filled, fillcolor="#F4F8FB", label=<<b>can_ho</b><br/><font point-size="8">CanHo</font>>];
+n_tpl_can_ho_danh_sach [shape=note, style=filled, fillcolor="#FFF4E0", label=<<b>can-ho/danh-sach.html</b>>];
+n_tpl_can_ho_danh_sach -> n_CanHoController_danhSach [dir=back, style=dotted, label="render"];
+n_tpl_can_ho_form [shape=note, style=filled, fillcolor="#FFF4E0", label=<<b>can-ho/form.html</b>>];
+n_tpl_can_ho_form -> n_CanHoController_sua [dir=back, style=dotted, label="render"];
+n_tpl_can_ho_form -> n_CanHoController_them [dir=back, style=dotted, label="render"];
+tests [shape=plain, label=<<table border="1" color="#BE185D" cellborder="0" cellpadding="3" bgcolor="#FDF2F8"><tr><td><b>Test</b></td></tr><tr><td align="left">CuDanTest.US001_CanHo  <font color="#6B7280">(4 test)</font></td></tr><tr><td align="left">ThuPhiTest.US001_AC3_KyDaLapKhongDoi  <font color="#6B7280">(1 test)</font></td></tr></table>>];
+{rank=same; tests; n_tpl_can_ho_danh_sach; n_tpl_can_ho_form}
+{rank=same; n_db_CanHo}
+n_CanHoController_danhSach -> n_CanHoService_danhSach [style=solid];
+n_CanHoController_sua -> n_CanHoService_capNhat [style=solid];
+n_CanHoController_sua -> n_CanHoService_lay [style=solid];
+n_CanHoController_them -> n_CanHoService_tao [style=solid];
+n_CanHoRepository_existsByMaCanHoIgnoreCase -> n_db_CanHo [style=solid];
+n_CanHoRepository_findAllByOrderByMaCanHoAsc -> n_db_CanHo [style=solid];
+n_CanHoRepository_findById -> n_db_CanHo [style=solid];
+n_CanHoRepository_save -> n_db_CanHo [style=solid];
+n_CanHoService_capNhat -> n_CanHoService_kiemTraDienTich [style=solid];
+n_CanHoService_capNhat -> n_CanHoService_lay [style=solid];
+n_CanHoService_capNhat -> n_db_CanHo [style=dashed, label="capNhat()"];
+n_CanHoService_danhSach -> n_CanHoRepository_findAllByOrderByMaCanHoAsc [style=solid];
+n_CanHoService_lay -> n_CanHoRepository_findById [style=solid];
+n_CanHoService_tao -> n_CanHoRepository_existsByMaCanHoIgnoreCase [style=solid];
+n_CanHoService_tao -> n_CanHoRepository_save [style=solid];
+n_CanHoService_tao -> n_CanHoService_kiemTraDienTich [style=solid];
+n_CanHoService_tao -> n_db_CanHo [style=dashed, label="new"];
+}

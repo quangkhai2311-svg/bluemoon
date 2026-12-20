@@ -41,4 +41,14 @@ public final class KiemTra {
     public static String chuanHoa(String s) {
         return s == null || s.isBlank() ? null : s.trim();
     }
+
+    /**
+     * Mẫu LIKE "chứa chuỗi" (chữ thường), thoát ký tự đặc biệt bằng '!'; null nếu không nhập.
+     * Không dùng '\\' vì MySQL coi '\\' là ký tự thoát của chuỗi. Câu truy vấn phải có "escape '!'".
+     */
+    public static String mauChua(String s) {
+        String q = chuanHoa(s);
+        if (q == null) return null;
+        return "%" + q.toLowerCase().replace("!", "!!").replace("%", "!%").replace("_", "!_") + "%";
+    }
 }

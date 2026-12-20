@@ -1,0 +1,33 @@
+digraph G { fontname="Arial"; fontsize=11; bgcolor="white"; pad=0.25; labelloc=t; fontsize=14; fontcolor="#1F3A5F"; label="WBS – Cấu trúc phân rã công việc dự án BlueMoon v1.0 (theo sản phẩm)\n ";
+rankdir=TB; nodesep=0.18; ranksep=0.3; splines=line; node [fontname="Arial", fontsize=10, color="#1F3A5F", penwidth=1.2]; edge [fontname="Arial", fontsize=8.5, color="#1F3A5F", fontcolor="#333333", arrowsize=0.7];
+node [shape=box, fontsize=10];
+root [label="BlueMoon v1.0\nPhần mềm quản lý thu phí chung cư\n3 sprint × 2 tuần · 58 SP", style="filled", fillcolor="#1F3A5F", fontcolor="white", fontsize=12, margin="0.25,0.1"];
+edge [arrowhead=none];
+node [shape=point, width=0.01, height=0.01, label=""];
+j1; j2; j3; j4; j5; j6; j7;
+node [shape=box];
+w1 [label="1  Quản lý dự án", style="filled", fillcolor="#DCEBF5", penwidth=1.5];
+c1 [shape=plain, label=<<table border="1" color="#6B7280" cellborder="0" cellspacing="0" cellpadding="4" bgcolor="#F4F8FB"><tr><td align="left">1.1 Product Backlog, kế hoạch phát hành</td></tr><tr><td align="left">1.2 Sprint Planning, Sprint Backlog ×3</td></tr><tr><td align="left">1.3 Họp, Sprint Review, Retrospective</td></tr><tr><td align="left">1.4 Burndown, sổ rủi ro</td></tr><tr><td align="left">1.5 Quy ước Git, PR, CI</td></tr></table>>];
+j1 -> w1; w1 -> c1 [arrowhead=none, style=dashed, color="#6B7280"];
+w2 [label="2  Phân tích yêu cầu", style="filled", fillcolor="#DCEBF5", penwidth=1.5];
+c2 [shape=plain, label=<<table border="1" color="#6B7280" cellborder="0" cellspacing="0" cellpadding="4" bgcolor="#F4F8FB"><tr><td align="left">2.1 Thu thập 20 yêu cầu thô</td></tr><tr><td align="left">2.2 5 epic, 10 feature</td></tr><tr><td align="left">2.3 18 user story, 60 AC</td></tr><tr><td align="left">2.4 Use case, đặc tả UC-011</td></tr><tr><td align="left">2.5 Yêu cầu phi chức năng</td></tr></table>>];
+j2 -> w2; w2 -> c2 [arrowhead=none, style=dashed, color="#6B7280"];
+w3 [label="3  Thiết kế", style="filled", fillcolor="#DCEBF5", penwidth=1.5];
+c3 [shape=plain, label=<<table border="1" color="#6B7280" cellborder="0" cellspacing="0" cellpadding="4" bgcolor="#F4F8FB"><tr><td align="left">3.1 Kiến trúc, biểu đồ gói</td></tr><tr><td align="left">3.2 Lớp, trình tự</td></tr><tr><td align="left">3.3 CSDL 12 bảng</td></tr><tr><td align="left">3.4 Giao diện, chuyển màn hình</td></tr><tr><td align="left">3.5 Triển khai</td></tr></table>>];
+j3 -> w3; w3 -> c3 [arrowhead=none, style=dashed, color="#6B7280"];
+w4 [label="4  Xây dựng (58 SP)", style="filled", fillcolor="#DCEBF5", penwidth=1.5];
+c4 [shape=plain, label=<<table border="1" color="#6B7280" cellborder="0" cellspacing="0" cellpadding="4" bgcolor="#F4F8FB"><tr><td align="left">4.1 E1 Cư dân: US-001…007 (21 SP)</td></tr><tr><td align="left">4.2 E2 Khoản thu, kỳ thu: US-008, 009 (8 SP)</td></tr><tr><td align="left">4.3 E3 Thu phí: US-010…013 (12 SP)</td></tr><tr><td align="left">4.4 E4 Công nợ, thống kê: US-014, 015 (8 SP)</td></tr><tr><td align="left">4.5 E5 Tài khoản: US-016…018 (9 SP)</td></tr></table>>];
+j4 -> w4; w4 -> c4 [arrowhead=none, style=dashed, color="#6B7280"];
+w5 [label="5  Kiểm thử", style="filled", fillcolor="#DCEBF5", penwidth=1.5];
+c5 [shape=plain, label=<<table border="1" color="#6B7280" cellborder="0" cellspacing="0" cellpadding="4" bgcolor="#F4F8FB"><tr><td align="left">5.1 Test tự động theo AC</td></tr><tr><td align="left">5.2 Đo NFR: hiệu năng, quyền</td></tr><tr><td align="left">5.3 Chạy test trên MySQL</td></tr><tr><td align="left">5.4 UAT lần 1, lần 2</td></tr><tr><td align="left">5.5 Quản lý lỗi</td></tr></table>>];
+j5 -> w5; w5 -> c5 [arrowhead=none, style=dashed, color="#6B7280"];
+w6 [label="6  Triển khai", style="filled", fillcolor="#DCEBF5", penwidth=1.5];
+c6 [shape=plain, label=<<table border="1" color="#6B7280" cellborder="0" cellspacing="0" cellpadding="4" bgcolor="#F4F8FB"><tr><td align="left">6.1 Dữ liệu mẫu, chay-demo.bat</td></tr><tr><td align="left">6.2 Gói cài Windows</td></tr><tr><td align="left">6.3 Phát hành theo sprint</td></tr></table>>];
+j6 -> w6; w6 -> c6 [arrowhead=none, style=dashed, color="#6B7280"];
+w7 [label="7  Tài liệu", style="filled", fillcolor="#DCEBF5", penwidth=1.5];
+c7 [shape=plain, label=<<table border="1" color="#6B7280" cellborder="0" cellspacing="0" cellpadding="4" bgcolor="#F4F8FB"><tr><td align="left">7.1 Báo cáo project</td></tr><tr><td align="left">7.2 Slide, kịch bản demo</td></tr><tr><td align="left">7.3 README, hướng dẫn chạy</td></tr><tr><td align="left">7.4 Nhật ký sử dụng AI</td></tr></table>>];
+j7 -> w7; w7 -> c7 [arrowhead=none, style=dashed, color="#6B7280"];
+{rank=same; j1; j2; j3; j4; j5; j6; j7;}
+j1 -> j2 -> j3 -> j4 -> j5 -> j6 -> j7;
+root -> j4;
+}

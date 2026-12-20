@@ -4,8 +4,11 @@ import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import vn.edu.hust.bluemoon.cauhinh.BangDb;
+import vn.edu.hust.bluemoon.cauhinh.DbGateway;
 import vn.edu.hust.bluemoon.chung.KhongTimThayException;
 import vn.edu.hust.bluemoon.chung.KiemTra;
 import vn.edu.hust.bluemoon.chung.NgayThang;
@@ -19,34 +22,37 @@ public class NhanKhauService {
     private final NhanKhauRepository nhanKhauRepo;
     private final BienDongRepository bienDongRepo;
     private final HoService hoService;
+    private final DbGateway db;
     private final Clock clock;
 
     public NhanKhauService(NhanKhauRepository nhanKhauRepo, BienDongRepository bienDongRepo,
-                           HoService hoService, Clock clock) {
+                           HoService hoService, DbGateway db, Clock clock) {
         this.nhanKhauRepo = nhanKhauRepo;
         this.bienDongRepo = bienDongRepo;
         this.hoService = hoService;
+        this.db = db;
         this.clock = clock;
     }
 
     @Transactional(readOnly = true)
     public List<NhanKhau> dangO(Long hoId) {
-        return nhanKhauRepo.findByHoIdAndTrangThaiOrderByMaNhanKhauAsc(hoId, TrangThaiCuTru.DANG_O);
+        return db.doc(BangDb.NHAN_KHAU, () -> nhanKhauRepo.findByHoIdAndTrangThaiOrderByMaNhanKhauAsc(hoId, TrangThaiCuTru.DANG_O));
     }
 
     @Transactional(readOnly = true)
     public List<BienDong> lichSu(Long hoId) {
-        return bienDongRepo.findByHoIdOrderByNgayHieuLucDescIdDesc(hoId);
+        return db.doc(BangDb.BIEN_DONG, () -> bienDongRepo.findByHoIdOrderByNgayHieuLucDescIdDesc(hoId));
     }
 
+    @PreAuthorize("@quyen.choPhep('nhan_khau:w', 'bien_dong:w')")
     public NhanKhau them(Long hoId, NhanKhauForm f, String nguoiGhi) {
         Ho ho = hoService.lay(hoId);
         KiemTra kt = new KiemTra();
         LocalDate ngaySinh = kiemTraThongTin(kt, f);
-        kt.neu(!kt.coLoi("maNhanKhau") && nhanKhauRepo.findByMaNhanKhauIgnoreCase(f.getMaNhanKhau().trim()).isPresent(),
+        kt.neu(!kt.coLoi("maNhanKhau") && db.doc(BangDb.NHAN_KHAU, () -> nhanKhauRepo.existsByMaNhanKhauIgnoreCase(f.getMaNhanKhau().trim())),
                 "maNhanKhau", "Mã nhân khẩu đã tồn tại");
         kt.nemNeuCoLoi();
-        NhanKhau nk = nhanKhauRepo.save(moi(f, ngaySinh, ho));
+        NhanKhau nk = db.ghi(BangDb.NHAN_KHAU, () -> nhanKhauRepo.save(moi(f, ngaySinh, ho)));
         ghi(nk, ho, LoaiBienDong.THEM_MOI, LocalDate.now(clock), null, nguoiGhi);
         return nk;
     }
@@ -55,13 +61,14 @@ public class NhanKhauService {
      * Người chưa có trong hệ thống thì tạo mới; người đã chuyển đi khỏi một hộ khác (cùng mã nhân khẩu)
      * thì chuyển sang hộ này. Người đang ở một hộ phải ghi chuyển đi trước.
      */
+    @PreAuthorize("@quyen.choPhep('nhan_khau:w', 'bien_dong:w')")
     public NhanKhau chuyenDen(Long hoId, NhanKhauForm f, String nguoiGhi) {
         Ho ho = hoService.lay(hoId);
         KiemTra kt = new KiemTra();
         LocalDate ngaySinh = kiemTraThongTin(kt, f);
         LocalDate ngayDen = kiemTraNgayHieuLuc(kt, "ngayChuyenDen", f.getNgayChuyenDen());
         NhanKhau daCo = kt.coLoi("maNhanKhau") ? null
-                : nhanKhauRepo.findByMaNhanKhauIgnoreCase(f.getMaNhanKhau().trim()).orElse(null);
+                : db.ghi(BangDb.NHAN_KHAU, () -> nhanKhauRepo.khoaTheoMa(f.getMaNhanKhau().trim())).orElse(null);
         kt.neu(daCo != null && daCo.getTrangThai() == TrangThaiCuTru.DANG_O, "maNhanKhau",
                 daCo == null ? "" : "Người này đang ở hộ " + daCo.getHo().getMaHo() + ", cần ghi chuyển đi trước");
         if (daCo != null && ngayDen != null) kiemTraThuTuNgay(kt, "ngayChuyenDen", daCo, ngayDen);
@@ -72,14 +79,15 @@ public class NhanKhauService {
             daCo.chuyenDen(ho, KiemTra.chuanHoa(f.getQuanHeChuHo()));
             nk = daCo;
         } else {
-            nk = nhanKhauRepo.save(moi(f, ngaySinh, ho));
+            nk = db.ghi(BangDb.NHAN_KHAU, () -> nhanKhauRepo.save(moi(f, ngaySinh, ho)));
         }
         ghi(nk, ho, LoaiBienDong.CHUYEN_DEN, ngayDen, KiemTra.chuanHoa(f.getNoiChuyenTu()), nguoiGhi);
         return nk;
     }
 
+    @PreAuthorize("@quyen.choPhep('nhan_khau:w', 'bien_dong:w')")
     public NhanKhau chuyenDi(Long hoId, Long nhanKhauId, ChuyenDiForm f, String nguoiGhi) {
-        NhanKhau nk = nhanKhauRepo.findById(nhanKhauId)
+        NhanKhau nk = db.ghi(BangDb.NHAN_KHAU, () -> nhanKhauRepo.khoaDeGhi(nhanKhauId))
                 .filter(x -> x.getHo().getId().equals(hoId))
                 .orElseThrow(() -> new KhongTimThayException("Không tìm thấy nhân khẩu trong hộ"));
         if (nk.getTrangThai() != TrangThaiCuTru.DANG_O) {
@@ -108,7 +116,7 @@ public class NhanKhauService {
 
     /** Lịch sử phải đúng trình tự: biến động mới không được có ngày hiệu lực trước biến động gần nhất của người đó. */
     private void kiemTraThuTuNgay(KiemTra kt, String truong, NhanKhau nk, LocalDate ngay) {
-        bienDongRepo.findFirstByNhanKhauIdOrderByNgayHieuLucDescIdDesc(nk.getId()).ifPresent(gan -> kt.neu(
+        db.doc(BangDb.BIEN_DONG, () -> bienDongRepo.findFirstByNhanKhauIdOrderByNgayHieuLucDescIdDesc(nk.getId())).ifPresent(gan -> kt.neu(
                 ngay.isBefore(gan.getNgayHieuLuc()), truong,
                 "Ngày phải từ " + gan.getNgayHieuLuc().format(NgayThang.HIEN_THI) + " trở đi (ngày " + gan.getLoai().getTen().toLowerCase() + " gần nhất)"));
     }
@@ -126,6 +134,6 @@ public class NhanKhauService {
     }
 
     private void ghi(NhanKhau nk, Ho ho, LoaiBienDong loai, LocalDate ngay, String diaDiem, String nguoiGhi) {
-        bienDongRepo.save(new BienDong(nk, ho, loai, ngay, diaDiem, nguoiGhi, LocalDateTime.now(clock)));
+        db.ghi(BangDb.BIEN_DONG, () -> bienDongRepo.save(new BienDong(nk, ho, loai, ngay, diaDiem, nguoiGhi, LocalDateTime.now(clock))));
     }
 }

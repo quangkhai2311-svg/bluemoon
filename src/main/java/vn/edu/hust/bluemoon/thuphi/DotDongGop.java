@@ -5,14 +5,17 @@ import java.time.LocalDate;
 
 /** US-008 AC4: đợt nhận đóng góp tự nguyện, chỉ nhận trong khoảng ngày bắt đầu – ngày kết thúc. */
 @Entity
-@Table(name = "dot_dong_gop")
+@Table(name = "dot_dong_gop", indexes = {
+        @Index(name = "ix_dot_ngay", columnList = "ngay_bat_dau, ngay_ket_thuc"),
+        @Index(name = "ix_dot_khoan_thu", columnList = "khoan_thu_id, ngay_bat_dau")
+})
 public class DotDongGop {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @ManyToOne(optional = false, fetch = FetchType.EAGER)
+    @ManyToOne(optional = false, fetch = FetchType.LAZY)
     @JoinColumn(name = "khoan_thu_id", nullable = false)
     private KhoanThu khoanThu;
 

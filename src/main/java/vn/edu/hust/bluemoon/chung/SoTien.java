@@ -9,6 +9,9 @@ import java.util.Locale;
 /** Tiền tính bằng đồng, không có phần lẻ. */
 public final class SoTien {
 
+    /** Trần cho số tiền một lần ghi (cột DECIMAL(15)): chặn gõ nhầm thừa nhiều chữ số. */
+    public static final BigDecimal TOI_DA = new BigDecimal("999999999999");
+
     private SoTien() {
     }
 
@@ -38,5 +41,46 @@ public final class SoTien {
         if (x == null) return "–";
         DecimalFormat f = new DecimalFormat("#,##0", DecimalFormatSymbols.getInstance(Locale.forLanguageTag("vi-VN")));
         return f.format(x) + " đ";
+    }
+
+    private static final String[] CHU_SO = {"không", "một", "hai", "ba", "bốn", "năm", "sáu", "bảy", "tám", "chín"};
+    private static final String[] DON_VI_NHOM = {"", "nghìn", "triệu", "tỷ"};
+
+    /** US-013: số tiền bằng chữ trên giấy xác nhận. 1005000 → "Một triệu không trăm linh năm nghìn đồng". */
+    public static String bangChu(BigDecimal x) {
+        long so = lamTron(x).longValueExact();
+        if (so < 0 || so > TOI_DA.longValue()) throw new IllegalArgumentException("Ngoài khoảng đọc được: " + x);
+        if (so == 0) return "Không đồng";
+        int[] nhom = new int[DON_VI_NHOM.length];
+        for (int i = 0; i < nhom.length; i++, so /= 1000) nhom[i] = (int) (so % 1000);
+        int cao = nhom.length - 1;
+        while (nhom[cao] == 0) cao--;
+        StringBuilder sb = new StringBuilder();
+        for (int i = cao; i >= 0; i--) {
+            if (nhom[i] == 0) continue;
+            if (!sb.isEmpty()) sb.append(' ');
+            // nhóm đứng sau nhóm khác đọc đủ "không trăm", "linh": 1.005.000 = một triệu không trăm linh năm nghìn
+            sb.append(docBaSo(nhom[i], i < cao));
+            if (!DON_VI_NHOM[i].isEmpty()) sb.append(' ').append(DON_VI_NHOM[i]);
+        }
+        return Character.toUpperCase(sb.charAt(0)) + sb.substring(1) + " đồng";
+    }
+
+    private static String docBaSo(int n, boolean docDu) {
+        int tram = n / 100, chuc = n / 10 % 10, dv = n % 10;
+        StringBuilder sb = new StringBuilder();
+        if (tram > 0 || docDu) sb.append(CHU_SO[tram]).append(" trăm");
+        if (chuc == 0) {
+            if (dv > 0 && !sb.isEmpty()) sb.append(" linh");
+        } else if (chuc == 1) {
+            sb.append(sb.isEmpty() ? "" : " ").append("mười");
+        } else {
+            sb.append(sb.isEmpty() ? "" : " ").append(CHU_SO[chuc]).append(" mươi");
+        }
+        if (dv > 0) {
+            String chu = dv == 1 && chuc > 1 ? "mốt" : dv == 5 && chuc > 0 ? "lăm" : CHU_SO[dv];
+            sb.append(sb.isEmpty() ? "" : " ").append(chu);
+        }
+        return sb.toString();
     }
 }

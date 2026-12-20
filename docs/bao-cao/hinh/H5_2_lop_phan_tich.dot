@@ -1,0 +1,20 @@
+digraph G { fontname="Arial"; fontsize=11; bgcolor="white"; pad=0.2; rankdir=TB; nodesep=0.35; ranksep=0.55; node [fontname="Arial", fontsize=10, color="#1F3A5F", penwidth=1.2]; edge [fontname="Arial", fontsize=9, color="#1F3A5F", arrowsize=0.7]; edge [arrowhead=none];
+CanHo [shape=record, style=filled, fillcolor="#F4F8FB", label="{CanHo|maCanHo\ltang\ldienTich\l}"];
+Ho [shape=record, style=filled, fillcolor="#F4F8FB", label="{Ho|maHo\lnguoiDaiDien\lsoDienThoai\lngayLap\l}"];
+NhanKhau [shape=record, style=filled, fillcolor="#F4F8FB", label="{NhanKhau|maNhanKhau\lhoTen\lngaySinh\lgioiTinh\lquanHeChuHo\ltrangThai\l}"];
+BienDong [shape=record, style=filled, fillcolor="#F4F8FB", label="{BienDong|loai\lngayHieuLuc\ldiaDiem\lnguoiGhi\l}"];
+TamTruTamVang [shape=record, style=filled, fillcolor="#F4F8FB", label="{TamTruTamVang|loai\ltuNgay\ldenNgay\ldiaDiem\llyDo\l}"];
+KhoanThu [shape=record, style=filled, fillcolor="#F4F8FB", label="{KhoanThu|maKhoanThu\ltenKhoanThu\lloai (bắt buộc / tự nguyện)\lcachTinh\ldonGia\l}"];
+DotDongGop [shape=record, style=filled, fillcolor="#F4F8FB", label="{DotDongGop|tenDot\lngayBatDau\lngayKetThuc\l|dangMo(ngay)\l}"];
+KyThu [shape=record, style=filled, fillcolor="#F4F8FB", label="{KyThu|thang\lnam\ldonGia (chụp lại)\lcachTinh\l}"];
+KhoanPhaiThu [shape=record, style=filled, fillcolor="#F4F8FB", label="{KhoanPhaiThu|dienTich (chụp lại)\lsoPhaiThu\lsoDaThu\l/soConThieu\ltrangThai\l|ghiNhan(soTien)\l}"];
+LanNop [shape=record, style=filled, fillcolor="#F4F8FB", label="{LanNop|maPhien\lsoTien\lnguoiNop\lnguoiThu\lthoiDiem\l/maGiaoDich\l}"];
+DongGop [shape=record, style=filled, fillcolor="#F4F8FB", label="{DongGop|maPhien\lsoTien\lnguoiDong\lnguoiThu\lthoiDiem\l/maGiaoDich\l}"];
+TaiKhoan [shape=record, style=filled, fillcolor="#F4F8FB", label="{TaiKhoan|tenDangNhap\lmatKhau (băm)\lhoTen\lsoDienThoai\lvaiTro\lhoatDong\l}"];
+CanHo -> Ho [taillabel="1", headlabel="0..1"]; Ho -> NhanKhau [taillabel="1", headlabel="*"];
+NhanKhau -> BienDong [taillabel="1", headlabel="*"]; NhanKhau -> TamTruTamVang [taillabel="1", headlabel="*"];
+KhoanThu -> KyThu [taillabel="1", headlabel="*"]; KhoanThu -> DotDongGop [taillabel="1", headlabel="*"];
+KyThu -> KhoanPhaiThu [taillabel="1", headlabel="*"]; Ho -> KhoanPhaiThu [taillabel="1", headlabel="*"];
+KhoanPhaiThu -> LanNop [taillabel="1", headlabel="*"]; DotDongGop -> DongGop [taillabel="1", headlabel="*"]; Ho -> DongGop [taillabel="1", headlabel="*"];
+{rank=same; CanHo; KhoanThu; TaiKhoan}
+}

@@ -1,0 +1,41 @@
+digraph G { fontname="Arial"; fontsize=11; bgcolor="white"; pad=0.3; rankdir=LR; newrank=true;
+labelloc=t; fontsize=15; fontcolor="#1F3A5F"; label=<<b>US-014 · Lọc hộ còn thiếu</b><br/><font point-size="10">Cán bộ BQT · Sprint 3 · 5 SP · Must</font><br/> >;
+nodesep=0.12; ranksep=0.7;
+node [fontname="Arial", fontsize=9.5, shape=box, style="rounded,filled", color="#1F3A5F", penwidth=1];
+edge [fontname="Arial", fontsize=8, color="#1F3A5F", arrowsize=0.6, fontcolor="#444444"];
+subgraph cluster_CongNoController { label="CongNoController"; style="rounded,dashed"; color="#6B7280"; fontcolor="#1F3A5F"; fontsize=10; margin=8;
+n_CongNoController_loc [label=<<b>loc()</b><br/><font point-size="7.5" color="#6B7280">thuphi/CongNoController.java:25</font>>, fillcolor="#DCEBF5"];
+}
+subgraph cluster_KhoanPhaiThuRepository { label="KhoanPhaiThuRepository"; style="rounded,dashed"; color="#6B7280"; fontcolor="#1F3A5F"; fontsize=10; margin=8;
+n_KhoanPhaiThuRepository_conThieu [label=<<b>conThieu()</b><br/><font point-size="7.5" color="#6B7280">thuphi/KhoanPhaiThuRepository.java:30</font>>, fillcolor="#EDE7F6"];
+n_KhoanPhaiThuRepository_demChuaLapDuoc [label=<<b>demChuaLapDuoc()</b><br/><font point-size="7.5" color="#6B7280">thuphi/KhoanPhaiThuRepository.java:36</font>>, fillcolor="#EDE7F6"];
+}
+subgraph cluster_KhoanThuRepository { label="KhoanThuRepository"; style="rounded,dashed"; color="#6B7280"; fontcolor="#1F3A5F"; fontsize=10; margin=8;
+n_KhoanThuRepository_findByLoaiOrderByMaKhoanThuAsc [label=<<b>findByLoaiOrderByMaKhoanThuAsc()</b><br/><font point-size="7.5" color="#6B7280">thuphi/KhoanThuRepository.java:12</font>>, fillcolor="#EDE7F6"];
+}
+subgraph cluster_KyThuRepository { label="KyThuRepository"; style="rounded,dashed"; color="#6B7280"; fontcolor="#1F3A5F"; fontsize=10; margin=8;
+n_KyThuRepository_coKy [label=<<b>coKy()</b><br/><font point-size="7.5" color="#6B7280">thuphi/KyThuRepository.java:15</font>>, fillcolor="#EDE7F6"];
+}
+subgraph cluster_CongNoService { label="CongNoService"; style="rounded,dashed"; color="#6B7280"; fontcolor="#1F3A5F"; fontsize=10; margin=8;
+n_CongNoService_khoanBatBuoc [label=<<b>khoanBatBuoc()</b><br/><font point-size="7.5" color="#6B7280">thuphi/CongNoService.java:24</font>>, fillcolor="#E3F1E6"];
+n_CongNoService_locConThieu [label=<<b>locConThieu()</b><br/><font point-size="7.5" color="#6B7280">thuphi/CongNoService.java:32</font>>, fillcolor="#E3F1E6"];
+}
+n_db_KyThu [shape=cylinder, style=filled, fillcolor="#F4F8FB", label=<<b>ky_thu</b><br/><font point-size="8">KyThu</font>>];
+n_db_KhoanPhaiThu [shape=cylinder, style=filled, fillcolor="#F4F8FB", label=<<b>khoan_phai_thu</b><br/><font point-size="8">KhoanPhaiThu</font>>];
+n_db_KhoanThu [shape=cylinder, style=filled, fillcolor="#F4F8FB", label=<<b>khoan_thu</b><br/><font point-size="8">KhoanThu</font>>];
+n_tpl_cong_no [shape=note, style=filled, fillcolor="#FFF4E0", label=<<b>cong-no.html</b>>];
+n_tpl_cong_no -> n_CongNoController_loc [dir=back, style=dotted, label="render"];
+tests [shape=plain, label=<<table border="1" color="#BE185D" cellborder="0" cellpadding="3" bgcolor="#FDF2F8"><tr><td><b>Test</b></td></tr><tr><td align="left">CongNoThongKeTest.US014_LocHoConThieu  <font color="#6B7280">(7 test)</font></td></tr><tr><td align="left">HieuNangTest.NFR002_locHoConThieu  <font color="#6B7280">(1 test)</font></td></tr></table>>];
+{rank=same; tests; n_tpl_cong_no}
+{rank=same; n_db_KyThu; n_db_KhoanPhaiThu; n_db_KhoanThu}
+n_CongNoController_loc -> n_CongNoService_khoanBatBuoc [style=solid];
+n_CongNoController_loc -> n_CongNoService_locConThieu [style=solid];
+n_CongNoService_khoanBatBuoc -> n_KhoanThuRepository_findByLoaiOrderByMaKhoanThuAsc [style=solid];
+n_CongNoService_locConThieu -> n_KhoanPhaiThuRepository_conThieu [style=solid];
+n_CongNoService_locConThieu -> n_KhoanPhaiThuRepository_demChuaLapDuoc [style=solid];
+n_CongNoService_locConThieu -> n_KyThuRepository_coKy [style=solid];
+n_KhoanPhaiThuRepository_conThieu -> n_db_KhoanPhaiThu [style=solid];
+n_KhoanPhaiThuRepository_demChuaLapDuoc -> n_db_KhoanPhaiThu [style=solid];
+n_KhoanThuRepository_findByLoaiOrderByMaKhoanThuAsc -> n_db_KhoanThu [style=solid];
+n_KyThuRepository_coKy -> n_db_KyThu [style=solid];
+}

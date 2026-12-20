@@ -1,62 +1,74 @@
 package vn.edu.hust.bluemoon.cauhinh;
 
-import static vn.edu.hust.bluemoon.taikhoan.Quyen.GHI_NOP_TIEN;
-import static vn.edu.hust.bluemoon.taikhoan.Quyen.QUAN_LY_KHOAN_THU;
-import static vn.edu.hust.bluemoon.taikhoan.Quyen.QUAN_TRI_TAI_KHOAN;
-import static vn.edu.hust.bluemoon.taikhoan.Quyen.SUA_CU_DAN;
-import static vn.edu.hust.bluemoon.taikhoan.Quyen.XEM_CU_DAN;
-import static vn.edu.hust.bluemoon.taikhoan.Quyen.XEM_THU_PHI;
-
+import jakarta.servlet.DispatcherType;
+import jakarta.servlet.http.HttpServletResponse;
+import java.nio.charset.StandardCharsets;
+import java.util.List;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
+import org.springframework.http.MediaType;
+import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
+import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
+import org.springframework.web.cors.CorsConfiguration;
+import org.springframework.web.cors.CorsConfigurationSource;
+import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
 /**
- * NFR-001: mọi chức năng phải đăng nhập; mỗi nhóm chức năng cần quyền riêng.
- * Quy tắc cụ thể đứng trước quy tắc chung; trang form (GET) cần cùng quyền với thao tác lưu (POST).
+ * Cấu hình bảo mật thuần REST API + JWT Stateless:
+ * - FilterChain chỉ xác thực JWT và chặn chưa đăng nhập.
+ * - Phân quyền chi tiết (<bang>:<r|w|e>) nằm tại @PreAuthorize và DbGateway.
  */
 @Configuration
+@EnableMethodSecurity
 public class SecurityConfig {
 
     @Bean
-    public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
+    public SecurityFilterChain apiSecurityFilterChain(HttpSecurity http, JwtAuthFilter jwtAuthFilter) throws Exception {
         http
+            .cors(cors -> cors.configurationSource(corsConfigurationSource()))
+            .csrf(csrf -> csrf.disable())
+            .sessionManagement(sm -> sm.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .authorizeHttpRequests(auth -> auth
-                .requestMatchers("/dang-nhap", "/css/**", "/error").permitAll()
-                .requestMatchers("/tai-khoan/**").hasAuthority(QUAN_TRI_TAI_KHOAN.name())
-                // cư dân
-                .requestMatchers(HttpMethod.GET, "/can-ho/them", "/can-ho/*/sua", "/ho/them", "/ho/*/sua")
-                    .hasAuthority(SUA_CU_DAN.name())
-                .requestMatchers(HttpMethod.GET, "/can-ho/**", "/ho/**").hasAuthority(XEM_CU_DAN.name())
-                .requestMatchers("/can-ho/**", "/ho/**").hasAuthority(SUA_CU_DAN.name())
-                // thu phí
-                .requestMatchers(HttpMethod.GET, "/khoan-thu/them").hasAuthority(QUAN_LY_KHOAN_THU.name())
-                .requestMatchers(HttpMethod.GET, "/nop-tien/moi").hasAuthority(GHI_NOP_TIEN.name())
-                .requestMatchers(HttpMethod.GET, "/khoan-thu/**", "/ky-thu/**", "/nop-tien/**").hasAuthority(XEM_THU_PHI.name())
-                .requestMatchers("/nop-tien/**").hasAuthority(GHI_NOP_TIEN.name())
-                .requestMatchers("/khoan-thu/**", "/ky-thu/**").hasAuthority(QUAN_LY_KHOAN_THU.name())
+                .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
+                .requestMatchers("/error").permitAll()
+                .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
+                .requestMatchers(HttpMethod.POST, "/api/auth/login").permitAll()
+                .requestMatchers(HttpMethod.GET, "/api/health").permitAll()
                 .anyRequest().authenticated())
-            .formLogin(form -> form
-                .loginPage("/dang-nhap")
-                .usernameParameter("tenDangNhap")
-                .passwordParameter("matKhau")
-                .defaultSuccessUrl("/", true)
-                // cùng một thông báo cho sai tên, sai mật khẩu hay tài khoản bị khóa (US-016 AC2)
-                .failureUrl("/dang-nhap?loi")
-                .permitAll())
-            .logout(logout -> logout
-                .logoutUrl("/dang-xuat")
-                .logoutSuccessUrl("/dang-nhap?da-dang-xuat"))
-            .exceptionHandling(ex -> ex.accessDeniedPage("/khong-co-quyen"));
+            .addFilterBefore(jwtAuthFilter, UsernamePasswordAuthenticationFilter.class)
+            .exceptionHandling(ex -> ex
+                .authenticationEntryPoint((req, res, e) -> ghiJsonLoi(res, HttpServletResponse.SC_UNAUTHORIZED, "Bạn cần đăng nhập để tiếp tục"))
+                .accessDeniedHandler((req, res, e) -> ghiJsonLoi(res, HttpServletResponse.SC_FORBIDDEN, "Bạn không có quyền thực hiện thao tác này")));
         return http.build();
     }
 
     @Bean
     public PasswordEncoder passwordEncoder() {
         return new BCryptPasswordEncoder();
+    }
+
+    @Bean
+    public CorsConfigurationSource corsConfigurationSource() {
+        CorsConfiguration cfg = new CorsConfiguration();
+        cfg.setAllowedOriginPatterns(List.of("http://localhost:*", "http://127.0.0.1:*"));
+        cfg.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
+        cfg.setAllowedHeaders(List.of("Authorization", "Content-Type", "Idempotency-Key"));
+        cfg.setAllowCredentials(true);
+        UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
+        source.registerCorsConfiguration("/api/**", cfg);
+        return source;
+    }
+
+    private static void ghiJsonLoi(HttpServletResponse res, int status, String thongBao) throws java.io.IOException {
+        res.setStatus(status);
+        res.setCharacterEncoding(StandardCharsets.UTF_8.name());
+        res.setContentType(MediaType.APPLICATION_JSON_VALUE);
+        res.getWriter().write("{\"thongBao\":\"" + thongBao + "\"}");
     }
 }

@@ -1,0 +1,27 @@
+digraph G { fontname="Arial"; fontsize=11; bgcolor="white"; pad=0.25; labelloc=t; fontsize=14; fontcolor="#1F3A5F"; label="WBS – Cấu trúc phân rã công việc theo sprint (Scrum, 3 sprint × 2 tuần)\n ";
+rankdir=TB; nodesep=0.18; ranksep=0.3; splines=line; node [fontname="Arial", fontsize=10, color="#1F3A5F", penwidth=1.2]; edge [fontname="Arial", fontsize=8.5, color="#1F3A5F", fontcolor="#333333", arrowsize=0.7];
+node [shape=box, fontsize=10];
+root [label="BlueMoon v1.0\n16/11 – 30/12/2026 · 58 SP", style="filled", fillcolor="#1F3A5F", fontcolor="white", fontsize=12, margin="0.25,0.1"];
+edge [arrowhead=none];
+node [shape=point, width=0.01, height=0.01, label=""];
+j1; j2; j3; j4; j5;
+node [shape=box];
+w1 [label="1  Sprint 1\n16/11 – 27/11 · 17 SP", style="filled", fillcolor="#DCEBF5", penwidth=1.5];
+c1 [shape=plain, label=<<table border="1" color="#6B7280" cellborder="0" cellspacing="0" cellpadding="4" bgcolor="#F4F8FB"><tr><td align="left">1.1 Sprint Planning, Sprint Backlog (16/11)</td></tr><tr><td align="left">1.2 US-016 Đăng nhập (2 SP)</td></tr><tr><td align="left">1.3 US-017 Tài khoản, phân quyền (5 SP)</td></tr><tr><td align="left">1.4 US-001 Quản lý căn hộ (3 SP)</td></tr><tr><td align="left">1.5 US-002 Thêm hộ (2 SP)</td></tr><tr><td align="left">1.6 US-004 Thêm nhân khẩu (2 SP)</td></tr><tr><td align="left">1.7 US-005 Chuyển đến, chuyển đi (3 SP)</td></tr><tr><td align="left">1.8 Gói cài Windows, CI</td></tr><tr><td align="left">1.9 Test theo AC; demo 16 bước</td></tr><tr><td align="left">1.10 Review, Retrospective (27/11)</td></tr></table>>];
+j1 -> w1; w1 -> c1 [arrowhead=none, style=dashed, color="#6B7280"];
+w2 [label="2  Sprint 2\n30/11 – 11/12 · 22 SP", style="filled", fillcolor="#DCEBF5", penwidth=1.5];
+c2 [shape=plain, label=<<table border="1" color="#6B7280" cellborder="0" cellspacing="0" cellpadding="4" bgcolor="#F4F8FB"><tr><td align="left">2.1 Sprint Planning, Sprint Backlog (30/11)</td></tr><tr><td align="left">2.2 US-008 Khoản thu, đợt đóng góp (3 SP)</td></tr><tr><td align="left">2.3 US-009 Lập kỳ, tính phải thu (5 SP)</td></tr><tr><td align="left">2.4 US-010 Ghi lần nộp (5 SP)</td></tr><tr><td align="left">2.5 US-011 Chống ghi trùng (3 SP)</td></tr><tr><td align="left">2.6 US-003 Tìm, sửa hộ (3 SP)</td></tr><tr><td align="left">2.7 US-006 Tạm trú, tạm vắng (3 SP)</td></tr><tr><td align="left">2.8 Test theo AC</td></tr><tr><td align="left">2.9 UAT lần 1 – mốc M1 (11/12)</td></tr><tr><td align="left">2.10 Review, Retrospective (11/12)</td></tr></table>>];
+j2 -> w2; w2 -> c2 [arrowhead=none, style=dashed, color="#6B7280"];
+w3 [label="3  Sprint 3\n14/12 – 25/12 · 19 SP", style="filled", fillcolor="#DCEBF5", penwidth=1.5];
+c3 [shape=plain, label=<<table border="1" color="#6B7280" cellborder="0" cellspacing="0" cellpadding="4" bgcolor="#F4F8FB"><tr><td align="left">3.1 Sprint Planning, Sprint Backlog (14/12)</td></tr><tr><td align="left">3.2 US-012 Đóng góp tự nguyện (2 SP)</td></tr><tr><td align="left">3.3 US-014 Lọc hộ còn thiếu (5 SP)</td></tr><tr><td align="left">3.4 US-015 Thống kê thực thu (3 SP)</td></tr><tr><td align="left">3.5 US-007 Tra cứu, xuất DS cư dân (5 SP)</td></tr><tr><td align="left">3.6 US-013 Xuất xác nhận (2 SP)</td></tr><tr><td align="left">3.7 US-018 Đổi mật khẩu, cá nhân (2 SP)</td></tr><tr><td align="left">3.8 Test theo AC; đo NFR-002</td></tr><tr><td align="left">3.9 Chạy test trên MySQL</td></tr><tr><td align="left">3.10 Review, Retrospective (25/12)</td></tr></table>>];
+j3 -> w3; w3 -> c3 [arrowhead=none, style=dashed, color="#6B7280"];
+w4 [label="4  Kết thúc dự án\n28/12 – 30/12", style="filled", fillcolor="#DCEBF5", penwidth=1.5];
+c4 [shape=plain, label=<<table border="1" color="#6B7280" cellborder="0" cellspacing="0" cellpadding="4" bgcolor="#F4F8FB"><tr><td align="left">4.1 UAT lần 2 – mốc M2 (28/12)</td></tr><tr><td align="left">4.2 Sửa lỗi sau UAT</td></tr><tr><td align="left">4.3 Phát hành v1.0, bàn giao</td></tr><tr><td align="left">4.4 Báo cáo project</td></tr><tr><td align="left">4.5 Slide, video demo</td></tr></table>>];
+j4 -> w4; w4 -> c4 [arrowhead=none, style=dashed, color="#6B7280"];
+w5 [label="5  Xuyên suốt dự án", style="filled", fillcolor="#DCEBF5", penwidth=1.5];
+c5 [shape=plain, label=<<table border="1" color="#6B7280" cellborder="0" cellspacing="0" cellpadding="4" bgcolor="#F4F8FB"><tr><td align="left">5.1 Product Backlog, kế hoạch phát hành</td></tr><tr><td align="left">5.2 Burndown, sổ rủi ro</td></tr><tr><td align="left">5.3 Quy ước Git, PR, review</td></tr><tr><td align="left">5.4 Nhật ký sử dụng AI</td></tr><tr><td align="left">5.5 Biên bản họp</td></tr></table>>];
+j5 -> w5; w5 -> c5 [arrowhead=none, style=dashed, color="#6B7280"];
+{rank=same; j1; j2; j3; j4; j5;}
+j1 -> j2 -> j3 -> j4 -> j5;
+root -> j3;
+}

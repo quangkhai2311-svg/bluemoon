@@ -1,0 +1,93 @@
+digraph G { fontname="Arial"; fontsize=11; bgcolor="white"; pad=0.3; rankdir=LR; newrank=true;
+labelloc=t; fontsize=15; fontcolor="#1F3A5F"; label=<<b>US-002 · Thêm hộ</b><br/><font point-size="10">Cán bộ cư dân · Sprint 1 · 2 SP · Must</font><br/> >;
+nodesep=0.12; ranksep=0.7;
+node [fontname="Arial", fontsize=9.5, shape=box, style="rounded,filled", color="#1F3A5F", penwidth=1];
+edge [fontname="Arial", fontsize=8, color="#1F3A5F", arrowsize=0.6, fontcolor="#444444"];
+subgraph cluster_HoController { label="HoController"; style="rounded,dashed"; color="#6B7280"; fontcolor="#1F3A5F"; fontsize=10; margin=8;
+n_HoController_formThem [label=<<b>formThem()</b><br/><font point-size="7.5" color="#6B7280">cudan/HoController.java:37</font>>, fillcolor="#DCEBF5"];
+n_HoController_them [label=<<b>them()</b><br/><font point-size="7.5" color="#6B7280">cudan/HoController.java:44</font>>, fillcolor="#DCEBF5"];
+n_HoController_chiTiet [label=<<b>chiTiet()</b><br/><font point-size="7.5" color="#6B7280">cudan/HoController.java:58</font>>, fillcolor="#DCEBF5"];
+n_HoController_trangChiTiet [label=<<b>trangChiTiet()</b><br/><font point-size="7.5" color="#6B7280">cudan/HoController.java:149</font>>, fillcolor="#DCEBF5"];
+}
+subgraph cluster_BienDongRepository { label="BienDongRepository"; style="rounded,dashed"; color="#6B7280"; fontcolor="#1F3A5F"; fontsize=10; margin=8;
+n_BienDongRepository_findByHoIdOrderByNgayHieuLucDescIdDesc [label=<<b>findByHoIdOrderByNgayHieuLucDescIdDesc()</b><br/><font point-size="7.5" color="#6B7280">cudan/BienDongRepository.java:9</font>>, fillcolor="#EDE7F6"];
+}
+subgraph cluster_CanHoRepository { label="CanHoRepository"; style="rounded,dashed"; color="#6B7280"; fontcolor="#1F3A5F"; fontsize=10; margin=8;
+n_CanHoRepository_findById [label=<<b>findById()</b><br/><font point-size="7.5" color="#6B7280">kế thừa JpaRepository</font>>, fillcolor="#EDE7F6"];
+n_CanHoRepository_findAllByOrderByMaCanHoAsc [label=<<b>findAllByOrderByMaCanHoAsc()</b><br/><font point-size="7.5" color="#6B7280">cudan/CanHoRepository.java:10</font>>, fillcolor="#EDE7F6"];
+}
+subgraph cluster_HoRepository { label="HoRepository"; style="rounded,dashed"; color="#6B7280"; fontcolor="#1F3A5F"; fontsize=10; margin=8;
+n_HoRepository_save [label=<<b>save()</b><br/><font point-size="7.5" color="#6B7280">kế thừa JpaRepository</font>>, fillcolor="#EDE7F6"];
+n_HoRepository_findById [label=<<b>findById()</b><br/><font point-size="7.5" color="#6B7280">kế thừa JpaRepository</font>>, fillcolor="#EDE7F6"];
+n_HoRepository_existsByMaHoIgnoreCase [label=<<b>existsByMaHoIgnoreCase()</b><br/><font point-size="7.5" color="#6B7280">cudan/HoRepository.java:9</font>>, fillcolor="#EDE7F6"];
+n_HoRepository_existsByCanHoId [label=<<b>existsByCanHoId()</b><br/><font point-size="7.5" color="#6B7280">cudan/HoRepository.java:11</font>>, fillcolor="#EDE7F6"];
+}
+subgraph cluster_NhanKhauRepository { label="NhanKhauRepository"; style="rounded,dashed"; color="#6B7280"; fontcolor="#1F3A5F"; fontsize=10; margin=8;
+n_NhanKhauRepository_findByHoIdAndTrangThaiOrderByMaNhanKhauAsc [label=<<b>findByHoIdAndTrangThaiOrderByMaNhanKhauAsc()</b><br/><font point-size="7.5" color="#6B7280">cudan/NhanKhauRepository.java:12</font>>, fillcolor="#EDE7F6"];
+}
+subgraph cluster_TamTruTamVangRepository { label="TamTruTamVangRepository"; style="rounded,dashed"; color="#6B7280"; fontcolor="#1F3A5F"; fontsize=10; margin=8;
+n_TamTruTamVangRepository_findByHoIdOrderByTuNgayDescIdDesc [label=<<b>findByHoIdOrderByTuNgayDescIdDesc()</b><br/><font point-size="7.5" color="#6B7280">cudan/TamTruTamVangRepository.java:10</font>>, fillcolor="#EDE7F6"];
+n_TamTruTamVangRepository_findByNhanKhauIdOrderByTuNgayDescIdDesc [label=<<b>findByNhanKhauIdOrderByTuNgayDescIdDesc()</b><br/><font point-size="7.5" color="#6B7280">cudan/TamTruTamVangRepository.java:12</font>>, fillcolor="#EDE7F6"];
+}
+subgraph cluster_CanHoService { label="CanHoService"; style="rounded,dashed"; color="#6B7280"; fontcolor="#1F3A5F"; fontsize=10; margin=8;
+n_CanHoService_danhSach [label=<<b>danhSach()</b><br/><font point-size="7.5" color="#6B7280">cudan/CanHoService.java:21</font>>, fillcolor="#E3F1E6"];
+}
+subgraph cluster_HoService { label="HoService"; style="rounded,dashed"; color="#6B7280"; fontcolor="#1F3A5F"; fontsize=10; margin=8;
+n_HoService_lay [label=<<b>lay()</b><br/><font point-size="7.5" color="#6B7280">cudan/HoService.java:39</font>>, fillcolor="#E3F1E6"];
+n_HoService_tao [label=<<b>tao()</b><br/><font point-size="7.5" color="#6B7280">cudan/HoService.java:44</font>>, fillcolor="#E3F1E6"];
+}
+subgraph cluster_NhanKhauService { label="NhanKhauService"; style="rounded,dashed"; color="#6B7280"; fontcolor="#1F3A5F"; fontsize=10; margin=8;
+n_NhanKhauService_dangO [label=<<b>dangO()</b><br/><font point-size="7.5" color="#6B7280">cudan/NhanKhauService.java:32</font>>, fillcolor="#E3F1E6"];
+n_NhanKhauService_lichSu [label=<<b>lichSu()</b><br/><font point-size="7.5" color="#6B7280">cudan/NhanKhauService.java:37</font>>, fillcolor="#E3F1E6"];
+}
+subgraph cluster_TamTruService { label="TamTruService"; style="rounded,dashed"; color="#6B7280"; fontcolor="#1F3A5F"; fontsize=10; margin=8;
+n_TamTruService_cuaHo [label=<<b>cuaHo()</b><br/><font point-size="7.5" color="#6B7280">cudan/TamTruService.java:31</font>>, fillcolor="#E3F1E6"];
+n_TamTruService_trangThai [label=<<b>trangThai()</b><br/><font point-size="7.5" color="#6B7280">cudan/TamTruService.java:68</font>>, fillcolor="#E3F1E6"];
+n_TamTruService_trangThaiHomNay [label=<<b>trangThaiHomNay()</b><br/><font point-size="7.5" color="#6B7280">cudan/TamTruService.java:81</font>>, fillcolor="#E3F1E6"];
+}
+n_db_Ho [shape=cylinder, style=filled, fillcolor="#F4F8FB", label=<<b>ho</b><br/><font point-size="8">Ho</font>>];
+n_db_CanHo [shape=cylinder, style=filled, fillcolor="#F4F8FB", label=<<b>can_ho</b><br/><font point-size="8">CanHo</font>>];
+n_db_BienDong [shape=cylinder, style=filled, fillcolor="#F4F8FB", label=<<b>bien_dong</b><br/><font point-size="8">BienDong</font>>];
+n_db_TamTruTamVang [shape=cylinder, style=filled, fillcolor="#F4F8FB", label=<<b>tam_tru_tam_vang</b><br/><font point-size="8">TamTruTamVang</font>>];
+n_db_NhanKhau [shape=cylinder, style=filled, fillcolor="#F4F8FB", label=<<b>nhan_khau</b><br/><font point-size="8">NhanKhau</font>>];
+n_tpl_ho_chi_tiet [shape=note, style=filled, fillcolor="#FFF4E0", label=<<b>ho/chi-tiet.html</b>>];
+n_tpl_ho_chi_tiet -> n_HoController_trangChiTiet [dir=back, style=dotted, label="render"];
+n_tpl_ho_form [shape=note, style=filled, fillcolor="#FFF4E0", label=<<b>ho/form.html</b>>];
+n_tpl_ho_form -> n_HoController_formThem [dir=back, style=dotted, label="render"];
+n_tpl_ho_form -> n_HoController_them [dir=back, style=dotted, label="render"];
+tests [shape=plain, label=<<table border="1" color="#BE185D" cellborder="0" cellpadding="3" bgcolor="#FDF2F8"><tr><td><b>Test</b></td></tr><tr><td align="left">CuDanTest.US002_Ho  <font color="#6B7280">(4 test)</font></td></tr></table>>];
+{rank=same; tests; n_tpl_ho_chi_tiet; n_tpl_ho_form}
+{rank=same; n_db_Ho; n_db_CanHo; n_db_BienDong; n_db_TamTruTamVang; n_db_NhanKhau}
+n_BienDongRepository_findByHoIdOrderByNgayHieuLucDescIdDesc -> n_db_BienDong [style=solid];
+n_CanHoRepository_findAllByOrderByMaCanHoAsc -> n_db_CanHo [style=solid];
+n_CanHoRepository_findById -> n_db_CanHo [style=solid];
+n_CanHoService_danhSach -> n_CanHoRepository_findAllByOrderByMaCanHoAsc [style=solid];
+n_HoController_chiTiet -> n_HoController_trangChiTiet [style=solid];
+n_HoController_formThem -> n_CanHoService_danhSach [style=solid];
+n_HoController_them -> n_CanHoService_danhSach [style=solid];
+n_HoController_them -> n_HoService_tao [style=solid];
+n_HoController_trangChiTiet -> n_HoService_lay [style=solid];
+n_HoController_trangChiTiet -> n_NhanKhauService_dangO [style=solid];
+n_HoController_trangChiTiet -> n_NhanKhauService_lichSu [style=solid];
+n_HoController_trangChiTiet -> n_TamTruService_cuaHo [style=solid];
+n_HoController_trangChiTiet -> n_TamTruService_trangThaiHomNay [style=solid];
+n_HoRepository_existsByCanHoId -> n_db_Ho [style=solid];
+n_HoRepository_existsByMaHoIgnoreCase -> n_db_Ho [style=solid];
+n_HoRepository_findById -> n_db_Ho [style=solid];
+n_HoRepository_save -> n_db_Ho [style=solid];
+n_HoService_lay -> n_HoRepository_findById [style=solid];
+n_HoService_tao -> n_CanHoRepository_findById [style=solid];
+n_HoService_tao -> n_HoRepository_existsByCanHoId [style=solid];
+n_HoService_tao -> n_HoRepository_existsByMaHoIgnoreCase [style=solid];
+n_HoService_tao -> n_HoRepository_save [style=solid];
+n_HoService_tao -> n_db_Ho [style=dashed, label="new"];
+n_NhanKhauRepository_findByHoIdAndTrangThaiOrderByMaNhanKhauAsc -> n_db_NhanKhau [style=solid];
+n_NhanKhauService_dangO -> n_NhanKhauRepository_findByHoIdAndTrangThaiOrderByMaNhanKhauAsc [style=solid];
+n_NhanKhauService_lichSu -> n_BienDongRepository_findByHoIdOrderByNgayHieuLucDescIdDesc [style=solid];
+n_TamTruService_cuaHo -> n_TamTruTamVangRepository_findByHoIdOrderByTuNgayDescIdDesc [style=solid];
+n_TamTruService_trangThai -> n_TamTruTamVangRepository_findByNhanKhauIdOrderByTuNgayDescIdDesc [style=solid];
+n_TamTruService_trangThai -> n_db_TamTruTamVang [style=dashed, label="baoGom()"];
+n_TamTruService_trangThaiHomNay -> n_TamTruService_trangThai [style=solid];
+n_TamTruTamVangRepository_findByHoIdOrderByTuNgayDescIdDesc -> n_db_TamTruTamVang [style=solid];
+n_TamTruTamVangRepository_findByNhanKhauIdOrderByTuNgayDescIdDesc -> n_db_TamTruTamVang [style=solid];
+}

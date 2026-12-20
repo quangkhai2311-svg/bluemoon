@@ -1,0 +1,60 @@
+digraph G { fontname="Arial"; fontsize=11; bgcolor="white"; pad=0.3; rankdir=LR; newrank=true;
+labelloc=t; fontsize=15; fontcolor="#1F3A5F"; label=<<b>US-013 · Xuất xác nhận giao dịch</b><br/><font point-size="10">Thủ quỹ · Sprint 3 · 2 SP · Should</font><br/> >;
+nodesep=0.12; ranksep=0.7;
+node [fontname="Arial", fontsize=9.5, shape=box, style="rounded,filled", color="#1F3A5F", penwidth=1];
+edge [fontname="Arial", fontsize=8, color="#1F3A5F", arrowsize=0.6, fontcolor="#444444"];
+subgraph cluster_XacNhanController { label="XacNhanController"; style="rounded,dashed"; color="#6B7280"; fontcolor="#1F3A5F"; fontsize=10; margin=8;
+n_XacNhanController_nopTien [label=<<b>nopTien()</b><br/><font point-size="7.5" color="#6B7280">thuphi/XacNhanController.java:36</font>>, fillcolor="#DCEBF5"];
+n_XacNhanController_dongGop [label=<<b>dongGop()</b><br/><font point-size="7.5" color="#6B7280">thuphi/XacNhanController.java:46</font>>, fillcolor="#DCEBF5"];
+n_XacNhanController_xacNhan [label=<<b>xacNhan()</b><br/><font point-size="7.5" color="#6B7280">thuphi/XacNhanController.java:55</font>>, fillcolor="#DCEBF5"];
+n_XacNhanController_hoTenNguoiThu [label=<<b>hoTenNguoiThu()</b><br/><font point-size="7.5" color="#6B7280">thuphi/XacNhanController.java:63</font>>, fillcolor="#DCEBF5"];
+}
+subgraph cluster_DongGopRepository { label="DongGopRepository"; style="rounded,dashed"; color="#6B7280"; fontcolor="#1F3A5F"; fontsize=10; margin=8;
+n_DongGopRepository_findById [label=<<b>findById()</b><br/><font point-size="7.5" color="#6B7280">kế thừa JpaRepository</font>>, fillcolor="#EDE7F6"];
+}
+subgraph cluster_LanNopRepository { label="LanNopRepository"; style="rounded,dashed"; color="#6B7280"; fontcolor="#1F3A5F"; fontsize=10; margin=8;
+n_LanNopRepository_findById [label=<<b>findById()</b><br/><font point-size="7.5" color="#6B7280">kế thừa JpaRepository</font>>, fillcolor="#EDE7F6"];
+}
+subgraph cluster_TaiKhoanRepository { label="TaiKhoanRepository"; style="rounded,dashed"; color="#6B7280"; fontcolor="#1F3A5F"; fontsize=10; margin=8;
+n_TaiKhoanRepository_findByTenDangNhapIgnoreCase [label=<<b>findByTenDangNhapIgnoreCase()</b><br/><font point-size="7.5" color="#6B7280">taikhoan/TaiKhoanRepository.java:9</font>>, fillcolor="#EDE7F6"];
+}
+subgraph cluster_DongGopService { label="DongGopService"; style="rounded,dashed"; color="#6B7280"; fontcolor="#1F3A5F"; fontsize=10; margin=8;
+n_DongGopService_lay [label=<<b>lay()</b><br/><font point-size="7.5" color="#6B7280">thuphi/DongGopService.java:44</font>>, fillcolor="#E3F1E6"];
+}
+subgraph cluster_NopTienService { label="NopTienService"; style="rounded,dashed"; color="#6B7280"; fontcolor="#1F3A5F"; fontsize=10; margin=8;
+n_NopTienService_lay [label=<<b>lay()</b><br/><font point-size="7.5" color="#6B7280">thuphi/NopTienService.java:33</font>>, fillcolor="#E3F1E6"];
+}
+subgraph cluster_MaGiaoDich { label="MaGiaoDich"; style="rounded,dashed"; color="#6B7280"; fontcolor="#1F3A5F"; fontsize=10; margin=8;
+n_MaGiaoDich_nopTien [label=<<b>nopTien()</b><br/><font point-size="7.5" color="#6B7280">thuphi/MaGiaoDich.java:12</font>>, fillcolor="#F3F4F6"];
+n_MaGiaoDich_dongGop [label=<<b>dongGop()</b><br/><font point-size="7.5" color="#6B7280">thuphi/MaGiaoDich.java:16</font>>, fillcolor="#F3F4F6"];
+}
+subgraph cluster_SoTien { label="SoTien"; style="rounded,dashed"; color="#6B7280"; fontcolor="#1F3A5F"; fontsize=10; margin=8;
+n_SoTien_lamTron [label=<<b>lamTron()</b><br/><font point-size="7.5" color="#6B7280">chung/SoTien.java:35</font>>, fillcolor="#F3F4F6"];
+n_SoTien_bangChu [label=<<b>bangChu()</b><br/><font point-size="7.5" color="#6B7280">chung/SoTien.java:50</font>>, fillcolor="#F3F4F6"];
+n_SoTien_docBaSo [label=<<b>docBaSo()</b><br/><font point-size="7.5" color="#6B7280">chung/SoTien.java:69</font>>, fillcolor="#F3F4F6"];
+}
+n_db_TaiKhoan [shape=cylinder, style=filled, fillcolor="#F4F8FB", label=<<b>tai_khoan</b><br/><font point-size="8">TaiKhoan</font>>];
+n_db_DongGop [shape=cylinder, style=filled, fillcolor="#F4F8FB", label=<<b>dong_gop</b><br/><font point-size="8">DongGop</font>>];
+n_db_LanNop [shape=cylinder, style=filled, fillcolor="#F4F8FB", label=<<b>lan_nop</b><br/><font point-size="8">LanNop</font>>];
+n_tpl_xac_nhan [shape=note, style=filled, fillcolor="#FFF4E0", label=<<b>xac-nhan.html</b>>];
+n_tpl_xac_nhan -> n_XacNhanController_xacNhan [dir=back, style=dotted, label="render"];
+tests [shape=plain, label=<<table border="1" color="#BE185D" cellborder="0" cellpadding="3" bgcolor="#FDF2F8"><tr><td><b>Test</b></td></tr><tr><td align="left">XacNhanWebTest.US013_XuatXacNhan  <font color="#6B7280">(4 test)</font></td></tr></table>>];
+{rank=same; tests; n_tpl_xac_nhan}
+{rank=same; n_MaGiaoDich_nopTien; n_MaGiaoDich_dongGop; n_SoTien_lamTron; n_SoTien_bangChu; n_SoTien_docBaSo}
+{rank=same; n_db_TaiKhoan; n_db_DongGop; n_db_LanNop}
+n_DongGopRepository_findById -> n_db_DongGop [style=solid];
+n_DongGopService_lay -> n_DongGopRepository_findById [style=solid];
+n_LanNopRepository_findById -> n_db_LanNop [style=solid];
+n_NopTienService_lay -> n_LanNopRepository_findById [style=solid];
+n_SoTien_bangChu -> n_SoTien_docBaSo [style=solid];
+n_SoTien_bangChu -> n_SoTien_lamTron [style=solid];
+n_TaiKhoanRepository_findByTenDangNhapIgnoreCase -> n_db_TaiKhoan [style=solid];
+n_XacNhanController_dongGop -> n_DongGopService_lay [style=solid];
+n_XacNhanController_dongGop -> n_XacNhanController_hoTenNguoiThu [style=solid];
+n_XacNhanController_dongGop -> n_XacNhanController_xacNhan [style=solid];
+n_XacNhanController_hoTenNguoiThu -> n_TaiKhoanRepository_findByTenDangNhapIgnoreCase [style=solid];
+n_XacNhanController_nopTien -> n_NopTienService_lay [style=solid];
+n_XacNhanController_nopTien -> n_XacNhanController_hoTenNguoiThu [style=solid];
+n_XacNhanController_nopTien -> n_XacNhanController_xacNhan [style=solid];
+n_XacNhanController_xacNhan -> n_SoTien_bangChu [style=solid];
+}

@@ -12,6 +12,9 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.data.domain.PageRequest;
+import vn.edu.hust.bluemoon.cauhinh.BangDb;
+import vn.edu.hust.bluemoon.cauhinh.DbGateway;
 import vn.edu.hust.bluemoon.chung.NghiepVuException;
 import vn.edu.hust.bluemoon.chung.SoTien;
 import vn.edu.hust.bluemoon.cudan.*;
@@ -20,6 +23,7 @@ import vn.edu.hust.bluemoon.thuphi.*;
 /** Kiểm thử theo AC của US-008, US-009, US-010, US-011 và phần "kỳ đã lập không đổi" của US-001 AC3. */
 @SpringBootTest
 @Transactional
+@VoiQuyenQuanTri
 class ThuPhiTest {
 
     @Autowired CanHoService canHoService;
@@ -28,6 +32,7 @@ class ThuPhiTest {
     @Autowired KyThuService kyThuService;
     @Autowired NopTienService nopTienService;
     @Autowired LanNopRepository lanNopRepo;
+    @Autowired DbGateway db;
     @Autowired JdbcTemplate jdbc;
     @Autowired jakarta.persistence.EntityManager em;
 
@@ -308,14 +313,16 @@ class ThuPhiTest {
         void AC3_lichSuCoHoKhoanKyTienNguoiThuThoiDiem() {
             KhoanPhaiThu p = phaiThu528500();
             nopTienService.ghi(nop(p, "100.000"), "thuquy1");
-            LanNop l = nopTienService.lichSuCuaHo(p.getHo().getId()).getFirst();
-            assertThat(l.getKhoanPhaiThu().getHo().getMaHo()).isEqualTo("H001");
-            assertThat(l.getKhoanPhaiThu().getKyThu().getKhoanThu().getMaKhoanThu()).isEqualTo("PDV");
-            assertThat(l.getKhoanPhaiThu().getKyThu().getTenKy()).isEqualTo("Tháng 12/2026");
-            assertThat(l.getSoTien()).isEqualByComparingTo("100000");
-            assertThat(l.getNguoiThu()).isEqualTo("thuquy1");
-            assertThat(l.getThoiDiem()).isNotNull();
-            assertThat(nopTienService.lichSu()).hasSize(1);
+            LanNopDto l = db.doc(BangDb.LAN_NOP, () -> lanNopRepo.cuaHoDto(p.getHo().getId())).getFirst();
+            assertThat(l.maHo()).isEqualTo("H001");
+            assertThat(l.chuHo()).isEqualTo("Nguyễn Văn An");
+            assertThat(l.maKhoanThu()).isEqualTo("PDV");
+            assertThat(l.thang()).isEqualTo(12);
+            assertThat(l.nam()).isEqualTo(2026);
+            assertThat(l.soTien()).isEqualByComparingTo("100000");
+            assertThat(l.nguoiThu()).isEqualTo("thuquy1");
+            assertThat(l.thoiDiem()).isNotNull();
+            assertThat(db.doc(BangDb.LAN_NOP, () -> lanNopRepo.lichSuDto(PageRequest.of(0, 200)))).hasSize(1);
         }
 
         @Test

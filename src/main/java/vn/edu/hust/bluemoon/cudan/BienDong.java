@@ -6,18 +6,21 @@ import java.time.LocalDateTime;
 
 /** Một lần thay đổi cư trú của nhân khẩu; chỉ thêm, không sửa, không xóa để giữ lịch sử. */
 @Entity
-@Table(name = "bien_dong")
+@Table(name = "bien_dong", indexes = {
+        @Index(name = "ix_bien_dong_ho_ngay", columnList = "ho_id, ngay_hieu_luc, id"),
+        @Index(name = "ix_bien_dong_nk_ngay", columnList = "nhan_khau_id, ngay_hieu_luc, id")
+})
 public class BienDong {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @ManyToOne(optional = false, fetch = FetchType.EAGER)
+    @ManyToOne(optional = false, fetch = FetchType.LAZY)
     @JoinColumn(name = "nhan_khau_id", nullable = false)
     private NhanKhau nhanKhau;
 
-    @ManyToOne(optional = false, fetch = FetchType.EAGER)
+    @ManyToOne(optional = false, fetch = FetchType.LAZY)
     @JoinColumn(name = "ho_id", nullable = false)
     private Ho ho;
 

@@ -9,7 +9,10 @@ import java.time.LocalDateTime;
  * maPhien sinh ra khi mở form ghi nộp; lưu lại cùng form đó không tạo lần nộp mới (US-011).
  */
 @Entity
-@Table(name = "lan_nop", indexes = @Index(name = "ix_lan_nop_thoi_diem", columnList = "thoi_diem"))
+@Table(name = "lan_nop", indexes = {
+        @Index(name = "ix_lan_nop_thoi_diem", columnList = "thoi_diem"),
+        @Index(name = "ix_lan_nop_phai_thu", columnList = "khoan_phai_thu_id, thoi_diem")
+})
 public class LanNop {
 
     @Id
@@ -19,7 +22,7 @@ public class LanNop {
     @Column(name = "ma_phien", nullable = false, unique = true, length = 36)
     private String maPhien;
 
-    @ManyToOne(optional = false, fetch = FetchType.EAGER)
+    @ManyToOne(optional = false, fetch = FetchType.LAZY)
     @JoinColumn(name = "khoan_phai_thu_id", nullable = false)
     private KhoanPhaiThu khoanPhaiThu;
 
@@ -60,4 +63,7 @@ public class LanNop {
     public String getNguoiThu() { return nguoiThu; }
     public LocalDateTime getThoiDiem() { return thoiDiem; }
     public String getGhiChu() { return ghiChu; }
+
+    /** US-013: mã giao dịch in trên giấy xác nhận. */
+    public String getMaGiaoDich() { return MaGiaoDich.nopTien(id); }
 }

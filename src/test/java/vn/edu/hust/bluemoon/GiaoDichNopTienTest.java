@@ -18,6 +18,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.core.context.SecurityContext;
+import org.springframework.security.core.context.SecurityContextHolder;
 import vn.edu.hust.bluemoon.cudan.*;
 import vn.edu.hust.bluemoon.thuphi.*;
 
@@ -26,6 +28,7 @@ import vn.edu.hust.bluemoon.thuphi.*;
  * rollback khi lỗi (US-010 AC4) và hai lần lưu đến cùng lúc (US-011, rủi ro R-03).
  */
 @SpringBootTest
+@VoiQuyenQuanTri
 class GiaoDichNopTienTest {
 
     @Autowired CanHoService canHoService;
@@ -107,17 +110,22 @@ class GiaoDichNopTienTest {
     }
 
     static List<Object> chayCungLucBatLoi(int soLuong, Callable<?> viec) throws Exception {
+        SecurityContext ctx = SecurityContextHolder.getContext();
         ExecutorService pool = Executors.newFixedThreadPool(soLuong);
         CountDownLatch xuatPhat = new CountDownLatch(1);
         try {
             List<Future<Object>> ds = new ArrayList<>();
             for (int i = 0; i < soLuong; i++) {
                 ds.add(pool.submit(() -> {
-                    xuatPhat.await();
+                    SecurityContextHolder.setContext(ctx);
                     try {
+                        xuatPhat.await();
                         return viec.call();
                     } catch (Exception e) {
                         return e;
+                    } finally {
+                        SecurityContextHolder.clearContext();
+                        vn.edu.hust.bluemoon.cauhinh.BoKiemTraQuyen.donDepLuong();
                     }
                 }));
             }

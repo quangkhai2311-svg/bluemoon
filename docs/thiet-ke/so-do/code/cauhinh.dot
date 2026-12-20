@@ -1,0 +1,137 @@
+digraph G { fontname="Arial"; bgcolor="white"; pad=0.3; rankdir=LR; newrank=true; compound=true;
+labelloc=t; fontsize=16; fontcolor="#1F3A5F"; label=<<b>Cấu trúc mã · package cauhinh</b><br/><font point-size="10" color="#6B7280">Hàm → hàm (liền) · đọc CSDL (xanh lá) · ghi CSDL (đỏ) · gọi thẳng không qua DbGateway (tím, đứt) · sửa entity, UPDATE lúc commit (cam, đứt) · cache · RAM</font><br/> >;
+nodesep=0.14; ranksep=0.9;
+node [fontname="Arial", fontsize=9.5, shape=box, style="rounded,filled", color="#1F3A5F", penwidth=1];
+edge [fontname="Arial", fontsize=8, color="#1F3A5F", arrowsize=0.6, fontcolor="#444444"];
+subgraph cluster_JwtService { label=<<b>JwtService</b> <font point-size="8" color="#6B7280">(svc)</font>>; style="rounded,dashed"; color="#6B7280"; fontcolor="#1F3A5F"; fontsize=11; margin=10;
+n_JwtService_khoiTaoKhoa [label=<<b>khoiTaoKhoa()</b><br/><font point-size="8" color="#6D28D9">điểm vào: Khởi tạo bean</font><br/><font point-size="7.5" color="#6B7280">cauhinh/JwtService.java:51</font>>, fillcolor="#E3F1E6"];
+n_JwtService_taoToken [label=<<b>taoToken()</b><br/><font point-size="7.5" color="#6B7280">cauhinh/JwtService.java:69</font>>, fillcolor="#E3F1E6"];
+n_JwtService_xacThuc [label=<<b>xacThuc()</b><br/><font point-size="7.5" color="#6B7280">cauhinh/JwtService.java:86</font>>, fillcolor="#E3F1E6"];
+n_JwtService_ky [label=<<b>ky()</b><br/><font point-size="7.5" color="#6B7280">cauhinh/JwtService.java:113</font>>, fillcolor="#E3F1E6"];
+}
+subgraph cluster_BaoVeTruyCapDbAspect { label=<<b>BaoVeTruyCapDbAspect</b> <font point-size="8" color="#6B7280">(aop)</font>>; style="rounded,dashed"; color="#6B7280"; fontcolor="#1F3A5F"; fontsize=11; margin=10;
+n_BaoVeTruyCapDbAspect_chanGoiLachVaSaiMucQuyen [label=<<b>chanGoiLachVaSaiMucQuyen()</b><br/><font point-size="8" color="#6D28D9">điểm vào: AOP</font><br/><font point-size="7.5" color="#6B7280">cauhinh/BaoVeTruyCapDbAspect.java:52</font>>, fillcolor="#FDE2E2"];
+n_BaoVeTruyCapDbAspect_xacDinhLaGhi [label=<<b>xacDinhLaGhi()</b><br/><font point-size="7.5" color="#6B7280">cauhinh/BaoVeTruyCapDbAspect.java:83</font>>, fillcolor="#FDE2E2"];
+n_BaoVeTruyCapDbAspect_phanTichLaGhi [label=<<b>phanTichLaGhi()</b><br/><font point-size="7.5" color="#6B7280">cauhinh/BaoVeTruyCapDbAspect.java:90</font>>, fillcolor="#FDE2E2"];
+n_BaoVeTruyCapDbAspect_timBang [label=<<b>timBang()</b><br/><font point-size="7.5" color="#6B7280">cauhinh/BaoVeTruyCapDbAspect.java:112</font>>, fillcolor="#FDE2E2"];
+}
+subgraph cluster_TuDongXoaCacheAspect { label=<<b>TuDongXoaCacheAspect</b> <font point-size="8" color="#6B7280">(aop)</font>>; style="rounded,dashed"; color="#6B7280"; fontcolor="#1F3A5F"; fontsize=11; margin=10;
+n_TuDongXoaCacheAspect_sauKhiGhi [label=<<b>sauKhiGhi()</b><br/><font point-size="8" color="#6D28D9">điểm vào: AOP</font><br/><font point-size="7.5" color="#6B7280">cauhinh/TuDongXoaCacheAspect.java:40</font>>, fillcolor="#FDE2E2"];
+n_TuDongXoaCacheAspect_sauKhiGhiCaNhan [label=<<b>sauKhiGhiCaNhan()</b><br/><font point-size="8" color="#6D28D9">điểm vào: AOP</font><br/><font point-size="7.5" color="#6B7280">cauhinh/TuDongXoaCacheAspect.java:45</font>>, fillcolor="#FDE2E2"];
+n_TuDongXoaCacheAspect_sauKhiThucThi [label=<<b>sauKhiThucThi()</b><br/><font point-size="8" color="#6D28D9">điểm vào: AOP</font><br/><font point-size="7.5" color="#6B7280">cauhinh/TuDongXoaCacheAspect.java:50</font>>, fillcolor="#FDE2E2"];
+n_TuDongXoaCacheAspect_lenLichTheoThayDoi [label=<<b>lenLichTheoThayDoi()</b><br/><font point-size="7.5" color="#6B7280">cauhinh/TuDongXoaCacheAspect.java:56</font>>, fillcolor="#FDE2E2"];
+n_TuDongXoaCacheAspect_dangKyXoa [label=<<b>dangKyXoa()</b><br/><font point-size="7.5" color="#6B7280">cauhinh/TuDongXoaCacheAspect.java:90</font>>, fillcolor="#FDE2E2"];
+n_TuDongXoaCacheAspect_thucThiXoa [label=<<b>thucThiXoa()</b><br/><font point-size="7.5" color="#6B7280">cauhinh/TuDongXoaCacheAspect.java:120</font>>, fillcolor="#FDE2E2"];
+}
+subgraph cluster_BoKiemTraQuyen { label=<<b>BoKiemTraQuyen</b> <font point-size="8" color="#6B7280">(infra)</font>>; style="rounded,dashed"; color="#6B7280"; fontcolor="#1F3A5F"; fontsize=11; margin=10;
+n_BoKiemTraQuyen_donDepLuong [label=<<b>donDepLuong()</b><br/><font point-size="7.5" color="#6B7280">cauhinh/BoKiemTraQuyen.java:32</font>>, fillcolor="#FEF3C7"];
+n_BoKiemTraQuyen_choPhep [label=<<b>choPhep()</b><br/><font point-size="7.5" color="#6B7280">cauhinh/BoKiemTraQuyen.java:36</font>>, fillcolor="#FEF3C7"];
+n_BoKiemTraQuyen_choPhepNhanh [label=<<b>choPhepNhanh()</b><br/><font point-size="7.5" color="#6B7280">cauhinh/BoKiemTraQuyen.java:49</font>>, fillcolor="#FEF3C7"];
+n_BoKiemTraQuyen_layPhien [label=<<b>layPhien()</b><br/><font point-size="7.5" color="#6B7280">cauhinh/BoKiemTraQuyen.java:54</font>>, fillcolor="#FEF3C7"];
+n_BoKiemTraQuyen_kiemTraVaGhiNho [label=<<b>kiemTraVaGhiNho()</b><br/><font point-size="7.5" color="#6B7280">cauhinh/BoKiemTraQuyen.java:90</font>>, fillcolor="#FEF3C7"];
+}
+subgraph cluster_CacheConfig { label=<<b>CacheConfig</b> <font point-size="8" color="#6B7280">(infra)</font>>; style="rounded,dashed"; color="#6B7280"; fontcolor="#1F3A5F"; fontsize=11; margin=10;
+n_CacheConfig_caffeineCacheManager [label=<<b>caffeineCacheManager()</b><br/><font point-size="8" color="#6D28D9">điểm vào: Spring</font><br/><font point-size="7.5" color="#6B7280">cauhinh/CacheConfig.java:28</font>>, fillcolor="#FEF3C7"];
+n_CacheConfig_taoCache [label=<<b>taoCache()</b><br/><font point-size="7.5" color="#6B7280">cauhinh/CacheConfig.java:37</font>>, fillcolor="#FEF3C7"];
+}
+subgraph cluster_DbGateway { label=<<b>DbGateway</b> <font point-size="8" color="#6B7280">(infra)</font>>; style="rounded,dashed"; color="#6B7280"; fontcolor="#1F3A5F"; fontsize=11; margin=10;
+n_DbGateway_doc [label=<<b>doc()</b><br/><font point-size="7.5" color="#6B7280">cauhinh/DbGateway.java:30</font>>, fillcolor="#FEF3C7"];
+n_DbGateway_ghi [label=<<b>ghi()</b><br/><font point-size="7.5" color="#6B7280">cauhinh/DbGateway.java:34</font>>, fillcolor="#FEF3C7"];
+n_DbGateway_docCaNhan [label=<<b>docCaNhan()</b><br/><font point-size="7.5" color="#6B7280">cauhinh/DbGateway.java:48</font>>, fillcolor="#FEF3C7"];
+n_DbGateway_ghiCaNhan [label=<<b>ghiCaNhan()</b><br/><font point-size="7.5" color="#6B7280">cauhinh/DbGateway.java:71</font>>, fillcolor="#FEF3C7"];
+n_DbGateway_thucThi [label=<<b>thucThi()</b><br/><font point-size="7.5" color="#6B7280">cauhinh/DbGateway.java:90</font>>, fillcolor="#FEF3C7"];
+n_DbGateway_daDuyetCho [label=<<b>daDuyetCho()</b><br/><font point-size="7.5" color="#6B7280">cauhinh/DbGateway.java:115</font>>, fillcolor="#FEF3C7"];
+}
+subgraph cluster_JwtAuthFilter { label=<<b>JwtAuthFilter</b> <font point-size="8" color="#6B7280">(infra)</font>>; style="rounded,dashed"; color="#6B7280"; fontcolor="#1F3A5F"; fontsize=11; margin=10;
+n_JwtAuthFilter_doFilterInternal [label=<<b>doFilterInternal()</b><br/><font point-size="8" color="#6D28D9">điểm vào: Filter</font><br/><font point-size="7.5" color="#6B7280">cauhinh/JwtAuthFilter.java:32</font>>, fillcolor="#FEF3C7"];
+n_JwtAuthFilter_layToken [label=<<b>layToken()</b><br/><font point-size="7.5" color="#6B7280">cauhinh/JwtAuthFilter.java:57</font>>, fillcolor="#FEF3C7"];
+}
+subgraph cluster_RedisCacheConfig { label=<<b>RedisCacheConfig</b> <font point-size="8" color="#6B7280">(infra)</font>>; style="rounded,dashed"; color="#6B7280"; fontcolor="#1F3A5F"; fontsize=11; margin=10;
+n_RedisCacheConfig_redisCacheManager [label=<<b>redisCacheManager()</b><br/><font point-size="8" color="#6D28D9">điểm vào: Spring</font><br/><font point-size="7.5" color="#6B7280">cauhinh/RedisCacheConfig.java:22</font>>, fillcolor="#FEF3C7"];
+}
+subgraph cluster_SecurityConfig { label=<<b>SecurityConfig</b> <font point-size="8" color="#6B7280">(infra)</font>>; style="rounded,dashed"; color="#6B7280"; fontcolor="#1F3A5F"; fontsize=11; margin=10;
+n_SecurityConfig_apiSecurityFilterChain [label=<<b>apiSecurityFilterChain()</b><br/><font point-size="8" color="#6D28D9">điểm vào: Spring</font><br/><font point-size="7.5" color="#6B7280">cauhinh/SecurityConfig.java:32</font>>, fillcolor="#FEF3C7"];
+n_SecurityConfig_passwordEncoder [label=<<b>passwordEncoder()</b><br/><font point-size="8" color="#6D28D9">điểm vào: Spring</font><br/><font point-size="7.5" color="#6B7280">cauhinh/SecurityConfig.java:52</font>>, fillcolor="#FEF3C7"];
+n_SecurityConfig_corsConfigurationSource [label=<<b>corsConfigurationSource()</b><br/><font point-size="8" color="#6D28D9">điểm vào: Spring</font><br/><font point-size="7.5" color="#6B7280">cauhinh/SecurityConfig.java:57</font>>, fillcolor="#FEF3C7"];
+n_SecurityConfig_ghiJsonLoi [label=<<b>ghiJsonLoi()</b><br/><font point-size="7.5" color="#6B7280">cauhinh/SecurityConfig.java:68</font>>, fillcolor="#FEF3C7"];
+}
+subgraph cluster_ThoiGianConfig { label=<<b>ThoiGianConfig</b> <font point-size="8" color="#6B7280">(infra)</font>>; style="rounded,dashed"; color="#6B7280"; fontcolor="#1F3A5F"; fontsize=11; margin=10;
+n_ThoiGianConfig_clock [label=<<b>clock()</b><br/><font point-size="8" color="#6D28D9">điểm vào: Spring</font><br/><font point-size="7.5" color="#6B7280">cauhinh/ThoiGianConfig.java:11</font>>, fillcolor="#FEF3C7"];
+}
+subgraph cluster_QuyenChuoi { label=<<b>QuyenChuoi</b> <font point-size="8" color="#6B7280">(util)</font>>; style="rounded,dashed"; color="#6B7280"; fontcolor="#1F3A5F"; fontsize=11; margin=10;
+n_QuyenChuoi_chuanHoaVaKiemTra [label=<<b>chuanHoaVaKiemTra()</b><br/><font point-size="7.5" color="#6B7280">cauhinh/QuyenChuoi.java:23</font>>, fillcolor="#F3F4F6"];
+n_QuyenChuoi_moRongAuthorities [label=<<b>moRongAuthorities()</b><br/><font point-size="7.5" color="#6B7280">cauhinh/QuyenChuoi.java:62</font>>, fillcolor="#F3F4F6"];
+n_QuyenChuoi_tuAuthorities [label=<<b>tuAuthorities()</b><br/><font point-size="7.5" color="#6B7280">cauhinh/QuyenChuoi.java:84</font>>, fillcolor="#F3F4F6"];
+n_QuyenChuoi_thoaMan [label=<<b>thoaMan()</b><br/><font point-size="7.5" color="#6B7280">cauhinh/QuyenChuoi.java:94</font>>, fillcolor="#F3F4F6"];
+n_QuyenChuoi_themVaoMap [label=<<b>themVaoMap()</b><br/><font point-size="7.5" color="#6B7280">cauhinh/QuyenChuoi.java:112</font>>, fillcolor="#F3F4F6"];
+}
+n_gom_BoKiemTraQuyen_choPhep [label=<<b>32 hàm</b> trong 15 lớp<br/><font point-size="8">package: api, cudan, taikhoan, thuphi</font><br/><font point-size="7.5" color="#6B7280">CanHoService, CongNoService, CongNoThongKeApiController</font><br/><font point-size="7.5" color="#6B7280">CuDanMoRongApiController, DongGopService, HoService</font><br/><font point-size="7.5" color="#6B7280">KhoanThuService, KyThuService, NhanKhauService</font><br/><font point-size="7.5" color="#6B7280">NopTienService, TaiKhoanService, TamTruService</font><br/><font point-size="7.5" color="#6B7280">ThongKeService, TraCuuService, VaiTroService</font>>, fillcolor="#F9FAFB", color="#6B7280"];
+n_gom_DbGateway_doc [label=<<b>49 hàm</b> trong 18 lớp<br/><font point-size="8">package: api, cudan, taikhoan, thuphi</font><br/><font point-size="7.5" color="#6B7280">CanHoApiController, CanHoService, CongNoService</font><br/><font point-size="7.5" color="#6B7280">DongGopService, HoApiController, HoService</font><br/><font point-size="7.5" color="#6B7280">KhoanThuApiController, KhoanThuService, KyThuService</font><br/><font point-size="7.5" color="#6B7280">NhanKhauService, NopTienDongGopApiController, NopTienService</font><br/><font point-size="7.5" color="#6B7280">TaiKhoanApiController, TaiKhoanService, TamTruService</font><br/><font point-size="7.5" color="#6B7280">ThongKeService, TraCuuService, VaiTroService</font>>, fillcolor="#F9FAFB", color="#6B7280"];
+n_gom_DbGateway_ghi [label=<<b>21 hàm</b> trong 10 lớp<br/><font point-size="8">package: cudan, taikhoan, thuphi</font><br/><font point-size="7.5" color="#6B7280">CanHoService, DongGopService, HoService</font><br/><font point-size="7.5" color="#6B7280">KhoanThuService, KyThuService, NhanKhauService</font><br/><font point-size="7.5" color="#6B7280">NopTienService, TaiKhoanService, TamTruService</font><br/><font point-size="7.5" color="#6B7280">VaiTroService</font>>, fillcolor="#F9FAFB", color="#6B7280"];
+subgraph cluster_vao { label="Được gọi từ package khác"; style="rounded"; color="#6B7280"; fontcolor="#6B7280";
+n_vao_AuthApiController_dangNhap [label=<<b>dangNhap()</b><br/><font point-size="8.5" color="#1F3A5F">POST /api/auth/login</font><br/><font point-size="7.5" color="#6B7280">api/AuthApiController.java:38</font>>, fillcolor="#DCEBF5"];
+n_vao_CaNhanApiController_thongTin [label=<<b>thongTin()</b><br/><font point-size="8.5" color="#1F3A5F">GET /api/ca-nhan</font><br/><font point-size="7.5" color="#6B7280">api/CaNhanApiController.java:29</font>>, fillcolor="#DCEBF5"];
+n_vao_CaNhanService_khoa [label=<<b>khoa()</b><br/><font point-size="7.5" color="#6B7280">taikhoan/CaNhanService.java:64</font>>, fillcolor="#E3F1E6"];
+n_vao_TaiKhoanCacheService_lay [label=<<b>lay()</b><br/><font point-size="8" color="#C2410C">@Cacheable TAI_KHOAN_AUTH</font><br/><font point-size="7.5" color="#6B7280">taikhoan/TaiKhoanCacheService.java:28</font>>, fillcolor="#E3F1E6"];
+n_vao_VaiTroService_capNhat [label=<<b>capNhat()</b><br/><font point-size="7.5" color="#6B7280">taikhoan/VaiTroService.java:48</font>>, fillcolor="#E3F1E6"];
+n_vao_VaiTroService_tao [label=<<b>tao()</b><br/><font point-size="7.5" color="#6B7280">taikhoan/VaiTroService.java:32</font>>, fillcolor="#E3F1E6"];
+}
+n_TaiKhoanCacheService_lay [label=<<font point-size="8" color="#6B7280">taikhoan/TaiKhoanCacheService</font><br/><b>lay()</b>>, fillcolor="#F9FAFB", color="#6B7280"];
+subgraph cluster_repo { label="Repository (Spring Data JPA)"; style="rounded"; color="#6D28D9"; fontcolor="#6D28D9";
+}
+subgraph cluster_db { label="CSDL (H2 / MySQL, Flyway)"; style="rounded"; color="#1F3A5F"; fontcolor="#1F3A5F";
+}
+n_cache_TAI_KHOAN_AUTH [shape=folder, style=filled, fillcolor="#FFEDD5", label=<<b>cache TAI_KHOAN_AUTH</b><br/><font point-size="8">Caffeine trong RAM · tối đa 500 mục · TTL 5 minutes</font>>];
+n_cache_TONG_QUAN [shape=folder, style=filled, fillcolor="#FFEDD5", label=<<b>cache TONG_QUAN</b><br/><font point-size="8">Caffeine trong RAM · tối đa 10 mục · TTL 2 minutes</font>>];
+n_ram_BaoVeTruyCapDbAspect_boNhoLaGhi [shape=component, style=filled, fillcolor="#E0F2FE", label=<<b>RAM · boNhoLaGhi</b><br/><font point-size="8">Map · BaoVeTruyCapDbAspect.java:48</font>>];
+n_ram_BoKiemTraQuyen_BO_NHO_LUONG [shape=component, style=filled, fillcolor="#E0F2FE", label=<<b>RAM · BO_NHO_LUONG</b><br/><font point-size="8">ThreadLocal (static) · BoKiemTraQuyen.java:23</font>>];
+n_ram_BoKiemTraQuyen_daDuyet [shape=component, style=filled, fillcolor="#E0F2FE", label=<<b>RAM · daDuyet</b><br/><font point-size="8">Set · BoKiemTraQuyen.java:83</font>>];
+n_ram_DbGateway_PHAM_VI_DA_DUYET [shape=component, style=filled, fillcolor="#E0F2FE", label=<<b>RAM · PHAM_VI_DA_DUYET</b><br/><font point-size="8">ThreadLocal (static) · DbGateway.java:21</font>>];
+n_BaoVeTruyCapDbAspect_chanGoiLachVaSaiMucQuyen -> n_BaoVeTruyCapDbAspect_timBang [color="#1F3A5F"];
+n_BaoVeTruyCapDbAspect_chanGoiLachVaSaiMucQuyen -> n_BaoVeTruyCapDbAspect_xacDinhLaGhi [color="#1F3A5F"];
+n_BaoVeTruyCapDbAspect_chanGoiLachVaSaiMucQuyen -> n_DbGateway_daDuyetCho [color="#1F3A5F"];
+n_BaoVeTruyCapDbAspect_xacDinhLaGhi -> n_BaoVeTruyCapDbAspect_phanTichLaGhi [color="#1F3A5F"];
+n_BaoVeTruyCapDbAspect_xacDinhLaGhi -> n_ram_BaoVeTruyCapDbAspect_boNhoLaGhi [color="#0369A1", style=dotted, arrowhead=none];
+n_BoKiemTraQuyen_choPhep -> n_BoKiemTraQuyen_kiemTraVaGhiNho [color="#1F3A5F"];
+n_BoKiemTraQuyen_choPhep -> n_BoKiemTraQuyen_layPhien [color="#1F3A5F"];
+n_BoKiemTraQuyen_choPhepNhanh -> n_BoKiemTraQuyen_kiemTraVaGhiNho [color="#1F3A5F"];
+n_BoKiemTraQuyen_choPhepNhanh -> n_BoKiemTraQuyen_layPhien [color="#1F3A5F"];
+n_BoKiemTraQuyen_donDepLuong -> n_ram_BoKiemTraQuyen_BO_NHO_LUONG [color="#0369A1", style=dotted, arrowhead=none];
+n_BoKiemTraQuyen_kiemTraVaGhiNho -> n_QuyenChuoi_thoaMan [color="#1F3A5F"];
+n_BoKiemTraQuyen_kiemTraVaGhiNho -> n_ram_BoKiemTraQuyen_daDuyet [color="#0369A1", style=dotted, arrowhead=none];
+n_BoKiemTraQuyen_layPhien -> n_QuyenChuoi_tuAuthorities [color="#1F3A5F"];
+n_BoKiemTraQuyen_layPhien -> n_ram_BoKiemTraQuyen_BO_NHO_LUONG [color="#0369A1", style=dotted, arrowhead=none];
+n_CacheConfig_caffeineCacheManager -> n_CacheConfig_taoCache [color="#1F3A5F"];
+n_DbGateway_daDuyetCho -> n_ram_DbGateway_PHAM_VI_DA_DUYET [color="#0369A1", style=dotted, arrowhead=none];
+n_DbGateway_doc -> n_DbGateway_thucThi [color="#1F3A5F"];
+n_DbGateway_docCaNhan -> n_ram_DbGateway_PHAM_VI_DA_DUYET [color="#0369A1", style=dotted, arrowhead=none];
+n_DbGateway_ghi -> n_DbGateway_thucThi [color="#1F3A5F"];
+n_DbGateway_ghiCaNhan -> n_ram_DbGateway_PHAM_VI_DA_DUYET [color="#0369A1", style=dotted, arrowhead=none];
+n_DbGateway_thucThi -> n_BoKiemTraQuyen_choPhepNhanh [color="#1F3A5F"];
+n_DbGateway_thucThi -> n_ram_DbGateway_PHAM_VI_DA_DUYET [color="#0369A1", style=dotted, arrowhead=none];
+n_JwtAuthFilter_doFilterInternal -> n_BoKiemTraQuyen_donDepLuong [color="#1F3A5F"];
+n_JwtAuthFilter_doFilterInternal -> n_JwtAuthFilter_layToken [color="#1F3A5F"];
+n_JwtAuthFilter_doFilterInternal -> n_JwtService_xacThuc [color="#1F3A5F"];
+n_JwtAuthFilter_doFilterInternal -> n_TaiKhoanCacheService_lay [color="#1F3A5F"];
+n_JwtService_taoToken -> n_JwtService_ky [color="#1F3A5F"];
+n_JwtService_xacThuc -> n_JwtService_ky [color="#1F3A5F"];
+n_QuyenChuoi_tuAuthorities -> n_QuyenChuoi_themVaoMap [color="#1F3A5F"];
+n_SecurityConfig_apiSecurityFilterChain -> n_SecurityConfig_corsConfigurationSource [color="#1F3A5F"];
+n_SecurityConfig_apiSecurityFilterChain -> n_SecurityConfig_ghiJsonLoi [color="#1F3A5F"];
+n_TuDongXoaCacheAspect_dangKyXoa -> n_TuDongXoaCacheAspect_thucThiXoa [color="#1F3A5F"];
+n_TuDongXoaCacheAspect_lenLichTheoThayDoi -> n_TuDongXoaCacheAspect_dangKyXoa [color="#1F3A5F"];
+n_TuDongXoaCacheAspect_lenLichTheoThayDoi -> n_cache_TAI_KHOAN_AUTH [color="#C2410C", style=dashed, label="evict / clear sau commit"];
+n_TuDongXoaCacheAspect_lenLichTheoThayDoi -> n_cache_TONG_QUAN [color="#C2410C", style=dashed, label="evict / clear sau commit"];
+n_TuDongXoaCacheAspect_sauKhiGhi -> n_TuDongXoaCacheAspect_lenLichTheoThayDoi [color="#1F3A5F"];
+n_TuDongXoaCacheAspect_sauKhiGhiCaNhan -> n_TuDongXoaCacheAspect_lenLichTheoThayDoi [color="#1F3A5F"];
+n_TuDongXoaCacheAspect_sauKhiThucThi -> n_TuDongXoaCacheAspect_lenLichTheoThayDoi [color="#1F3A5F"];
+n_gom_BoKiemTraQuyen_choPhep -> n_BoKiemTraQuyen_choPhep [color="#6B7280", penwidth=1.5, label="32 lời gọi"];
+n_gom_DbGateway_doc -> n_DbGateway_doc [color="#6B7280", penwidth=1.5, label="49 lời gọi"];
+n_gom_DbGateway_ghi -> n_DbGateway_ghi [color="#6B7280", penwidth=1.5, label="21 lời gọi"];
+n_vao_AuthApiController_dangNhap -> n_JwtService_taoToken [color="#6B7280"];
+n_vao_CaNhanApiController_thongTin -> n_DbGateway_docCaNhan [color="#6B7280"];
+n_vao_CaNhanService_khoa -> n_DbGateway_ghiCaNhan [color="#6B7280"];
+n_vao_TaiKhoanCacheService_lay -> n_QuyenChuoi_moRongAuthorities [color="#6B7280"];
+n_vao_VaiTroService_capNhat -> n_QuyenChuoi_chuanHoaVaKiemTra [color="#6B7280"];
+n_vao_VaiTroService_tao -> n_QuyenChuoi_chuanHoaVaKiemTra [color="#6B7280"];
+}

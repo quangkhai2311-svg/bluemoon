@@ -1,0 +1,141 @@
+digraph G { fontname="Arial"; bgcolor="white"; pad=0.3; rankdir=LR; newrank=true; compound=true;
+labelloc=t; fontsize=16; fontcolor="#1F3A5F"; label=<<b>BlueMoon · kiến trúc mã (mức lớp)</b><br/><font point-size="10" color="#6B7280">Xếp theo tầng, từ trái sang phải. Trong mỗi ô: bảng mà lớp đó đọc (r) / ghi (w). Ô xám đứt = mọi hàm của lớp đều không còn đường gọi tới.</font><br/> >;
+nodesep=0.16; ranksep=1.1;
+node [fontname="Arial", fontsize=9.5, shape=box, style="rounded,filled", color="#1F3A5F", penwidth=1];
+edge [fontname="Arial", fontsize=8, color="#1F3A5F", arrowsize=0.6, fontcolor="#444444"];
+subgraph cluster_fe { label="0. Trình duyệt (React + Vite)"; style="rounded"; color="#C2410C"; fontcolor="#C2410C";
+fe [shape=note, style=filled, fillcolor="#FFF4E0", label=<<b>frontend/src/pages</b><br/><font point-size="8">CaNhanPage<br/>CanHoPage<br/>CongNoPage<br/>DashboardPage<br/>HoDetailPage<br/>HoListPage<br/>KhoanThuPage<br/>LoginPage<br/>NopTienPage<br/>TaiKhoanPage<br/>ThongKePage<br/>TraCuuPage</font><br/><font point-size="7.5" color="#6B7280">api.js: fetch + Bearer JWT<br/>(token ở localStorage)<br/>EventSource /api/live</font>>];
+}
+subgraph cluster_bao_mat { label=<<b>1. Bảo mật (filter JWT)</b>>; style="rounded,filled"; fillcolor="#FBFBFB"; color="#6B7280"; fontcolor="#1F3A5F"; margin=12;
+n_ApiExceptionHandler [label=<<b>ApiExceptionHandler</b><br/><font point-size="7.5" color="#6B7280">api · 7 hàm</font>>, fillcolor="#FEF3C7", style="rounded,filled"];
+n_JwtAuthFilter [label=<<b>JwtAuthFilter</b><br/><font point-size="7.5" color="#6B7280">cauhinh · 2 hàm</font>>, fillcolor="#FEF3C7", style="rounded,filled"];
+n_JwtService [label=<<b>JwtService</b><br/><font point-size="7.5" color="#6B7280">cauhinh · 4 hàm</font>>, fillcolor="#E3F1E6", style="rounded,filled"];
+n_SecurityConfig [label=<<b>SecurityConfig</b><br/><font point-size="7.5" color="#6B7280">cauhinh · 4 hàm</font>>, fillcolor="#FEF3C7", style="rounded,filled"];
+}
+subgraph cluster_ctrl { label=<<b>2. REST controller (/api/**)</b>>; style="rounded,filled"; fillcolor="#FBFBFB"; color="#6B7280"; fontcolor="#1F3A5F"; margin=12;
+n_AuthApiController [label=<<b>AuthApiController</b><br/><font point-size="7.5" color="#6B7280">api · 3 hàm</font><br/><font point-size="7.5" color="#15803D">r: tai_khoan</font><br/><font point-size="7.5" color="#6D28D9">có gọi repository thẳng</font>>, fillcolor="#DCEBF5", style="rounded,filled"];
+n_CaNhanApiController [label=<<b>CaNhanApiController</b><br/><font point-size="7.5" color="#6B7280">api · 3 hàm</font><br/><font point-size="7.5" color="#15803D">r: tai_khoan</font><br/><font point-size="7.5" color="#6D28D9">có gọi repository thẳng</font>>, fillcolor="#DCEBF5", style="rounded,filled"];
+n_CanHoApiController [label=<<b>CanHoApiController</b><br/><font point-size="7.5" color="#6B7280">api · 4 hàm</font><br/><font point-size="7.5" color="#15803D">r: can_ho</font>>, fillcolor="#DCEBF5", style="rounded,filled"];
+n_CongNoThongKeApiController [label=<<b>CongNoThongKeApiController</b><br/><font point-size="7.5" color="#6B7280">api · 4 hàm</font>>, fillcolor="#DCEBF5", style="rounded,filled"];
+n_CuDanMoRongApiController [label=<<b>CuDanMoRongApiController</b><br/><font point-size="7.5" color="#6B7280">api · 5 hàm</font>>, fillcolor="#DCEBF5", style="rounded,filled"];
+n_HeThongApiController [label=<<b>HeThongApiController</b><br/><font point-size="7.5" color="#6B7280">api · 1 hàm</font>>, fillcolor="#DCEBF5", style="rounded,filled"];
+n_HoApiController [label=<<b>HoApiController</b><br/><font point-size="7.5" color="#6B7280">api · 8 hàm</font><br/><font point-size="7.5" color="#15803D">r: ho</font>>, fillcolor="#DCEBF5", style="rounded,filled"];
+n_KhoanThuApiController [label=<<b>KhoanThuApiController</b><br/><font point-size="7.5" color="#6B7280">api · 8 hàm</font><br/><font point-size="7.5" color="#15803D">r: khoan_phai_thu</font>>, fillcolor="#DCEBF5", style="rounded,filled"];
+n_LiveController [label=<<b>LiveController</b><br/><font point-size="7.5" color="#6B7280">api · 1 hàm</font>>, fillcolor="#DCEBF5", style="rounded,filled"];
+n_NopTienDongGopApiController [label=<<b>NopTienDongGopApiController</b><br/><font point-size="7.5" color="#6B7280">api · 10 hàm</font><br/><font point-size="7.5" color="#15803D">r: dong_gop, khoan_phai_thu, lan_nop</font>>, fillcolor="#DCEBF5", style="rounded,filled"];
+n_TaiKhoanApiController [label=<<b>TaiKhoanApiController</b><br/><font point-size="7.5" color="#6B7280">api · 5 hàm</font><br/><font point-size="7.5" color="#15803D">r: tai_khoan</font>>, fillcolor="#DCEBF5", style="rounded,filled"];
+n_VaiTroApiController [label=<<b>VaiTroApiController</b><br/><font point-size="7.5" color="#6B7280">api · 4 hàm</font>>, fillcolor="#DCEBF5", style="rounded,filled"];
+}
+subgraph cluster_svc { label=<<b>3. Service (nghiệp vụ, @Transactional, @PreAuthorize)</b>>; style="rounded,filled"; fillcolor="#FBFBFB"; color="#6B7280"; fontcolor="#1F3A5F"; margin=12;
+n_CaNhanService [label=<<b>CaNhanService</b><br/><font point-size="7.5" color="#6B7280">taikhoan · 3 hàm</font><br/><font point-size="7.5" color="#B91C1C">w: tai_khoan</font>>, fillcolor="#E3F1E6", style="rounded,filled"];
+n_CanHoService [label=<<b>CanHoService</b><br/><font point-size="7.5" color="#6B7280">cudan · 5 hàm</font><br/><font point-size="7.5" color="#B91C1C">1 hàm không có đường gọi</font><br/><font point-size="7.5" color="#15803D">r: can_ho</font><br/><font point-size="7.5" color="#B91C1C">w: can_ho</font>>, fillcolor="#E3F1E6", style="rounded,filled"];
+n_CongNoService [label=<<b>CongNoService</b><br/><font point-size="7.5" color="#6B7280">thuphi · 1 hàm</font><br/><font point-size="7.5" color="#15803D">r: khoan_phai_thu, ky_thu</font>>, fillcolor="#E3F1E6", style="rounded,filled"];
+n_DongGopService [label=<<b>DongGopService</b><br/><font point-size="7.5" color="#6B7280">thuphi · 4 hàm</font><br/><font point-size="7.5" color="#15803D">r: dong_gop, dot_dong_gop, ho</font><br/><font point-size="7.5" color="#B91C1C">w: dong_gop, dot_dong_gop</font>>, fillcolor="#E3F1E6", style="rounded,filled"];
+n_HoService [label=<<b>HoService</b><br/><font point-size="7.5" color="#6B7280">cudan · 5 hàm</font><br/><font point-size="7.5" color="#B91C1C">1 hàm không có đường gọi</font><br/><font point-size="7.5" color="#15803D">r: can_ho, ho</font><br/><font point-size="7.5" color="#B91C1C">w: ho</font>>, fillcolor="#E3F1E6", style="rounded,filled"];
+n_KhoanThuService [label=<<b>KhoanThuService</b><br/><font point-size="7.5" color="#6B7280">thuphi · 6 hàm</font><br/><font point-size="7.5" color="#15803D">r: dot_dong_gop, khoan_thu</font><br/><font point-size="7.5" color="#B91C1C">w: dot_dong_gop, khoan_thu</font>>, fillcolor="#E3F1E6", style="rounded,filled"];
+n_KyThuService [label=<<b>KyThuService</b><br/><font point-size="7.5" color="#6B7280">thuphi · 9 hàm</font><br/><font point-size="7.5" color="#B91C1C">2 hàm không có đường gọi</font><br/><font point-size="7.5" color="#15803D">r: ho, khoan_phai_thu, ky_thu</font><br/><font point-size="7.5" color="#B91C1C">w: khoan_phai_thu, ky_thu</font>>, fillcolor="#E3F1E6", style="rounded,filled"];
+n_LiveService [label=<<b>LiveService</b><br/><font point-size="7.5" color="#6B7280">api · 5 hàm</font><br/><font point-size="7.5" color="#0369A1">RAM: ketNoi</font>>, fillcolor="#E3F1E6", style="rounded,filled"];
+n_NhanKhauService [label=<<b>NhanKhauService</b><br/><font point-size="7.5" color="#6B7280">cudan · 10 hàm</font><br/><font point-size="7.5" color="#15803D">r: bien_dong, nhan_khau</font><br/><font point-size="7.5" color="#B91C1C">w: bien_dong, nhan_khau</font>>, fillcolor="#E3F1E6", style="rounded,filled"];
+n_NopTienService [label=<<b>NopTienService</b><br/><font point-size="7.5" color="#6B7280">thuphi · 1 hàm</font><br/><font point-size="7.5" color="#15803D">r: lan_nop</font><br/><font point-size="7.5" color="#B91C1C">w: khoan_phai_thu, lan_nop</font>>, fillcolor="#E3F1E6", style="rounded,filled"];
+n_RedisLiveEventBus [label=<<b>RedisLiveEventBus</b><br/><font point-size="7.5" color="#6B7280">api · 2 hàm</font>>, fillcolor="#FEF3C7", style="rounded,filled"];
+n_TaiKhoanCacheService [label=<<b>TaiKhoanCacheService</b><br/><font point-size="7.5" color="#6B7280">taikhoan · 1 hàm</font><br/><font point-size="7.5" color="#15803D">r: tai_khoan, vai_tro</font><br/><font point-size="7.5" color="#6D28D9">có gọi repository thẳng</font><br/><font point-size="7.5" color="#C2410C">@Cacheable TAI_KHOAN_AUTH</font>>, fillcolor="#E3F1E6", style="rounded,filled"];
+n_TaiKhoanService [label=<<b>TaiKhoanService</b><br/><font point-size="7.5" color="#6B7280">taikhoan · 7 hàm</font><br/><font point-size="7.5" color="#15803D">r: tai_khoan, vai_tro</font><br/><font point-size="7.5" color="#B91C1C">w: tai_khoan</font><br/><font point-size="7.5" color="#6D28D9">có gọi repository thẳng</font>>, fillcolor="#E3F1E6", style="rounded,filled"];
+n_TamTruService [label=<<b>TamTruService</b><br/><font point-size="7.5" color="#6B7280">cudan · 3 hàm</font><br/><font point-size="7.5" color="#B91C1C">1 hàm không có đường gọi</font><br/><font point-size="7.5" color="#15803D">r: tam_tru_tam_vang</font><br/><font point-size="7.5" color="#B91C1C">w: nhan_khau, tam_tru_tam_vang</font>>, fillcolor="#E3F1E6", style="rounded,filled"];
+n_ThongKeService [label=<<b>ThongKeService</b><br/><font point-size="7.5" color="#6B7280">thuphi · 4 hàm</font><br/><font point-size="7.5" color="#B91C1C">2 hàm không có đường gọi</font><br/><font point-size="7.5" color="#15803D">r: dong_gop, lan_nop</font>>, fillcolor="#E3F1E6", style="rounded,filled"];
+n_TongQuanCacheService [label=<<b>TongQuanCacheService</b><br/><font point-size="7.5" color="#6B7280">api · 1 hàm</font><br/><font point-size="7.5" color="#15803D">r: can_ho, ho, nhan_khau, tai_khoan</font><br/><font point-size="7.5" color="#6D28D9">có gọi repository thẳng</font><br/><font point-size="7.5" color="#C2410C">@Cacheable TONG_QUAN</font>>, fillcolor="#E3F1E6", style="rounded,filled"];
+n_TraCuuService [label=<<b>TraCuuService</b><br/><font point-size="7.5" color="#6B7280">cudan · 1 hàm</font><br/><font point-size="7.5" color="#15803D">r: nhan_khau</font>>, fillcolor="#E3F1E6", style="rounded,filled"];
+n_VaiTroService [label=<<b>VaiTroService</b><br/><font point-size="7.5" color="#6B7280">taikhoan · 3 hàm</font><br/><font point-size="7.5" color="#15803D">r: vai_tro</font><br/><font point-size="7.5" color="#B91C1C">w: vai_tro</font>>, fillcolor="#E3F1E6", style="rounded,filled"];
+}
+subgraph cluster_khoi_dong { label=<<b>Chạy lúc khởi động</b>>; style="rounded,filled"; fillcolor="#FBFBFB"; color="#6B7280"; fontcolor="#1F3A5F"; margin=12;
+n_DuLieuMau [label=<<b>DuLieuMau</b><br/><font point-size="7.5" color="#6B7280">chung · 8 hàm</font><br/><font point-size="7.5" color="#15803D">r: can_ho, tai_khoan</font><br/><font point-size="7.5" color="#6D28D9">có gọi repository thẳng</font><br/><font point-size="7.5" color="#1F3A5F">gọi CanHoService, DongGopService</font><br/><font point-size="7.5" color="#1F3A5F">gọi HoService, KhoanThuService</font><br/><font point-size="7.5" color="#1F3A5F">gọi KyThuService, NhanKhauService</font><br/><font point-size="7.5" color="#1F3A5F">gọi NopTienService, TaiKhoanService</font><br/><font point-size="7.5" color="#1F3A5F">gọi TamTruService</font>>, fillcolor="#FEF3C7", style="rounded,filled"];
+n_KhoiTaoQuanTri [label=<<b>KhoiTaoQuanTri</b><br/><font point-size="7.5" color="#6B7280">taikhoan · 1 hàm</font><br/><font point-size="7.5" color="#15803D">r: tai_khoan</font><br/><font point-size="7.5" color="#B91C1C">w: tai_khoan</font><br/><font point-size="7.5" color="#6D28D9">có gọi repository thẳng</font>>, fillcolor="#FEF3C7", style="rounded,filled"];
+}
+subgraph cluster_cong { label=<<b>4. Cổng CSDL + kiểm tra quyền + AOP</b>>; style="rounded,filled"; fillcolor="#FBFBFB"; color="#6B7280"; fontcolor="#1F3A5F"; margin=12;
+n_BaoVeTruyCapDbAspect [label=<<b>BaoVeTruyCapDbAspect</b><br/><font point-size="7.5" color="#6B7280">cauhinh · 4 hàm</font><br/><font point-size="7.5" color="#0369A1">RAM: boNhoLaGhi</font>>, fillcolor="#FDE2E2", style="rounded,filled"];
+n_BoKiemTraQuyen [label=<<b>BoKiemTraQuyen</b><br/><font point-size="7.5" color="#6B7280">cauhinh · 5 hàm</font><br/><font point-size="7.5" color="#0369A1">RAM: BO_NHO_LUONG</font><br/><font point-size="7.5" color="#0369A1">RAM: daDuyet</font>>, fillcolor="#FEF3C7", style="rounded,filled"];
+n_DbGateway [label=<<b>DbGateway</b><br/><font point-size="7.5" color="#6B7280">cauhinh · 6 hàm</font><br/><font point-size="7.5" color="#0369A1">RAM: PHAM_VI_DA_DUYET</font>>, fillcolor="#FEF3C7", style="rounded,filled"];
+n_TuDongXoaCacheAspect [label=<<b>TuDongXoaCacheAspect</b><br/><font point-size="7.5" color="#6B7280">cauhinh · 6 hàm</font>>, fillcolor="#FDE2E2", style="rounded,filled"];
+}
+subgraph cluster_cau_hinh { label=<<b>Cấu hình (bean)</b>>; style="rounded,filled"; fillcolor="#FBFBFB"; color="#6B7280"; fontcolor="#1F3A5F"; margin=12;
+n_CacheConfig [label=<<b>CacheConfig</b><br/><font point-size="7.5" color="#6B7280">cauhinh · 2 hàm</font>>, fillcolor="#FEF3C7", style="rounded,filled"];
+n_RedisCacheConfig [label=<<b>RedisCacheConfig</b><br/><font point-size="7.5" color="#6B7280">cauhinh · 1 hàm</font>>, fillcolor="#FEF3C7", style="rounded,filled"];
+n_ThoiGianConfig [label=<<b>ThoiGianConfig</b><br/><font point-size="7.5" color="#6B7280">cauhinh · 1 hàm</font>>, fillcolor="#FEF3C7", style="rounded,filled"];
+}
+subgraph cluster_db { label=<<b>5. CSDL</b> (H2 file / MySQL · Flyway V1–V3)>; style="rounded"; color="#1F3A5F"; fontcolor="#1F3A5F";
+db [shape=cylinder, style=filled, fillcolor="#F4F8FB", label=<<b>13 bảng</b><br/><font point-size="8">bien_dong<br/>can_ho<br/>dong_gop<br/>dot_dong_gop<br/>ho<br/>khoan_phai_thu<br/>khoan_thu<br/>ky_thu<br/>lan_nop<br/>nhan_khau<br/>tai_khoan<br/>tam_tru_tam_vang<br/>vai_tro</font>>];
+repo [label=<<b>13 Repository</b><br/><font point-size="8">Spring Data JPA<br/>Hibernate: persistence context (RAM),<br/>batch 50, @Version, @Lock FOR UPDATE</font>>, fillcolor="#EDE7F6"];
+repo -> db;
+}
+subgraph cluster_cache { label=<<b>Cache</b> (Caffeine trong RAM; Redis khi BLUEMOON_REDIS_ENABLED=true)>; style="rounded"; color="#C2410C"; fontcolor="#C2410C";
+n_cache_TAI_KHOAN_AUTH [shape=folder, style=filled, fillcolor="#FFEDD5", label=<<b>TAI_KHOAN_AUTH</b><br/><font point-size="8">Caffeine trong RAM · tối đa 500 mục · TTL 5 minutes</font>>];
+n_cache_TONG_QUAN [shape=folder, style=filled, fillcolor="#FFEDD5", label=<<b>TONG_QUAN</b><br/><font point-size="8">Caffeine trong RAM · tối đa 10 mục · TTL 2 minutes</font>>];
+}
+fe -> n_HoApiController [lhead=cluster_ctrl, color="#C2410C", penwidth=1.6, label="HTTP JSON"];
+fe -> n_JwtAuthFilter [color="#C2410C", style="dashed", label="mọi /api/**"];
+n_LiveService -> fe [color="#C2410C", style="dashed", label="SSE cap-nhat", constraint="false"];
+n_AuthApiController -> n_JwtService [color="#1F3A5F"];
+n_AuthApiController -> n_TaiKhoanCacheService [color="#1F3A5F"];
+n_AuthApiController -> n_TongQuanCacheService [color="#1F3A5F"];
+n_BaoVeTruyCapDbAspect -> n_DbGateway [color="#1F3A5F"];
+n_CaNhanApiController -> n_CaNhanService [color="#1F3A5F"];
+n_CaNhanService -> n_TaiKhoanService [color="#1F3A5F"];
+n_CanHoApiController -> n_CanHoService [color="#1F3A5F"];
+n_CanHoApiController -> n_LiveService [color="#1F3A5F"];
+n_CongNoThongKeApiController -> n_CongNoService [color="#1F3A5F"];
+n_CongNoThongKeApiController -> n_ThongKeService [color="#1F3A5F"];
+n_CuDanMoRongApiController -> n_LiveService [color="#1F3A5F"];
+n_CuDanMoRongApiController -> n_TamTruService [color="#1F3A5F"];
+n_CuDanMoRongApiController -> n_TraCuuService [color="#1F3A5F"];
+n_DbGateway -> n_BoKiemTraQuyen [color="#1F3A5F"];
+n_HoApiController -> n_HoService [color="#1F3A5F", label="3"];
+n_HoApiController -> n_LiveService [color="#1F3A5F", label="5"];
+n_HoApiController -> n_NhanKhauService [color="#1F3A5F", label="5"];
+n_JwtAuthFilter -> n_BoKiemTraQuyen [color="#1F3A5F"];
+n_JwtAuthFilter -> n_JwtService [color="#1F3A5F"];
+n_JwtAuthFilter -> n_TaiKhoanCacheService [color="#1F3A5F"];
+n_KhoanThuApiController -> n_KhoanThuService [color="#1F3A5F", label="5"];
+n_KhoanThuApiController -> n_KyThuService [color="#1F3A5F", label="4"];
+n_KhoanThuApiController -> n_LiveService [color="#1F3A5F", label="4"];
+n_KyThuService -> n_KhoanThuService [color="#1F3A5F"];
+n_LiveController -> n_LiveService [color="#1F3A5F"];
+n_LiveService -> n_RedisLiveEventBus [color="#1F3A5F"];
+n_NhanKhauService -> n_HoService [color="#1F3A5F"];
+n_NopTienDongGopApiController -> n_DongGopService [color="#1F3A5F", label="4"];
+n_NopTienDongGopApiController -> n_LiveService [color="#1F3A5F"];
+n_NopTienDongGopApiController -> n_NopTienService [color="#1F3A5F"];
+n_NopTienDongGopApiController -> n_TaiKhoanCacheService [color="#1F3A5F"];
+n_RedisLiveEventBus -> n_LiveService [color="#1F3A5F"];
+n_TaiKhoanApiController -> n_LiveService [color="#1F3A5F", label="4"];
+n_TaiKhoanApiController -> n_TaiKhoanService [color="#1F3A5F", label="4"];
+n_VaiTroApiController -> n_VaiTroService [color="#1F3A5F", label="3"];
+n_KyThuService -> n_DbGateway [ltail=cluster_svc, color="#B91C1C", penwidth=1.6, label="db.doc / db.ghi (BangDb, lambda)"];
+n_DbGateway -> repo [color="#B91C1C", penwidth="1.6", label="repo.find… / save… / khoaDeGhi"];
+n_AuthApiController -> repo [color="#6D28D9", style="dashed"];
+n_CaNhanApiController -> repo [color="#6D28D9", style="dashed"];
+n_DuLieuMau -> repo [color="#6D28D9", style="dashed"];
+n_KhoiTaoQuanTri -> repo [color="#6D28D9", style="dashed"];
+n_TaiKhoanCacheService -> repo [color="#6D28D9", style="dashed"];
+n_TaiKhoanService -> repo [color="#6D28D9", style="dashed"];
+n_TongQuanCacheService -> repo [color="#6D28D9", style="dashed"];
+n_BaoVeTruyCapDbAspect -> repo [color="#6D28D9", style="dotted", label="@Before mọi repository: chặn nếu ngoài cổng", dir="back"];
+n_DbGateway -> n_TuDongXoaCacheAspect [color="#C2410C", style="dotted", label="@AfterReturning ghi"];
+n_TuDongXoaCacheAspect -> n_cache_TAI_KHOAN_AUTH [color="#C2410C", style="dashed", label="xóa sau commit"];
+n_TuDongXoaCacheAspect -> n_cache_TONG_QUAN [color="#C2410C", style="dashed", label="xóa sau commit"];
+n_TongQuanCacheService -> n_cache_TONG_QUAN [color="#C2410C", dir="both", label="đọc / nạp"];
+n_TaiKhoanCacheService -> n_cache_TAI_KHOAN_AUTH [color="#C2410C", dir="both", label="đọc / nạp"];
+{rank=same; fe}
+{rank=same; n_ApiExceptionHandler; n_CacheConfig; n_DuLieuMau; n_JwtAuthFilter; n_JwtService; n_KhoiTaoQuanTri; n_RedisCacheConfig; n_SecurityConfig; n_ThoiGianConfig}
+{rank=same; n_AuthApiController; n_CaNhanApiController; n_CanHoApiController; n_CongNoThongKeApiController; n_CuDanMoRongApiController; n_HeThongApiController; n_HoApiController; n_KhoanThuApiController; n_LiveController; n_NopTienDongGopApiController; n_TaiKhoanApiController; n_VaiTroApiController}
+{rank=same; n_CaNhanService; n_CanHoService; n_CongNoService; n_DongGopService; n_HoService; n_KhoanThuService; n_KyThuService; n_LiveService; n_NhanKhauService; n_NopTienService; n_RedisLiveEventBus; n_TaiKhoanCacheService; n_TaiKhoanService; n_TamTruService; n_ThongKeService; n_TongQuanCacheService; n_TraCuuService; n_VaiTroService}
+{rank=same; n_BaoVeTruyCapDbAspect; n_BoKiemTraQuyen; n_DbGateway; n_TuDongXoaCacheAspect; n_cache_TAI_KHOAN_AUTH; n_cache_TONG_QUAN; pa}
+{rank=same; repo}
+{rank=same; db}
+fe -> n_ApiExceptionHandler [style=invis, weight=5];
+n_ApiExceptionHandler -> n_AuthApiController [style=invis, weight=5];
+n_AuthApiController -> n_CaNhanService [style=invis, weight=5];
+n_CaNhanService -> n_BaoVeTruyCapDbAspect [style=invis, weight=5];
+n_BaoVeTruyCapDbAspect -> repo [style=invis, weight=5];
+repo -> db [style=invis, weight=5];
+pa [shape=note, style=filled, fillcolor="#FDE2E2", fontsize=8.5, label=<<b>@PreAuthorize("@quyen.choPhep(…)")</b><br/>trên mọi hàm ghi của service → BoKiemTraQuyen.choPhep<br/>(bitmask quyền ghi nhớ trong ThreadLocal BO_NHO_LUONG)>];
+pa -> n_BoKiemTraQuyen [color="#B91C1C", style=dotted];
+}

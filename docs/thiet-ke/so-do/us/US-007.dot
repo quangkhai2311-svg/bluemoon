@@ -1,0 +1,50 @@
+digraph G { fontname="Arial"; fontsize=11; bgcolor="white"; pad=0.3; rankdir=LR; newrank=true;
+labelloc=t; fontsize=15; fontcolor="#1F3A5F"; label=<<b>US-007 · Tra cứu, xuất danh sách cư dân</b><br/><font point-size="10">Cán bộ cư dân · Sprint 3 · 5 SP · Should</font><br/> >;
+nodesep=0.12; ranksep=0.7;
+node [fontname="Arial", fontsize=9.5, shape=box, style="rounded,filled", color="#1F3A5F", penwidth=1];
+edge [fontname="Arial", fontsize=8, color="#1F3A5F", arrowsize=0.6, fontcolor="#444444"];
+subgraph cluster_TraCuuController { label="TraCuuController"; style="rounded,dashed"; color="#6B7280"; fontcolor="#1F3A5F"; fontsize=10; margin=8;
+n_TraCuuController_traCuu [label=<<b>traCuu()</b><br/><font point-size="7.5" color="#6B7280">cudan/TraCuuController.java:30</font>>, fillcolor="#DCEBF5"];
+n_TraCuuController_xuat [label=<<b>xuat()</b><br/><font point-size="7.5" color="#6B7280">cudan/TraCuuController.java:40</font>>, fillcolor="#DCEBF5"];
+}
+subgraph cluster_NhanKhauRepository { label="NhanKhauRepository"; style="rounded,dashed"; color="#6B7280"; fontcolor="#1F3A5F"; fontsize=10; margin=8;
+n_NhanKhauRepository_traCuu [label=<<b>traCuu()</b><br/><font point-size="7.5" color="#6B7280">cudan/NhanKhauRepository.java:24</font>>, fillcolor="#EDE7F6"];
+}
+subgraph cluster_TamTruTamVangRepository { label="TamTruTamVangRepository"; style="rounded,dashed"; color="#6B7280"; fontcolor="#1F3A5F"; fontsize=10; margin=8;
+n_TamTruTamVangRepository_conHieuLuc [label=<<b>conHieuLuc()</b><br/><font point-size="7.5" color="#6B7280">cudan/TamTruTamVangRepository.java:19</font>>, fillcolor="#EDE7F6"];
+}
+subgraph cluster_TraCuuService { label="TraCuuService"; style="rounded,dashed"; color="#6B7280"; fontcolor="#1F3A5F"; fontsize=10; margin=8;
+n_TraCuuService_traCuu [label=<<b>traCuu()</b><br/><font point-size="7.5" color="#6B7280">cudan/TraCuuService.java:36</font>>, fillcolor="#E3F1E6"];
+n_TraCuuService_dong [label=<<b>dong()</b><br/><font point-size="7.5" color="#6B7280">cudan/TraCuuService.java:49</font>>, fillcolor="#E3F1E6"];
+}
+subgraph cluster_XuatExcel { label="XuatExcel"; style="rounded,dashed"; color="#6B7280"; fontcolor="#1F3A5F"; fontsize=10; margin=8;
+n_XuatExcel_taoFile [label=<<b>taoFile()</b><br/><font point-size="7.5" color="#6B7280">chung/XuatExcel.java:24</font>>, fillcolor="#F3F4F6"];
+n_XuatExcel_dongXml [label=<<b>dongXml()</b><br/><font point-size="7.5" color="#6B7280">chung/XuatExcel.java:75</font>>, fillcolor="#F3F4F6"];
+n_XuatExcel_cot [label=<<b>cot()</b><br/><font point-size="7.5" color="#6B7280">chung/XuatExcel.java:94</font>>, fillcolor="#F3F4F6"];
+n_XuatExcel_tenSheet [label=<<b>tenSheet()</b><br/><font point-size="7.5" color="#6B7280">chung/XuatExcel.java:101</font>>, fillcolor="#F3F4F6"];
+n_XuatExcel_thoat [label=<<b>thoat()</b><br/><font point-size="7.5" color="#6B7280">chung/XuatExcel.java:107</font>>, fillcolor="#F3F4F6"];
+n_XuatExcel_ghi [label=<<b>ghi()</b><br/><font point-size="7.5" color="#6B7280">chung/XuatExcel.java:123</font>>, fillcolor="#F3F4F6"];
+}
+n_db_TamTruTamVang [shape=cylinder, style=filled, fillcolor="#F4F8FB", label=<<b>tam_tru_tam_vang</b><br/><font point-size="8">TamTruTamVang</font>>];
+n_db_NhanKhau [shape=cylinder, style=filled, fillcolor="#F4F8FB", label=<<b>nhan_khau</b><br/><font point-size="8">NhanKhau</font>>];
+n_tpl_nhan_khau_tra_cuu [shape=note, style=filled, fillcolor="#FFF4E0", label=<<b>nhan-khau/tra-cuu.html</b>>];
+n_tpl_nhan_khau_tra_cuu -> n_TraCuuController_traCuu [dir=back, style=dotted, label="render"];
+tests [shape=plain, label=<<table border="1" color="#BE185D" cellborder="0" cellpadding="3" bgcolor="#FDF2F8"><tr><td><b>Test</b></td></tr><tr><td align="left">TraCuuCuDanTest.US007_TraCuuXuatDanhSach  <font color="#6B7280">(5 test)</font></td></tr><tr><td align="left">TraCuuCuDanTest.QuyenXuat  <font color="#6B7280">(2 test)</font></td></tr></table>>];
+{rank=same; tests; n_tpl_nhan_khau_tra_cuu}
+{rank=same; n_XuatExcel_taoFile; n_XuatExcel_dongXml; n_XuatExcel_cot; n_XuatExcel_tenSheet; n_XuatExcel_thoat; n_XuatExcel_ghi}
+{rank=same; n_db_TamTruTamVang; n_db_NhanKhau}
+n_NhanKhauRepository_traCuu -> n_db_NhanKhau [style=solid];
+n_TamTruTamVangRepository_conHieuLuc -> n_db_TamTruTamVang [style=solid];
+n_TraCuuController_traCuu -> n_TraCuuService_traCuu [style=solid];
+n_TraCuuController_xuat -> n_TraCuuService_traCuu [style=solid];
+n_TraCuuController_xuat -> n_XuatExcel_taoFile [style=solid];
+n_TraCuuService_traCuu -> n_NhanKhauRepository_traCuu [style=solid];
+n_TraCuuService_traCuu -> n_TamTruTamVangRepository_conHieuLuc [style=solid];
+n_TraCuuService_traCuu -> n_TraCuuService_dong [style=solid];
+n_XuatExcel_dongXml -> n_XuatExcel_cot [style=solid];
+n_XuatExcel_dongXml -> n_XuatExcel_thoat [style=solid];
+n_XuatExcel_taoFile -> n_XuatExcel_dongXml [style=solid];
+n_XuatExcel_taoFile -> n_XuatExcel_ghi [style=solid];
+n_XuatExcel_taoFile -> n_XuatExcel_tenSheet [style=solid];
+n_XuatExcel_taoFile -> n_XuatExcel_thoat [style=solid];
+}

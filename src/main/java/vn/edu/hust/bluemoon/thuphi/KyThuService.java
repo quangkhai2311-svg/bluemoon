@@ -1,5 +1,6 @@
 package vn.edu.hust.bluemoon.thuphi;
 
+import jakarta.persistence.EntityManager;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.LocalDate;
@@ -8,8 +9,13 @@ import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import vn.edu.hust.bluemoon.cauhinh.BangDb;
+import vn.edu.hust.bluemoon.cauhinh.DbGateway;
 import vn.edu.hust.bluemoon.chung.KhongTimThayException;
 import vn.edu.hust.bluemoon.chung.KiemTra;
 import vn.edu.hust.bluemoon.chung.NgayThang;
@@ -30,44 +36,53 @@ public class KyThuService {
     private final KhoanPhaiThuRepository phaiThuRepo;
     private final KhoanThuService khoanThuService;
     private final HoRepository hoRepo;
+    private final EntityManager entityManager;
+    private final DbGateway db;
     private final Clock clock;
 
     public KyThuService(KyThuRepository kyThuRepo, KhoanPhaiThuRepository phaiThuRepo,
-                        KhoanThuService khoanThuService, HoRepository hoRepo, Clock clock) {
+                        KhoanThuService khoanThuService, HoRepository hoRepo,
+                        EntityManager entityManager, DbGateway db, Clock clock) {
         this.kyThuRepo = kyThuRepo;
         this.phaiThuRepo = phaiThuRepo;
         this.khoanThuService = khoanThuService;
         this.hoRepo = hoRepo;
+        this.entityManager = entityManager;
+        this.db = db;
         this.clock = clock;
     }
 
     @Transactional(readOnly = true)
     public KyThu lay(Long id) {
-        return kyThuRepo.findById(id).orElseThrow(() -> new KhongTimThayException("Không tìm thấy kỳ thu"));
+        return db.doc(BangDb.KY_THU, () -> kyThuRepo.findById(id))
+                .orElseThrow(() -> new KhongTimThayException("Không tìm thấy kỳ thu"));
     }
 
     @Transactional(readOnly = true)
     public List<KyThu> dsKy(Long khoanThuId) {
-        return kyThuRepo.findByKhoanThuIdOrderByNamDescThangDesc(khoanThuId);
+        return db.doc(BangDb.KY_THU, () -> kyThuRepo.findByKhoanThuIdOrderByNamDescThangDesc(khoanThuId));
     }
 
     @Transactional(readOnly = true)
     public List<KhoanPhaiThu> dsPhaiThu(Long kyThuId) {
-        return phaiThuRepo.findByKyThuIdOrderByHoMaHoAsc(kyThuId);
+        return db.doc(BangDb.KHOAN_PHAI_THU, () -> phaiThuRepo.findByKyThuIdOrderByHoMaHoAsc(kyThuId));
     }
 
     @Transactional(readOnly = true)
     public List<KhoanPhaiThu> phaiThuCuaHo(Long hoId) {
-        return phaiThuRepo.cuaHo(hoId);
+        return db.doc(BangDb.KHOAN_PHAI_THU, () -> phaiThuRepo.cuaHo(hoId));
     }
 
     @Transactional(readOnly = true)
     public KhoanPhaiThu layPhaiThu(Long id) {
-        return phaiThuRepo.findById(id).orElseThrow(() -> new KhongTimThayException("Không tìm thấy khoản phải thu"));
+        return db.doc(BangDb.KHOAN_PHAI_THU, () -> phaiThuRepo.findById(id))
+                .orElseThrow(() -> new KhongTimThayException("Không tìm thấy khoản phải thu"));
     }
 
+    @PreAuthorize("@quyen.choPhep('ky_thu:we', 'khoan_phai_thu:w')")
     public KetQuaLapKy lapKy(Long khoanThuId, KyThuForm f, String nguoiLap) {
-        KhoanThu k = khoanThuService.lay(khoanThuId);
+        // khóa dòng khoản thu để hai yêu cầu lập cùng kỳ đến cùng lúc xếp hàng, tránh đụng UNIQUE uk_ky_thu
+        KhoanThu k = khoanThuService.layDeGhi(khoanThuId);
         LocalDate hanNop = NgayThang.doc(f.getHanNop());
         KiemTra kt = new KiemTra()
                 .neu(!k.isBatBuoc(), "thang", "Khoản tự nguyện không lập kỳ; hãy mở đợt đóng góp")
@@ -78,39 +93,68 @@ public class KyThuService {
         kt.neu(KiemTra.chuanHoa(f.getHanNop()) != null && hanNop == null, "hanNop", "Ngày không tồn tại");
         kt.nemNeuCoLoi();
 
-        var daCo = kyThuRepo.findByKhoanThuIdAndNamAndThang(k.getId(), f.getNam(), f.getThang());
+        var daCo = db.doc(BangDb.KY_THU, () -> kyThuRepo.findByKhoanThuIdAndNamAndThang(k.getId(), f.getNam(), f.getThang()));
         if (daCo.isPresent()) return tinh(daCo.get(), false);
-        KyThu ky = kyThuRepo.save(new KyThu(k, f.getNam(), f.getThang(), hanNop, nguoiLap, LocalDateTime.now(clock)));
+        KyThu ky = db.ghi(BangDb.KY_THU, () -> kyThuRepo.save(
+                new KyThu(k, f.getNam(), f.getThang(), hanNop, nguoiLap, LocalDateTime.now(clock))));
         return tinh(ky, true);
     }
 
     /** Bổ sung hộ mới vào kỳ, tính lại các hộ trước đó chưa lập được; hộ đã lập giữ nguyên. */
+    @PreAuthorize("@quyen.choPhep('ky_thu:we', 'khoan_phai_thu:w')")
     public KetQuaLapKy lapLai(Long kyThuId) {
-        return tinh(lay(kyThuId), false);
+        KyThu ky = db.ghi(BangDb.KY_THU, () -> kyThuRepo.khoaDeGhi(kyThuId))
+                .orElseThrow(() -> new KhongTimThayException("Không tìm thấy kỳ thu"));
+        return tinh(ky, false);
     }
 
     private KetQuaLapKy tinh(KyThu ky, boolean kyMoi) {
-        Map<Long, KhoanPhaiThu> daCo = phaiThuRepo.findByKyThuIdOrderByHoMaHoAsc(ky.getId()).stream()
-                .collect(Collectors.toMap(p -> p.getHo().getId(), Function.identity()));
+        Long kyId = ky.getId();
+        CachTinh cachTinh = ky.getCachTinh();
+        BigDecimal donGia = ky.getDonGia();
+        // Đẩy KyThu vừa tạo xuống DB trước khi xử lý theo lô và dọn Persistence Context
+        db.ghi(BangDb.KY_THU, kyThuRepo::flush);
+
         int lapMoi = 0, chuaLapDuoc = 0, giuNguyen = 0;
-        for (Ho ho : hoRepo.findAllByOrderByMaHoAsc()) {
-            KhoanPhaiThu p = daCo.get(ho.getId());
-            if (p != null && p.isDaLap()) {
-                giuNguyen++;
-                continue;
+        // Xử lý theo lô (chunk) 200 hộ: chỉ nạp KhoanPhaiThu của đúng 200 hộ trong lô và flush + clear() cuối mỗi lô
+        // để giải phóng Hibernate Persistence Context, giữ bộ nhớ O(200) thay vì phình theo tổng số hộ.
+        int trang = 0;
+        Page<Ho> lo;
+        do {
+            int pIdx = trang++;
+            lo = db.doc(BangDb.HO, () -> hoRepo.findByOrderByMaHoAsc(PageRequest.of(pIdx, 200)));
+            List<Ho> dsHo = lo.getContent();
+            if (dsHo.isEmpty()) break;
+
+            List<Long> hoIds = dsHo.stream().map(Ho::getId).toList();
+            Map<Long, KhoanPhaiThu> daCoLo = db.doc(BangDb.KHOAN_PHAI_THU, () -> phaiThuRepo.findByKyThuIdAndHoIdIn(kyId, hoIds)).stream()
+                    .collect(Collectors.toMap(p -> p.getHo().getId(), Function.identity()));
+            KyThu kyRef = entityManager.getReference(KyThu.class, kyId);
+
+            for (Ho ho : dsHo) {
+                KhoanPhaiThu p = daCoLo.get(ho.getId());
+                if (p != null && p.isDaLap()) {
+                    giuNguyen++;
+                    continue;
+                }
+                if (p == null) p = new KhoanPhaiThu(kyRef, ho);
+                if (tinhMotHo(p, cachTinh, donGia, ho.getCanHo())) lapMoi++;
+                else chuaLapDuoc++;
+                KhoanPhaiThu pLuu = p;
+                db.ghi(BangDb.KHOAN_PHAI_THU, () -> phaiThuRepo.save(pLuu));
             }
-            if (p == null) p = new KhoanPhaiThu(ky, ho);
-            if (tinhMotHo(p, ky, ho.getCanHo())) lapMoi++;
-            else chuaLapDuoc++;
-            phaiThuRepo.save(p);
-        }
-        return new KetQuaLapKy(ky, kyMoi, lapMoi, chuaLapDuoc, giuNguyen);
+            db.ghi(BangDb.KHOAN_PHAI_THU, phaiThuRepo::flush);
+            entityManager.clear();
+        } while (lo.hasNext());
+
+        KyThu kyKetQua = db.doc(BangDb.KY_THU, () -> kyThuRepo.findById(kyId)).orElse(ky);
+        return new KetQuaLapKy(kyKetQua, kyMoi, lapMoi, chuaLapDuoc, giuNguyen);
     }
 
     /** AC1: số phải thu = diện tích × đơn giá (làm tròn đến đồng). AC3: thiếu diện tích thì đánh dấu, không ghi 0 đ. */
-    private static boolean tinhMotHo(KhoanPhaiThu p, KyThu ky, CanHo canHo) {
-        if (ky.getCachTinh() == CachTinh.THEO_HO) {
-            p.daLap(null, SoTien.lamTron(ky.getDonGia()));
+    private static boolean tinhMotHo(KhoanPhaiThu p, CachTinh cachTinh, BigDecimal donGia, CanHo canHo) {
+        if (cachTinh == CachTinh.THEO_HO) {
+            p.daLap(null, SoTien.lamTron(donGia));
             return true;
         }
         BigDecimal dienTich = canHo == null ? null : canHo.getDienTich();
@@ -118,7 +162,7 @@ public class KyThuService {
             p.chuaLapDuoc("Căn hộ " + (canHo == null ? "" : canHo.getMaCanHo() + " ") + "chưa có diện tích");
             return false;
         }
-        p.daLap(dienTich, SoTien.lamTron(dienTich.multiply(ky.getDonGia())));
+        p.daLap(dienTich, SoTien.lamTron(dienTich.multiply(donGia)));
         return true;
     }
 }

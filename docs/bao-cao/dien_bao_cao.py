@@ -1,0 +1,1903 @@
+"""Điền template báo cáo IT3180 bằng dữ liệu dự án BlueMoon (Nhóm 31).
+
+Chạy:  python dien_bao_cao.py <template.docx> <output.docx>
+Chỗ trong ngoặc vuông màu xám là phần nhóm phải tự điền (họ tên, MSSV, phiếu cá nhân, nhật ký AI của từng người...).
+Số liệu lấy từ: các file xlsx của dự án, README, kết quả `mvn test` ngày 18/12/2026, mã nguồn nhánh sprint3/bao-cao-tra-cuu.
+"""
+import copy
+import os
+import re
+import sys
+
+from docx import Document
+from docx.oxml import OxmlElement
+from docx.oxml.ns import qn
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from docx_tool import (renumber_seq, fill_grey, fill_table, multi, put_image, remove, set_cell, set_cols,  # noqa: E402
+                       set_header, set_para, set_seq, clone_after, table_of)
+
+SRC, OUT = sys.argv[1], sys.argv[2]
+HINH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "hinh")
+doc = Document(SRC)
+T = [None] + doc.tables
+PS = doc.paragraphs
+cur = 0
+
+
+def P(prefix):
+    global cur
+    for i in range(cur, len(PS)):
+        if PS[i].text.startswith(prefix):
+            cur = i + 1
+            return PS[i]._p
+    raise KeyError(prefix)
+
+
+def img(n, name, **kw):
+    put_image(T[n], os.path.join(HINH, name), **kw)
+
+
+# Bản sao gốc để nhân bản hình 7.x và phiếu cá nhân 11.4
+FIG_TBL = copy.deepcopy(T[75]._tbl)
+FIG_CAP = copy.deepcopy(T[75]._tbl.getnext())
+SHEET_CAP = copy.deepcopy(T[107]._tbl.getprevious())
+SHEET_TBL = copy.deepcopy(T[107]._tbl)
+
+KHAI = "Trịnh Quang Khải"
+BA, BE, FE, TE = "{{BA}}", "{{Dev backend}}", "{{Dev giao diện}}", "{{Tester}}"
+MUC = "{{0–3}}"
+NK = "{{AI-…}}"
+REPO = "https://github.com/quangkhai2311-svg/bluemoon"
+CLAUDE = "Claude Code (Claude Opus 5.5)"
+
+# ---------------------------------------------------------------- Bìa
+hp = P("Học phần:")
+fill_grey(P("Nhóm\t"), "31")
+de_tai = copy.deepcopy(hp)
+set_para(de_tai, "Đề tài: Phần mềm quản lý thu phí chung cư BlueMoon")
+hp.addnext(de_tai)
+fill_table(T[1], [
+    ["1", KHAI + " (trưởng nhóm)", "{{MSSV}}", "{{Email}}", "{{Lớp}}"],
+    ["2", "{{Họ và tên}}", "{{MSSV}}", "{{Email}}", "{{Lớp}}"],
+    ["3", "{{Họ và tên}}", "{{MSSV}}", "{{Email}}", "{{Lớp}}"],
+    ["4", "{{Họ và tên}}", "{{MSSV}}", "{{Email}}", "{{Lớp}}"],
+    ["5", "{{Họ và tên}}", "{{MSSV}}", "{{Email}}", "{{Lớp}}"],
+])
+
+# ---------------------------------------------------------------- Thông tin sản phẩm nộp
+fill_table(T[4], [
+    ["1", "Repository mã nguồn và tài liệu", REPO, "Công khai"],
+    ["2", "Phiên bản nộp", "{{tag v0.3.0-sprint3 hoặc mã commit sau khi gộp Sprint 3 vào main}}",
+     "Ngày chốt: {{dd/mm/2026}}. Số liệu trong báo cáo đếm trên nhánh sprint3/bao-cao-tra-cuu ngày 20/12/2026"],
+    ["3", "Bản demo", "Chạy cục bộ theo Bảng 9.3 (cách B, hồ sơ demo) hoặc Docker Compose (cách A)", "Gói zip .bat cũ ở "
+     "Releases chưa có giao diện React"],
+    ["4", "Video demo", "{{Link}}", "Thời lượng: {{phút}}"],
+    ["5", "Slide trình bày", "docs/bao-cao/BlueMoon_Slide_Nhom31.pptx trong repository", ""],
+    ["6", "Checklist sản phẩm", "Phụ lục F", "Bản tổng hợp ở Phụ lục F"],
+    ["7", "Bảng quản lý công việc", "Sprint Backlog: BlueMoon_Sprint1_Backlog.xlsx, BlueMoon_Sprint2_Backlog.xlsx, "
+     "docs/sprint-3/BlueMoon_Sprint3_Backlog.xlsx", "Công cụ: Microsoft Excel, GitHub"],
+])
+DEMO_MK = "Ghi trong README, mục \"Chạy bản demo\""
+fill_table(T[5], [
+    ["Quản trị viên", "admin", "Đặt khi cài (HUONG_DAN_CAI_DAT.md, mục 3)", "Tài khoản: tạo, gán vai trò, khóa"],
+    ["Cán bộ cư dân", "canbo", DEMO_MK, "Hộ, nhân khẩu; Tra cứu cư dân, Xuất Excel"],
+    ["Cán bộ thu phí", "canbothu", DEMO_MK, "Khoản thu, lập kỳ; Hộ còn thiếu"],
+    ["Thủ quỹ", "thuquy", DEMO_MK, "Nộp tiền, đóng góp, giấy xác nhận"],
+    ["Chỉ xem", "xem", DEMO_MK, "Thống kê thực thu; thử sửa dữ liệu bị từ chối"],
+])
+
+# ---------------------------------------------------------------- Cam kết
+fill_grey(P("Chúng tôi, các thành viên nhóm"), "31")
+set_para(P("Tình trạng sử dụng AI trong dự án"), "Tình trạng sử dụng AI trong dự án: ☒ Có sử dụng  ☐ Không sử dụng")
+fill_table(T[6], [
+    ["1", KHAI, "{{MSSV}}", "Quản lý dự án, Scrum Master", "", "{{dd/mm/yyyy}}"],
+    ["2", "{{Họ và tên}}", "{{MSSV}}", "Phân tích nghiệp vụ (BA)", "", "{{dd/mm/yyyy}}"],
+    ["3", "{{Họ và tên}}", "{{MSSV}}", "Lập trình backend", "", "{{dd/mm/yyyy}}"],
+    ["4", "{{Họ và tên}}", "{{MSSV}}", "Lập trình giao diện", "", "{{dd/mm/yyyy}}"],
+    ["5", "{{Họ và tên}}", "{{MSSV}}", "Kiểm thử", "", "{{dd/mm/yyyy}}"],
+])
+
+# ---------------------------------------------------------------- Lời nói đầu
+multi(P("[Nội dung lời nói đầu]"), [
+    "Ban quản trị chung cư BlueMoon đang quản lý cư dân và thu phí bằng Excel và tin nhắn. Thông tin hộ dễ lệch khi có người "
+    "chuyển đi, chuyển đến; số phải thu dễ tính nhầm; một hộ nộp nhiều lần thì dễ bị ghi sót hoặc ghi trùng; cuối kỳ phải "
+    "đối chiếu bằng tay. Nhóm 31 chọn bài toán này cho project học phần IT3180 vì nó có đủ các phần của một phần mềm nghiệp vụ "
+    "thật: dữ liệu cư dân, quy tắc tính tiền, giao dịch tiền và phân quyền.",
+    "Nhóm làm theo Scrum với ba sprint hai tuần (16/11 – 25/12/2026). Yêu cầu được khai phá thành 20 yêu cầu thô, chuẩn hóa "
+    "thành 5 epic, 10 feature, 18 user story và 60 tiêu chí chấp nhận viết theo Given/When/Then. Mỗi tiêu chí chấp nhận có "
+    "ít nhất một test tự động mang tên tiêu chí đó. Phần mềm gồm REST API Java 21, Spring Boot 4 chạy trên H2 hoặc MySQL "
+    "và giao diện web React 19.",
+    "Tại phiên bản nộp, cả 18 user story (58 story point) đã có mã nguồn và 106 test tự động đều đạt; yêu cầu hiệu năng "
+    "NFR-002 đạt 100/100 lần dưới 2 giây với 500 hộ và 12.000 giao dịch. Các giới hạn được ghi rõ trong báo cáo: đơn giá vẫn "
+    "là số giả lập vì Ban quản trị chưa chốt, mã nguồn Sprint 3 chưa được thành viên khác review, chưa cài thử trên máy "
+    "Windows thật, và phần mã nguồn, tài liệu Sprint 3 do công cụ AI thực hiện chính (khai báo ở Chương 10). Ngày 19 – "
+    "20/12/2026 phần mềm được tái cấu trúc thành REST API (JWT, phân quyền động theo bảng) và giao diện React; báo cáo này "
+    "mô tả phiên bản sau tái cấu trúc.",
+])
+
+# ---------------------------------------------------------------- Thuật ngữ
+fill_table(T[7], [
+    ["AC", "Acceptance Criteria", "Tiêu chí chấp nhận của một user story, viết theo Given/When/Then"],
+    ["AI", "Artificial Intelligence", "Trí tuệ nhân tạo; trong báo cáo chỉ các công cụ AI tạo sinh như Claude Code"],
+    ["API", "Application Programming Interface", "Giao diện lập trình ứng dụng"],
+    ["BCrypt", "", "Hàm băm mật khẩu có muối dùng để lưu mật khẩu tài khoản"],
+    ["BQT", "Ban quản trị", "Ban quản trị chung cư BlueMoon"],
+    ["CI", "Continuous Integration", "Tích hợp liên tục; ở đây là GitHub Actions chạy mvn test"],
+    ["CRC", "Class-Responsibility-Collaborator", "Thẻ mô tả lớp, trách nhiệm và lớp cộng tác"],
+    ["CSDL", "Cơ sở dữ liệu", "H2 (chạy thử) hoặc MySQL (dùng thật)"],
+    ["DoD", "Definition of Done", "Định nghĩa hoàn thành"],
+    ["DTO", "Data Transfer Object", "Đối tượng chỉ chứa dữ liệu trả về cho giao diện, đọc thẳng bằng truy vấn"],
+    ["ERD", "Entity Relationship Diagram", "Biểu đồ thực thể liên kết"],
+    ["Flyway", "", "Công cụ tạo và nâng cấp lược đồ CSDL theo các tệp SQL đánh số V1, V2, V3"],
+    ["JWT", "JSON Web Token", "Chuỗi ký số chứng nhận người đã đăng nhập, gửi kèm mỗi yêu cầu API"],
+    ["JPA", "Jakarta Persistence API", "Chuẩn ánh xạ đối tượng Java sang bảng CSDL, dùng qua Spring Data JPA"],
+    ["Khoản phải thu", "", "Số tiền một hộ phải nộp cho một khoản thu bắt buộc trong một kỳ"],
+    ["Kỳ thu", "", "Một tháng thu của một khoản thu bắt buộc; lúc lập kỳ hệ thống tính khoản phải thu của từng hộ"],
+    ["Lần nộp", "", "Một lần hộ nộp tiền cho một khoản phải thu; một khoản phải thu có thể nộp nhiều lần"],
+    ["Mã phiên", "", "Mã duy nhất sinh khi mở form ghi tiền, dùng để nhận ra lần lưu lặp lại"],
+    ["MoSCoW", "Must, Should, Could, Won't", "Thang ưu tiên của Product Backlog"],
+    ["NFR", "Non-Functional Requirement", "Yêu cầu phi chức năng"],
+    ["PBI", "Product Backlog Item", "Một mục trong Product Backlog"],
+    ["PR", "Pull Request", "Yêu cầu hợp nhất mã nguồn"],
+    ["RBAC", "Role-Based Access Control", "Phân quyền theo vai trò; ở đây quyền ghi theo bảng dạng bang:r/w/e"],
+    ["REST API", "", "Giao diện lập trình qua HTTP, trao đổi JSON; giao diện React gọi /api/**"],
+    ["SP", "Story point", "Đơn vị ước lượng độ lớn tương đối của user story"],
+    ["SPA", "Single-Page Application", "Ứng dụng web một trang; giao diện React đổi màn hình mà không tải lại trang"],
+    ["UAT", "User Acceptance Test", "Kiểm thử chấp nhận cùng đại diện người dùng (BQT)"],
+    ["UC", "Use case", "Ca sử dụng"],
+    ["UML", "Unified Modeling Language", "Ngôn ngữ mô hình hóa thống nhất"],
+    ["US", "User story", "Câu chuyện người dùng"],
+])
+
+# ================================================================ CHƯƠNG 1
+multi(P("[Đoạn giới thiệu chương"), "Chương này trình bày bài toán quản lý thu phí ở chung cư BlueMoon theo cách hiểu của nhóm, "
+      "tầm nhìn và mục tiêu đo được của sản phẩm, phạm vi phiên bản 1.0 và các bên liên quan. Các mục tiêu ở Bảng 1.2 "
+      "được đối chiếu lại ở phần Kết luận.")
+multi(P("[Nội dung của nhóm]"), [
+    "Chung cư BlueMoon có các hộ ở theo căn hộ; mỗi tháng Ban quản trị thu phí dịch vụ theo diện tích căn hộ, một số khoản "
+    "cố định theo hộ, và thỉnh thoảng mở đợt đóng góp tự nguyện (ví dụ quỹ khuyến học). BQT cũng phải cung cấp danh sách "
+    "hộ, nhân khẩu, tạm trú, tạm vắng khi cơ quan chức năng yêu cầu.",
+    "Hiện trạng: mọi việc làm trên Excel và tin nhắn (kịch bản AS-01 … AS-06, Bảng 2.3). Nhóm thấy bốn khó khăn có căn cứ "
+    "từ đề bài và từ phần đóng vai thủ quỹ, cư dân: (1) thông tin hộ lệch khi đổi người ở; (2) tính nhầm số phải thu do sai "
+    "diện tích, đơn giá hoặc lập trùng kỳ; (3) hộ nộp nhiều lần thì dễ ghi sót, ghi trùng (RAW-008, RAW-014); (4) khoản tự "
+    "nguyện dễ bị hiểu là nợ (RAW-013) và đối chiếu cuối kỳ làm bằng tay, chậm.",
+    "Nhu cầu: một phần mềm nội bộ cho các thành viên BQT, mỗi người dùng đúng chức năng theo nhiệm vụ, giữ được lịch sử "
+    "cư trú và lịch sử từng lần nộp, tính đúng số phải thu và cho biết ngay hộ nào còn thiếu, tổng thực thu bao nhiêu.",
+])
+fill_table(T[8], [
+    ["Dành cho (khách hàng, người dùng mục tiêu)", "Ban quản trị chung cư BlueMoon: cán bộ cư dân, cán bộ thu phí, thủ quỹ, "
+     "trưởng ban"],
+    ["Những người đang gặp vấn đề hoặc có nhu cầu", "Phải quản lý cư dân và thu phí bằng Excel, dễ tính nhầm, ghi trùng, "
+     "khó đối chiếu và khó trả lời cơ quan chức năng"],
+    ["Sản phẩm là (tên, loại sản phẩm)", "BlueMoon, phần mềm web nội bộ quản lý cư dân và thu phí chung cư"],
+    ["Mang lại giá trị chính", "Biết chắc mỗi hộ phải nộp bao nhiêu, đã nộp bao nhiêu, còn thiếu bao nhiêu; hồ sơ cư dân "
+     "nhất quán, tra cứu và xuất được ngay"],
+    ["Khác với cách làm hoặc sản phẩm hiện có", "Excel không chặn được nhập sai, ghi trùng, không phân quyền và không giữ "
+     "lịch sử thay đổi"],
+    ["Điểm nổi bật của sản phẩm", "Số phải thu tự tính và chụp lại đơn giá lúc lập kỳ; bấm lưu nhiều lần vẫn chỉ ghi một "
+     "lần nộp; đóng góp tự nguyện không tạo nợ; phân quyền theo chức năng"],
+])
+fill_grey(P("Tuyên bố tầm nhìn"), "Dành cho Ban quản trị chung cư BlueMoon đang phải quản lý cư dân và thu phí bằng Excel, "
+          "BlueMoon là phần mềm web nội bộ giúp biết chắc từng hộ phải nộp, đã nộp và còn thiếu bao nhiêu, đồng thời giữ hồ "
+          "sơ cư dân nhất quán. Khác với bảng tính, BlueMoon tự tính số phải thu, chặn ghi trùng tiền và chỉ cho mỗi người "
+          "làm đúng việc của mình.")
+fill_table(T[9], [
+    ["MT-01", "Quản lý đủ hồ sơ hộ, nhân khẩu và biến động cư trú; xuất được danh sách khi cơ quan chức năng yêu cầu",
+     "Số AC của Epic E1 (US-001 … US-007) có test đạt", "23/23 AC đạt"],
+    ["MT-02", "Tính đúng số phải thu của từng hộ theo diện tích và đơn giá của kỳ",
+     "Test US-009 với số cụ thể; đối chiếu với sổ kế toán BQT ở UAT lần 2", "100% khoản phải thu đúng công thức, sai lệch 0 đ"],
+    ["MT-03", "Ghi đủ mọi lần nộp tiền, không ghi trùng, không mất",
+     "Test lưu lặp, 4 lần lưu đồng thời, lỗi giữa chừng (US-010, US-011)", "0 lần nộp bị ghi trùng hoặc mất"],
+    ["MT-04", "Tra cứu, lọc hộ nhanh và đúng quyền",
+     "NFR-002: đo 100 lần tìm, lọc với 500 hộ, 12.000 giao dịch; NFR-001: test quyền cho 5 vai trò",
+     "≥ 95/100 lần ≤ 2 giây; mọi thao tác trái quyền bị từ chối"],
+])
+fill_table(T[10], [
+    ["Quản lý cư dân (E1)", "Căn hộ, hộ, nhân khẩu, chuyển đến, chuyển đi, tạm trú, tạm vắng; tra cứu, xuất danh sách",
+     "v1.0", "Đề bài; RAW-001 … RAW-003, RAW-017, RAW-018"],
+    ["Quản lý khoản thu (E2)", "Khoản thu bắt buộc, đợt đóng góp tự nguyện, lập kỳ và tính số phải thu", "v1.0",
+     "Đề bài; RAW-004 … RAW-006"],
+    ["Thu phí (E3)", "Ghi từng lần nộp, chống ghi trùng, ghi đóng góp, giấy xác nhận", "v1.0", "RAW-007 … RAW-009, RAW-013, RAW-014"],
+    ["Tra cứu, thống kê (E4)", "Hộ còn thiếu theo kỳ, thống kê thực thu theo khoản và thời gian", "v1.0", "RAW-010, RAW-011, RAW-016"],
+    ["Bảo mật truy cập (E5)", "Đăng nhập, tài khoản và phân quyền, thông tin cá nhân", "v1.0", "RAW-012, RAW-015, RAW-019, RAW-020"],
+    ["Phí gửi xe; thu hộ điện, nước, internet", "Xe máy 70.000 đ, ô tô 1.200.000 đ/xe/tháng; các khoản thu hộ", "v2.0",
+     "Kịch bản viễn cảnh VS-04, VS-05 (gợi mở v2.0)"],
+    ["Thanh toán điện tử; nhập liệu ban đầu", "Kết nối ngân hàng, ví; nhập dữ liệu cư dân có sẵn", "Ngoài phạm vi",
+     "Nhóm quyết định, lý do: ngoài khả năng kiểm thử trong học phần; nhập liệu là việc của BQT (tuyên ngôn dự án)"],
+])
+fill_grey(P("Phạm vi thực hiện trong học phần"), "Phiên bản 1.0 với năm epic E1 … E5, gồm 18 user story; nhóm cam kết hoàn "
+          "thành trong ba sprint, từ 16/11 đến 25/12/2026, bàn giao chính thức sau UAT lần 2 (28/12/2026).")
+fill_grey(P("Nền tảng"), "Ứng dụng web chạy trên một máy trong văn phòng BQT, người dùng mở bằng trình duyệt; Java 21, "
+          "Spring Boot 4 (REST API), giao diện React 19, CSDL H2 hoặc MySQL. Lý do lựa chọn ở mục 6.1.")
+fill_table(T[11], [
+    ["1", "Đơn giá giả lập: phí dịch vụ 7.000 đ/m², phí vệ sinh 30.000 đ/hộ", "BQT chưa chốt đơn giá thật",
+     "Chỉ phải nhập lại đơn giá trong phần mềm; không phải sửa mã nguồn", "Chưa xác nhận (BQT chưa chốt)"],
+    ["2", "Mỗi căn hộ có tối đa một hộ đang ở", "Đề bài không nói rõ", "Phải đổi quan hệ căn hộ – hộ thành 1 – n",
+     "Chưa xác nhận"],
+    ["3", "Kỳ thu theo tháng; số phải thu làm tròn đến đồng", "Đề bài không nêu chu kỳ và cách làm tròn",
+     "Phải thêm loại kỳ (quý, năm)", "Chưa xác nhận"],
+    ["4", "Không nhận số tiền nộp vượt số còn thiếu", "Quy tắc nộp thừa chưa rõ (rủi ro RR-01)",
+     "Phải thêm số dư chuyển kỳ sau", "Chưa xác nhận"],
+    ["5", "Đóng góp tự nguyện không tạo khoản phải thu, không tính nợ", "RAW-013 (đóng vai cư dân)",
+     "Báo cáo công nợ sai bản chất", "Nhóm thống nhất; chờ BQT xác nhận ở UAT"],
+])
+fill_grey(P("Ràng buộc"), "Ba sprint hai tuần, kết thúc 30/12/2026; năm thành viên làm song song với lịch học; ngân sách giả "
+          "định 100.000.000 đ; không dùng dữ liệu cá nhân của người thật; phải chạy được trên máy Windows của BQT.")
+fill_table(T[12], [
+    ["Trưởng BQT (vai giả lập: Ông Nguyễn Văn C)", "Không trực tiếp sử dụng", "Phạm vi, chi phí, nghiệm thu", "Cao",
+     "Đóng vai theo tuyên ngôn dự án"],
+    ["Kế toán BQT (vai giả lập: Bà Phạm Thị A)", "Trực tiếp sử dụng", "Quy tắc thu, đơn giá, số liệu khớp sổ sách", "Cao",
+     "Đóng vai; đầu mối chốt AC và UAT"],
+    ["Thủ quỹ", "Trực tiếp sử dụng", "Ghi nhanh, không ghi trùng, biết ngay hộ còn thiếu", "Cao", "Đóng vai (RAW-006, 008, 014, 016)"],
+    ["Cán bộ cư dân, cán bộ thu phí", "Trực tiếp sử dụng", "Hồ sơ cư dân nhất quán; lập kỳ không nhầm", "Trung bình", "Đóng vai"],
+    ["Cư dân", "Không trực tiếp sử dụng", "Có xác nhận để đối chiếu; không bị tính nợ khoản tự nguyện", "Trung bình",
+     "Đóng vai (RAW-009, RAW-013)"],
+    ["Cơ quan chức năng (công an phường)", "Không trực tiếp sử dụng", "Danh sách nhân khẩu, tạm trú, tạm vắng đúng, đủ",
+     "Thấp", "Đọc đề bài (RAW-017)"],
+])
+fill_grey(P("[Nhận xét: bên nào"), "Kế toán BQT là người quyết định quy tắc thu và tiêu chí chấp nhận; trưởng BQT quyết định "
+          "nghiệm thu. Có hai lợi ích có thể xung đột: thủ quỹ muốn thao tác nhanh, ít bước kiểm tra, còn kế toán muốn chặn "
+          "mọi sai lệch (ví dụ nộp vượt số còn thiếu); nhóm chọn chặn sai lệch nhưng điền sẵn số còn thiếu để vẫn nhanh. "
+          "Toàn bộ ý kiến các bên được thu bằng đóng vai, chưa phỏng vấn người thật.")
+fill_table(T[13], [
+    ["Phân tích bối cảnh và bài toán (1.1)", BA, KHAI, MUC, NK, "BlueMoon_4.1_Tuyen_ngon_du_an.xlsx"],
+    ["Tầm nhìn và mục tiêu sản phẩm (1.2)", KHAI, BA, MUC, NK, "Tuyên ngôn dự án, mục Mục tiêu"],
+    ["Phạm vi, giả định, ràng buộc (1.3)", KHAI, BA, MUC, NK, "Tuyên ngôn dự án, mục Phạm vi, Ràng buộc"],
+    ["Phân tích các bên liên quan (1.4)", BA, KHAI, MUC, NK, "Tuyên ngôn dự án, mục 3"],
+    ["Viết lại nội dung chương 1 trong báo cáo", CLAUDE + ", " + KHAI + " điều khiển", "{{Thành viên rà soát}}", "3",
+     "AI-006", "docs/bao-cao/dien_bao_cao.py"],
+])
+fill_grey(P("[Nhận xét hai đến ba câu]"), "Nội dung chương lấy từ tuyên ngôn dự án do nhóm lập; phần trình bày trong báo cáo "
+          "do AI soạn lại (AI-006). Nhóm cần đối chiếu lại các giả định ở mục 1.3 với ý kiến BQT trước khi nộp.")
+
+# ================================================================ CHƯƠNG 2
+multi(P("[Đoạn giới thiệu chương"), "Chương này đi từ nguồn yêu cầu đến Product Backlog: 20 yêu cầu thô, hai kịch bản "
+      "hiện trạng và viễn cảnh, quy trình thu phí, 5 epic, 10 feature, 18 user story với 60 tiêu chí chấp nhận và ma trận "
+      "truy vết hai chiều.")
+fill_table(T[14], [
+    ["1", "Đọc đề bài và biểu mẫu thu phí", "Đọc tài liệu", "05/10 – 09/10/2026", "Cả nhóm",
+     "14 yêu cầu thô: RAW-001 … 005, 007, 011, 012, 017 … 020", "BlueMoon_1_Khai_pha_yeu_cau.xlsx, sheet Raw Log"],
+    ["2", "Đóng vai thủ quỹ thu tiền một kỳ", "Đóng vai", "12/10 – 16/10/2026", BA + ", " + TE,
+     "RAW-006, RAW-008, RAW-016; nhu cầu ẩn RAW-014 (bấm lưu hai lần)", "Sheet Wish List"],
+    ["3", "Đóng vai cư dân nhận thông báo phí", "Đóng vai", "12/10 – 16/10/2026", BA,
+     "RAW-009 (cần xác nhận); nhu cầu ẩn RAW-013 (khoản từ thiện không phải nợ)", "Sheet Wish List"],
+    ["4", "Đóng vai BQT đối chiếu cuối kỳ; đọc quy định bảo vệ dữ liệu cá nhân", "Đóng vai, đọc tài liệu",
+     "19/10 – 23/10/2026", KHAI + ", " + BA, "RAW-010, RAW-015; NFR-001, NFR-002", "Sheet NFR thô"],
+])
+fill_grey(P("[Nhận xét: hoạt động nào"), "Đóng vai thủ quỹ mang lại nhiều thông tin nhất, gồm cả nhu cầu ẩn chống ghi trùng "
+          "đã trở thành US-011. Câu hỏi chưa có lời đáp: đơn giá thật và cách xử lý hộ nộp thừa; hai câu này cần BQT trả lời "
+          "(giả định 1 và 4 ở mục 1.3).")
+RAW = [
+    ("RAW-001", "Quản lý thông tin hộ gia đình.", "Đề bài"),
+    ("RAW-002", "Biết nhân khẩu trong từng hộ.", "Đề bài"),
+    ("RAW-003", "Theo dõi chuyển đến, chuyển đi, tạm trú, tạm vắng.", "Đề bài"),
+    ("RAW-004", "Quản lý các khoản phí và đóng góp.", "Đề bài"),
+    ("RAW-005", "Phân biệt khoản bắt buộc và tự nguyện.", "Đề bài"),
+    ("RAW-006", "Tôi muốn biết ngay hộ này phải nộp bao nhiêu trong kỳ.", "Đóng vai thủ quỹ"),
+    ("RAW-007", "Ghi nhận hộ đã đóng phí.", "Đề bài"),
+    ("RAW-008", "Có hộ đóng hai lần mới đủ, tôi muốn giữ từng lần nộp.", "Đóng vai thủ quỹ"),
+    ("RAW-009", "Tôi cần xác nhận để đối chiếu số tiền đã nộp.", "Đóng vai cư dân"),
+    ("RAW-010", "Tôi muốn tìm các hộ còn thiếu theo từng kỳ.", "Đóng vai BQT"),
+    ("RAW-011", "Thống kê tình hình thu.", "Đề bài"),
+    ("RAW-012", "Đăng nhập và đổi mật khẩu.", "Đề bài"),
+    ("RAW-013", "Đừng tính khoản từ thiện tôi không tham gia thành nợ.", "Đóng vai cư dân"),
+    ("RAW-014", "Bấm lưu hai lần thì đừng ghi thành hai lần nộp.", "Đóng vai thủ quỹ"),
+    ("RAW-015", "Chỉ người được phân quyền mới được xem, xuất hoặc sửa dữ liệu.", "Đóng vai BQT; quy định bảo vệ dữ liệu"),
+    ("RAW-016", "Tìm hộ phải nhanh.", "Đóng vai thủ quỹ"),
+    ("RAW-017", "Cung cấp thông tin hộ, nhân khẩu, tạm trú, tạm vắng cho cơ quan chức năng khi được yêu cầu.", "Đề bài"),
+    ("RAW-018", "Phí dịch vụ, phí quản lý tính theo diện tích căn hộ.", "Đề bài"),
+    ("RAW-019", "Quản lý thông tin cá nhân của tài khoản.", "Đề bài"),
+    ("RAW-020", "Đăng ký tài khoản; chỉ truy cập được bằng tài khoản đã được cung cấp.", "Đề bài"),
+]
+NOTE = {"RAW-013": "Nhu cầu ẩn", "RAW-014": "Nhu cầu ẩn", "RAW-015": "Thành NFR-001", "RAW-016": "Thành NFR-002 (ngưỡng nhóm đề xuất)"}
+fill_table(T[15], [[c, m, n, "Chấp nhận", NOTE.get(c, "")] for c, m, n in RAW])
+fill_grey(P("Kịch bản hiện trạng ("), "Đầu tháng, cán bộ thu phí mở file Excel, chép danh sách hộ từ sheet cư dân, nhân diện "
+          "tích với đơn giá cho từng hộ; nếu căn hộ vừa đổi người ở thì danh sách có thể đã lệch. BQT nhắn tin thông báo, "
+          "khoản tự nguyện ghi chung với khoản bắt buộc. Hộ đến nộp, thủ quỹ gõ số tiền vào một ô; hộ nộp làm hai lần thì "
+          "phải cộng tay, có lúc gõ hai lần cùng một khoản. Cuối tháng, thủ quỹ và BQT lọc bằng tay để tìm hộ còn thiếu.")
+fill_grey(P("Kịch bản viễn cảnh ("), "Cán bộ thu phí chọn khoản thu, bấm lập kỳ tháng 12; hệ thống tự tính số phải thu theo "
+          "diện tích hiện tại và đánh dấu hộ thiếu diện tích. Thủ quỹ tìm hộ theo mã, mở khoản còn thiếu, số tiền được điền "
+          "sẵn; bấm Lưu một hay nhiều lần cũng chỉ có một lần nộp, và in được giấy xác nhận có mã giao dịch. Đóng góp tự nguyện "
+          "ghi riêng theo đợt. Cuối tháng, BQT mở trang Hộ còn thiếu và trang Thống kê là có số liệu.")
+fill_table(T[16], [
+    ["Cập nhật hộ, nhân khẩu (AS-01 / VS-02)", "Sửa Excel, dễ lệch khi đổi người ở", "Ghi biến động, giữ lịch sử",
+     "RAW-001 … RAW-003"],
+    ["Cung cấp thông tin cho cơ quan chức năng (AS-02 / VS-03)", "Lọc, tổng hợp bằng tay", "Tra cứu theo tiêu chí, xuất Excel",
+     "RAW-017"],
+    ["Lập khoản thu theo kỳ (AS-03 / VS-04)", "Nhân tay, dễ nhầm, dễ lập trùng", "Tự tính, lập lại không trùng",
+     "RAW-006, RAW-018"],
+    ["Thông báo khoản cần nộp (AS-04 / VS-01)", "Khoản tự nguyện dễ hiểu là bắt buộc", "Tách loại bắt buộc / tự nguyện",
+     "RAW-005, RAW-013"],
+    ["Thu tiền (AS-05 / VS-05, VS-06)", "Dễ sót hoặc ghi trùng", "Ghi từng lần, chặn ghi trùng, giấy xác nhận",
+     "RAW-007 … RAW-009, RAW-014"],
+    ["Đối chiếu, tổng hợp (AS-06 / VS-07)", "Lọc bằng tay, chậm", "Hộ còn thiếu, thống kê thực thu",
+     "RAW-010, RAW-011, RAW-016"],
+])
+fill_grey(P("[Giới thiệu các quy trình"), "Nhóm mô hình hóa quy trình thu phí theo kỳ vì đây là nghiệp vụ có tiền, có nhiều "
+          "người tham gia và chứa ba rủi ro lớn nhất của dự án (tính sai, ghi trùng, mất lần nộp). Quy trình quản lý cư dân "
+          "là cập nhật dữ liệu đơn giản nên không vẽ riêng.")
+img(17, "H2_1_quy_trinh_thu_phi.png", max_h=19)
+fill_grey(P("Hình 2.1"), "thu phí theo kỳ")
+fill_grey(P("[Giải thích biểu đồ"), "Quy trình bắt đầu khi cán bộ thu phí lập kỳ. Điểm quyết định đầu tiên là hộ có diện "
+          "tích hay không: thiếu diện tích thì đánh dấu \"chưa lập được\" thay vì ghi 0 đ. Ở làn thủ quỹ, hệ thống kiểm tra "
+          "mã phiên trước: đã lưu thì báo \"đã được lưu trước đó\" và không ghi thêm; sau đó kiểm tra số tiền: không hợp lệ "
+          "hoặc vượt số còn thiếu thì báo lỗi và cho nhập lại. Kết quả là lần nộp được ghi, số còn thiếu giảm, và cán bộ BQT "
+          "lọc được hộ còn thiếu cuối kỳ.")
+fill_table(T[18], [
+    ["Lập kỳ thu (US-009)", "Khoản thu (cách tính, đơn giá), tháng, năm; danh sách hộ và diện tích căn hộ",
+     "Theo diện tích: phải thu = diện tích × đơn giá, làm tròn đến đồng; cố định: = đơn giá. Bỏ qua hộ đã có khoản trong kỳ; "
+     "hộ thiếu diện tích đánh dấu chưa lập được. Chụp lại diện tích, đơn giá vào khoản phải thu",
+     "Kỳ thu và khoản phải thu từng hộ. Ví dụ 75,5 m² × 7.000 đ = 528.500 đ"],
+    ["Ghi nộp tiền (US-010, US-011)", "Khoản phải thu, số tiền, người nộp, ghi chú, mã phiên",
+     "Khóa dòng khoản phải thu; mã phiên đã có thì trả lần nộp cũ; kiểm tra 0 < số tiền ≤ còn thiếu; cộng số đã thu và "
+     "ghi lần nộp trong một giao dịch",
+     "Lần nộp mã NT-xxxxxx; số còn thiếu mới. Ví dụ phải thu 476.000 đ, nộp 300.000 đ, còn thiếu 176.000 đ"],
+    ["Lọc hộ còn thiếu (US-014)", "Tháng, năm, khoản thu (tùy chọn)",
+     "Lấy khoản phải thu của các kỳ trong tháng có số đã thu < số phải thu; cộng tổng còn thiếu",
+     "Danh sách hộ, khoản, phải thu, đã nộp, còn thiếu; tổng. Demo tháng 12/2026: 6 hộ, 2.522.600 đ"],
+    ["Thống kê thực thu (US-015)", "Từ ngày, đến ngày",
+     "Cộng lần nộp và đóng góp có thời điểm từ 00:00 ngày đầu đến hết ngày cuối, nhóm theo khoản, tách bắt buộc / tự nguyện",
+     "Bảng thực thu theo khoản, tổng từng loại, file Excel"],
+])
+EPIC = [
+    ("E1 Quản lý cư dân", "F01 Căn hộ", "Danh mục căn hộ và diện tích", "RAW-018"),
+    ("E1 Quản lý cư dân", "F02 Hồ sơ hộ", "Thêm, tìm, sửa hộ", "RAW-001, RAW-016"),
+    ("E1 Quản lý cư dân", "F03 Nhân khẩu", "Thêm nhân khẩu, ghi biến động cư trú", "RAW-002, RAW-003"),
+    ("E1 Quản lý cư dân", "F04 Tra cứu cư dân", "Tra cứu, xuất danh sách cư dân", "RAW-002, RAW-017"),
+    ("E2 Quản lý khoản thu", "F05 Khoản thu và kỳ thu", "Tạo khoản thu, mở đợt đóng góp, tính số phải thu theo kỳ",
+     "RAW-004 … RAW-006, RAW-018"),
+    ("E3 Thu phí", "F06 Ghi nhận và xác nhận thu", "Ghi từng lần nộp, chống ghi trùng, ghi đóng góp, xuất xác nhận",
+     "RAW-004, 005, 007, 008, 009, 013, 014"),
+    ("E4 Tra cứu, thống kê", "F07 Công nợ và thống kê", "Lọc hộ còn thiếu theo kỳ, tổng thực thu theo khoản, thời gian",
+     "RAW-005, RAW-010, RAW-011, RAW-016"),
+    ("E5 Bảo mật truy cập", "F08 Đăng nhập", "Đăng nhập, chặn truy cập khi chưa đăng nhập", "RAW-012, RAW-015, RAW-020"),
+    ("E5 Bảo mật truy cập", "F09 Đăng ký tài khoản và phân quyền", "Đăng ký tài khoản, gán quyền, khóa tài khoản",
+     "RAW-015, RAW-020"),
+    ("E5 Bảo mật truy cập", "F10 Tài khoản cá nhân", "Đổi mật khẩu, sửa thông tin cá nhân", "RAW-012, RAW-019"),
+]
+fill_table(T[19], [list(e) for e in EPIC])
+US = [
+    ("US-001", "F01", "Là cán bộ cư dân, tôi muốn quản lý danh mục căn hộ kèm diện tích, để làm căn cứ gắn hộ và tính phí.",
+     "AC1: Given mã căn hộ chưa có, When lưu căn hộ với diện tích lớn hơn 0, Then căn hộ có trong danh mục.\nAC2: Given mã căn hộ đã có hoặc diện tích ≤ 0, When lưu, Then từ chối.\nAC3: Given căn hộ đã có, When sửa diện tích, Then các kỳ lập sau dùng diện tích mới, kỳ đã lập không đổi."),
+    ("US-002", "F02", "Là cán bộ cư dân, tôi muốn thêm hộ gắn với căn hộ và người đại diện, để tra đúng hộ khi thu phí.",
+     "AC1: Given căn hộ có trong danh mục và mã hộ chưa có, When lưu hộ kèm người đại diện, Then tạo hộ gắn căn hộ đó.\nAC2: Given mã hộ đã có, When lưu, Then từ chối, báo trùng.\nAC3: Given thiếu mã hộ, căn hộ hoặc người đại diện, When lưu, Then từ chối, chỉ ra trường thiếu."),
+    ("US-003", "F02", "Là cán bộ cư dân, tôi muốn tìm và sửa thông tin hộ, để hồ sơ hộ luôn đúng.",
+     "AC1: Given hộ tồn tại, When tìm theo mã hộ hoặc căn hộ, Then hiện đúng hộ đó.\nAC2: Given không hộ nào khớp, When tìm, Then báo không tìm thấy.\nAC3: Given hộ tồn tại, When sửa người đại diện và lưu, Then thông tin hộ được cập nhật.\nAC4: Given đang sửa hộ, When xóa trống trường bắt buộc rồi lưu, Then từ chối, giữ dữ liệu cũ.\nAC5: Given dữ liệu theo NFR-002, When đo 100 lần tìm hộ, Then đạt ngưỡng của NFR-002."),
+    ("US-004", "F03", "Là cán bộ cư dân, tôi muốn thêm nhân khẩu vào hộ, để biết ai đang sống ở đó.",
+     "AC1: Given hộ tồn tại, When thêm nhân khẩu đủ thông tin, Then lưu vào hộ.\nAC2: Given thiếu họ tên hoặc ngày sinh sai (tương lai, không tồn tại), When lưu, Then từ chối.\nAC3: Given mã nhân khẩu đã có, When thêm, Then từ chối."),
+    ("US-005", "F03", "Là cán bộ cư dân, tôi muốn ghi chuyển đến, chuyển đi, để biết ai đang ở trong hộ.",
+     "AC1: Given người đang ở hộ, When ghi chuyển đi, Then không còn trong danh sách đang ở, vẫn giữ lịch sử.\nAC2: Given hộ tồn tại, When ghi chuyển đến, Then người đó có trong danh sách hộ.\nAC3: Given đã ghi biến động, When xem lịch sử, Then thấy loại biến động, ngày hiệu lực, người ghi."),
+    ("US-006", "F03", "Là cán bộ cư dân, tôi muốn ghi tạm trú, tạm vắng có thời hạn, để biết trạng thái cư trú hiện tại.",
+     "AC1: Given nhân khẩu có hồ sơ, When ghi tạm trú có ngày bắt đầu và kết thúc, Then trong khoảng đó hiển thị Tạm trú.\nAC2: Given nhân khẩu đang thuộc hộ, When ghi tạm vắng có ngày bắt đầu và kết thúc, Then trong khoảng đó hiển thị Tạm vắng, vẫn thuộc hộ cũ.\nAC3: Given ngày kết thúc trước ngày bắt đầu, When lưu, Then từ chối."),
+    ("US-007", "F04", "Là cán bộ cư dân, tôi muốn tra cứu và xuất danh sách hộ, nhân khẩu, tạm trú, tạm vắng, để cung cấp cho cơ quan chức năng khi được yêu cầu.",
+     "AC1: Given có tiêu chí lọc (hộ, căn hộ, họ tên, loại cư trú), When tra cứu, Then hiện đúng các nhân khẩu khớp tiêu chí.\nAC2: Given danh sách đã lọc, When xuất file, Then file có đúng các dòng và cột đang hiển thị.\nAC3: Given không ai khớp tiêu chí, When tra cứu, Then báo không tìm thấy."),
+    ("US-008", "F05", "Là cán bộ thu phí, tôi muốn tạo khoản thu bắt buộc hoặc mở đợt đóng góp tự nguyện, để áp đúng chính sách thu.",
+     "AC1: Given mã khoản thu chưa có, When tạo và chọn bắt buộc hoặc tự nguyện, Then lưu đúng loại.\nAC2: Given đơn giá âm, When lưu, Then từ chối.\nAC3: Given mã khoản thu trùng, When lưu, Then từ chối.\nAC4: Given khoản thu tự nguyện, When mở đợt với ngày bắt đầu và ngày kết thúc, Then đợt nhận đóng góp trong khoảng thời gian đó."),
+    ("US-009", "F05", "Là cán bộ thu phí, tôi muốn tính số phải thu từng hộ theo kỳ, để không tính nhầm, thu trùng.",
+     "AC1: Given hộ có diện tích và khoản thu có đơn giá, When lập kỳ, Then số phải thu bằng diện tích × đơn giá.\nAC2: Given hộ đã có khoản trong kỳ, When lập lại, Then không tạo trùng.\nAC3: Given hộ thiếu diện tích, When lập kỳ, Then đánh dấu chưa lập được, không ghi 0 đ."),
+    ("US-010", "F06", "Là thủ quỹ, tôi muốn ghi từng lần hộ nộp tiền, để biết đã thu và còn thiếu.",
+     "AC1: Given hộ còn thiếu tiền trong kỳ, When ghi một lần nộp, Then số còn thiếu giảm đúng bằng số vừa nộp.\nAC2: Given số tiền ≤ 0 hoặc không phải số, When lưu, Then từ chối.\nAC3: Given hộ đã có lần nộp, When xem lịch sử, Then thấy hộ, khoản, kỳ, số tiền, người thu, thời điểm.\nAC4: Given đang ghi một lần nộp, When việc lưu bị lỗi giữa chừng, Then không lần nộp nào được ghi và số còn thiếu giữ nguyên.\nAC5: Given số tiền vượt số còn thiếu, When lưu, Then từ chối."),
+    ("US-011", "F06", "Là thủ quỹ, tôi muốn hệ thống không ghi thêm khi tôi bấm lưu lại cùng một lần nộp, để không ghi trùng tiền.",
+     "AC1: Given lần nộp đã lưu, When bấm lưu lại cùng lần nộp đó, Then không ghi thêm, số đã thu không đổi.\nAC2: Given hai lần nộp khác nhau cùng số tiền, When lưu lần lượt, Then ghi đủ cả hai."),
+    ("US-012", "F06", "Là thủ quỹ, tôi muốn ghi khoản đóng góp tự nguyện, để thống kê mà không tạo nợ.",
+     "AC1: Given đợt đóng góp đang mở, When ghi số tiền hộ đóng, Then lưu theo hộ và đợt.\nAC2: Given hộ không tham gia, When xem nợ, Then hộ không bị tính nợ.\nAC3: Given số tiền ≤ 0, When lưu, Then từ chối.\nAC4: Given đợt đóng góp đã kết thúc, When ghi đóng góp, Then từ chối."),
+    ("US-013", "F06", "Là thủ quỹ, tôi muốn xuất xác nhận giao dịch, để cư dân đối chiếu.",
+     "AC1: Given giao dịch đã lưu, When xuất xác nhận, Then có mã giao dịch, hộ, khoản, số tiền, ngày, người thu.\nAC2: Given xác nhận đã xuất, When xuất lại, Then giữ nguyên mã và số tiền, không tạo giao dịch mới."),
+    ("US-014", "F07", "Là cán bộ BQT, tôi muốn lọc hộ còn thiếu theo kỳ, để nhắc đúng hộ.",
+     "AC1: Given hộ mới nộp một phần, When lọc, Then hiện hộ đó với số còn thiếu bằng số phải nộp trừ số đã nộp.\nAC2: Given hộ đã nộp đủ, When lọc, Then không hiện.\nAC3: Given không hộ nào thiếu, When lọc, Then báo không có hộ còn thiếu.\nAC4: Given dữ liệu theo NFR-002, When đo 100 lần lọc, Then đạt ngưỡng của NFR-002."),
+    ("US-015", "F07", "Là cán bộ BQT, tôi muốn xem tổng thực thu theo khoản và thời gian, để báo cáo.",
+     "AC1: Given các giao dịch trong khoảng chọn, When thống kê, Then tổng thực thu bằng tổng các giao dịch đó.\nAC2: Given giao dịch ngoài khoảng chọn, When thống kê, Then không cộng.\nAC3: Given có cả phí bắt buộc và đóng góp tự nguyện, When thống kê, Then tách riêng hai loại."),
+    ("US-016", "F08", "Là thành viên BQT, tôi muốn đăng nhập bằng tài khoản được cấp, để dùng hệ thống.",
+     "AC1: Given tài khoản đang hoạt động và đúng mật khẩu, When đăng nhập, Then vào được hệ thống.\nAC2: Given sai mật khẩu, When đăng nhập, Then từ chối, không nói sai ở trường nào.\nAC3: Given chưa đăng nhập, When mở bất kỳ chức năng nào, Then yêu cầu đăng nhập."),
+    ("US-017", "F09", "Là quản trị viên, tôi muốn đăng ký tài khoản và gán quyền cho từng thành viên BQT, để mỗi người chỉ dùng chức năng theo nhiệm vụ.",
+     "AC1: Given tên đăng nhập chưa có, When đăng ký tài khoản và chọn vai trò, Then tài khoản đăng nhập được với quyền của vai trò đó.\nAC2: Given tài khoản chỉ có quyền xem, When sửa dữ liệu, Then từ chối.\nAC3: Given tài khoản không có quyền xem, xuất hồ sơ cư dân, When yêu cầu, Then từ chối.\nAC4: Given tài khoản đang hoạt động, When quản trị viên khóa tài khoản, Then tài khoản không đăng nhập được nữa."),
+    ("US-018", "F10", "Là thành viên BQT, tôi muốn đổi mật khẩu và sửa thông tin cá nhân, để bảo vệ và giữ đúng thông tin tài khoản.",
+     "AC1: Given đúng mật khẩu cũ, mật khẩu mới 8–64 ký tự, nhập lại khớp, When lưu, Then lần đăng nhập sau chỉ mật khẩu mới dùng được.\nAC2: Given sai mật khẩu cũ, nhập lại không khớp hoặc mật khẩu mới ngoài 8–64 ký tự, When lưu, Then từ chối.\nAC3: Given đang đăng nhập, When sửa họ tên, số điện thoại và lưu, Then thông tin cá nhân được cập nhật."),
+]
+fill_table(T[20], [[u[0], u[1], u[2], re.sub(r"(^|\n)(AC\d+):", r"\1**\2:**", u[3])] for u in US])
+BACKLOG = [
+    ("US-016", "Đăng nhập", "Must", 2, "–", "Mọi chức năng cần đăng nhập (RAW-020)", 1),
+    ("US-017", "Đăng ký tài khoản, phân quyền", "Must", 5, "US-016", "Điều kiện của NFR-001; tách quyền từ đầu", 1),
+    ("US-001", "Quản lý căn hộ", "Must", 3, "–", "Diện tích là căn cứ tính phí", 1),
+    ("US-002", "Thêm hộ", "Must", 2, "US-001", "Thu phí theo hộ", 1),
+    ("US-004", "Thêm nhân khẩu", "Must", 2, "US-002", "Hồ sơ cư dân cốt lõi", 1),
+    ("US-005", "Ghi chuyển đến, chuyển đi", "Must", 3, "US-004", "Giữ hồ sơ hộ đúng (khó khăn 1)", 1),
+    ("US-008", "Tạo khoản thu, mở đợt đóng góp", "Must", 3, "US-017", "Đầu vào của lập kỳ", 2),
+    ("US-009", "Tính số phải thu", "Must", 5, "US-001, US-002, US-008", "Rủi ro tính sai (RR-02)", 2),
+    ("US-010", "Ghi lần nộp", "Must", 5, "US-009", "Nghiệp vụ chính, có tiền", 2),
+    ("US-011", "Chống ghi trùng lần nộp", "Must", 3, "US-010", "Rủi ro ghi trùng (RR-03)", 2),
+    ("US-003", "Tìm, sửa hộ", "Should", 3, "US-002", "Cần cho thu phí nhanh (NFR-002)", 2),
+    ("US-006", "Ghi tạm trú, tạm vắng", "Should", 3, "US-004", "Có cách làm tạm bằng ghi chú", 2),
+    ("US-012", "Ghi đóng góp tự nguyện", "Must", 2, "US-008", "Đóng góp không được thành nợ (RAW-013)", 3),
+    ("US-014", "Lọc hộ còn thiếu", "Must", 5, "US-010", "Mục đích chính của BQT khi đối chiếu", 3),
+    ("US-015", "Thống kê thực thu", "Must", 3, "US-010, US-012", "Báo cáo thu cho BQT", 3),
+    ("US-007", "Tra cứu, xuất danh sách cư dân", "Should", 5, "US-004, US-006", "Chỉ dùng khi cơ quan chức năng yêu cầu", 3),
+    ("US-013", "Xuất xác nhận", "Should", 2, "US-010, US-012", "Cư dân có thể đối chiếu bằng phiếu ghi nhận", 3),
+    ("US-018", "Đổi mật khẩu, thông tin cá nhân", "Should", 2, "US-016", "Quản trị viên đặt lại được mật khẩu thay thế", 3),
+]
+fill_table(T[21], [[str(i + 1), "PBI-%03d" % (i + 1), b[0], b[1], b[2], "%d SP" % b[3], b[4],
+                    b[5] + " (Sprint %d)" % b[6]] for i, b in enumerate(BACKLOG)])
+fill_grey(P("[Phương pháp ước lượng"), "Ước lượng bằng story point theo dãy 1, 2, 3, 5, 8, so tương đối với US-016 (2 SP). "
+          "Cả nhóm cùng ước lượng ở buổi lập kế hoạch đầu tiên; tổng 58 SP. Sau Sprint 1, velocity thực tế 17 SP được dùng "
+          "để kiểm tra khối lượng Sprint 2 (22 SP) và Sprint 3 (19 SP). Không có mục nào ở mức Could hay Won't vì các yêu "
+          "cầu v2.0 đã được đưa ra ngoài phạm vi từ tuyên ngôn dự án.")
+TRACE = [("RAW-001", "E1", "F02", "US-002 (AC1–AC3), US-003 (AC1–AC4)"), ("RAW-002", "E1", "F03, F04", "US-004 (AC1–AC3), US-007 (AC1)"),
+         ("RAW-003", "E1", "F03", "US-005 (AC1–AC3), US-006 (AC1–AC3)"), ("RAW-004", "E2, E3", "F05, F06", "US-008 (AC1–AC4), US-012 (AC3–AC4)"),
+         ("RAW-005", "E2, E3, E4", "F05, F06, F07", "US-008 (AC1), US-012 (AC1–AC2), US-015 (AC3)"),
+         ("RAW-006", "E2", "F05", "US-009 (AC1–AC3)"), ("RAW-007", "E3", "F06", "US-010 (AC1–AC5)"),
+         ("RAW-008", "E3", "F06", "US-010 (AC1, AC3)"), ("RAW-009", "E3", "F06", "US-013 (AC1–AC2)"),
+         ("RAW-010", "E4", "F07", "US-014 (AC1–AC3)"), ("RAW-011", "E4", "F07", "US-015 (AC1–AC3)"),
+         ("RAW-012", "E5", "F08, F10", "US-016 (AC1–AC2), US-018 (AC1–AC2)"), ("RAW-013", "E3", "F06", "US-012 (AC2)"),
+         ("RAW-014", "E3", "F06", "US-011 (AC1–AC2)"), ("RAW-015", "E5", "F08, F09", "US-016 (AC3), US-017 (AC2–AC3); NFR-001"),
+         ("RAW-016", "E1, E4", "F02, F07", "US-003 (AC5), US-014 (AC4); NFR-002"), ("RAW-017", "E1", "F04", "US-007 (AC1–AC3)"),
+         ("RAW-018", "E1, E2", "F01, F05", "US-001 (AC1–AC3), US-009 (AC1, AC3)"), ("RAW-019", "E5", "F10", "US-018 (AC3)"),
+         ("RAW-020", "E5", "F08, F09", "US-016 (AC1, AC3), US-017 (AC1, AC4)")]
+fill_table(T[22], [list(t) + ["Đã có user story"] for t in TRACE])
+fill_table(T[23], [
+    ["Yêu cầu thô được chấp nhận nhưng chưa có user story", "Không có (20/20 yêu cầu thô đều có user story)"],
+    ["User story không xuất phát từ yêu cầu thô nào", "Không có (18/18 user story đều có cột RAW). NFR-003 (quyền xuất danh "
+     "sách cư dân) do nhóm tách ra từ RAW-015 ở Sprint 3"],
+    ["Yêu cầu bị loại hoặc mâu thuẫn và cách xử lý", "Không loại yêu cầu nào. Phí gửi xe và các khoản thu hộ (gợi mở ở "
+     "VS-04, VS-05) đưa sang v2.0; thanh toán điện tử ngoài phạm vi. Người quyết định: " + KHAI + " (PM), ghi trong tuyên "
+     "ngôn dự án"],
+])
+fill_table(T[24], [
+    ["Hoạt động khai phá (2.1)", BA, KHAI, MUC, NK, "BlueMoon_1_Khai_pha_yeu_cau.xlsx"],
+    ["Yêu cầu thô, kịch bản (2.2)", BA, KHAI, MUC, NK, "Sheet Wish List, As-Is, Visionary"],
+    ["Biểu đồ hoạt động, phân tích IPO (2.3)", CLAUDE + ", " + KHAI + " điều khiển", "{{Thành viên rà soát}}", "3", "AI-004",
+     "docs/bao-cao/hinh/H2_1_quy_trinh_thu_phi.dot"],
+    ["Epic, feature, user story, tiêu chí chấp nhận (2.4)", BA, KHAI, MUC, NK, "BlueMoon_2_Epic_User_Story.xlsx"],
+    ["Product Backlog (2.5)", KHAI, BA, MUC, NK, "Sheet Product Backlog"],
+    ["Ma trận truy vết (2.6)", BA, TE, MUC, NK, "Sheet Traceability Matrix"],
+])
+fill_grey(P("[Nhận xét hai đến ba câu]"), "Các file yêu cầu (RAW, US, AC) được lập trước Sprint 1; mức dùng AI khi lập các file "
+          "này nhóm tự khai. Biểu đồ hoạt động Hình 2.1 do AI vẽ (AI-004); khi kiểm tra bằng mắt, nhóm phát hiện đường "
+          "\"Báo lỗi\" cắt qua ô \"Ghi lần nộp\" và đã cho vẽ lại.")
+
+# ================================================================ CHƯƠNG 3
+multi(P("[Đoạn giới thiệu chương"), "Chương này trình bày kế hoạch đã lập từ đầu dự án: phân vai, nhịp làm việc Scrum, "
+      "kế hoạch ba sprint, quy ước repository, rủi ro và quy ước dùng AI. Kết quả thực tế so với kế hoạch ở Chương 11.")
+fill_table(T[25], [
+    [KHAI, "Scrum Master", "Quản lý dự án; kiến trúc, tích hợp", "Kế hoạch, theo dõi rủi ro, báo cáo tuần, phát hành",
+     "{{BA}}"],
+    ["{{Thành viên BA}}", "Product Owner (đại diện BQT trong nhóm)", "Yêu cầu, đặc tả", "Product Backlog, AC, kịch bản UAT",
+     KHAI],
+    ["{{Thành viên Dev backend}}", "Developer", "Service, Repository, CSDL", "Quy tắc nghiệp vụ, giao dịch, test đơn vị",
+     "{{Dev giao diện}}"],
+    ["{{Thành viên Dev giao diện}}", "Developer", "REST controller, React (frontend/)", "Màn hình, báo lỗi cạnh ô, phân quyền giao diện",
+     "{{Dev backend}}"],
+    ["{{Thành viên Tester}}", "Developer", "Kiểm thử", "Test theo AC, test hiệu năng, chạy trên MySQL, UAT", "{{BA}}"],
+])
+fill_grey(P("[Căn cứ phân vai"), "{{Năng lực, kinh nghiệm, mong muốn học hỏi của từng thành viên}}. Vai trò lấy theo "
+          "tuyên ngôn dự án (quản lý dự án, phân tích nghiệp vụ, hai lập trình viên, kiểm thử).")
+fill_table(T[26], [
+    ["Lập kế hoạch sprint (Sprint Planning)", "Thứ Hai đầu sprint (16/11, 30/11, 14/12), 1–2 giờ",
+     "Chốt mục tiêu, chọn user story, chia task ≤ 3 giờ", "Sheet Sprint Backlog, Lịch sprint"],
+    ["Cập nhật tiến độ (Daily Scrum hoặc tương đương)", "15 phút đầu mỗi ngày làm việc",
+     "Hôm qua làm gì, hôm nay làm gì, vướng gì", "Trạng thái task, Burndown"],
+    ["Sơ kết sprint (Sprint Review)", "Thứ Sáu cuối sprint (27/11, 11/12, 25/12); UAT 11/12 và 28/12",
+     "Demo theo kịch bản, BQT góp ý", "Sheet Sprint Review, Kịch bản UAT"],
+    ["Rút kinh nghiệm (Sprint Retrospective)", "Sau Sprint Review, 30 phút", "Làm tốt, chưa tốt, sẽ thử",
+     "Sheet Retrospective"],
+])
+fill_grey(P("Công cụ và kênh trao đổi"), "Sprint Backlog, Burndown và báo cáo tuần trong file Excel từng sprint; mã nguồn, "
+          "Pull Request và CI trên GitHub; trao đổi với BQT qua Zalo, điện thoại; báo cáo tuần gửi thứ Sáu qua email.")
+DOD = [
+    ("Code đẩy lên GitHub qua Pull Request, có ít nhất một thành viên khác review", "Xem PR trên GitHub", "Người review"),
+    ("CI (mvn test) xanh trước khi gộp vào main", "Trạng thái GitHub Actions trên PR", "Người gộp PR"),
+    ("Mọi AC của story có test tự động mang tên AC và chạy qua", "Sheet Kiểm thử AC tạo từ kết quả chạy test", "Tester"),
+    ("Báo lỗi bằng tiếng Việt, đúng ô nhập sai, không mất dữ liệu đã nhập", "Thử trên trình duyệt", "Tester"),
+    ("Đúng phân quyền (NFR-001); xuất file chỉ cho người có nhiệm vụ (NFR-003)", "Test phân quyền cho 5 vai trò", "Tester"),
+    ("Tiền tính bằng đồng, làm tròn đến đồng; báo cáo cộng đúng từng giao dịch", "Test với số cụ thể", "Dev backend"),
+    ("Đã thử trên trình duyệt: luồng thành công và ít nhất một luồng lỗi", "Ghi vào Sprint Backlog", "Dev giao diện"),
+    ("Chạy được trên cả H2 và MySQL", "Chạy mvn test với cấu hình MySQL", "Tester"),
+    ("Phần có AI hỗ trợ: người gộp giải thích được, đã ghi nhật ký AI", "Hỏi lại khi review; Phụ lục A", "Người review"),
+]
+fill_table(T[27], [[str(i + 1), a, b, c] for i, (a, b, c) in enumerate(DOD)])
+fill_table(T[28], [
+    ["1", "16/11 – 27/11", "BQT đăng nhập đúng quyền; cán bộ cư dân quản lý được căn hộ, hộ, nhân khẩu, chuyển đến, chuyển đi",
+     "PBI-001 … PBI-006", "17 SP, 19 AC", "Demo 16 bước: đăng nhập, phân quyền, căn hộ, hộ, nhân khẩu"],
+    ["2", "30/11 – 11/12", "Lập kỳ tính đúng số phải thu; thủ quỹ ghi được từng lần nộp, không ghi trùng",
+     "PBI-007 … PBI-012", "22 SP, 22 AC", "UAT lần 1 (mốc M1, 11/12), kịch bản 22 bước"],
+    ["3", "14/12 – 25/12", "BQT biết hộ nào còn thiếu và tổng thực thu; thủ quỹ ghi đóng góp, xuất xác nhận; tra cứu, xuất "
+     "danh sách cư dân", "PBI-013 … PBI-018", "19 SP, 19 AC", "UAT lần 2 (mốc M2, 28/12), kịch bản 23 bước"],
+])
+fill_grey(P("[Cách xác định khối lượng"), "Năm thành viên, mỗi người khoảng 10 giờ mỗi sprint, tức khoảng 50 giờ; khối "
+          "lượng mỗi sprint giữ ở 17–22 SP và 50–55 giờ task. Story Must làm trước để nếu trễ chỉ dời story Should.")
+fill_grey(P("Bảng 3.4"), "3")
+TASKS = [
+    ("T01", "Chung", "Nhận biên bản UAT lần 1, lập danh sách lỗi và yêu cầu thay đổi", "PM, BA", "1,5", "–"),
+    ("T02", "Chung", "Sửa lỗi UAT lần 1 (giữ chỗ)", "Dev backend, Dev giao diện", "4", "T01"),
+    ("T03", "US-012", "Bảng đóng góp; chỉ nhận trong thời gian đợt, số tiền > 0, mã phiên duy nhất", "Dev backend", "2,5", "–"),
+    ("T04", "US-012", "Trang đợt đóng góp: form ghi, tổng đã nhận, danh sách", "Dev giao diện", "2,5", "T03"),
+    ("T05", "US-012", "Kiểm thử AC1–AC4; ngày cuối đợt; lưu lại cùng form", "Tester", "1,5", "T04"),
+    ("T06", "US-013", "Mã giao dịch NT-/DG-; số tiền bằng chữ", "Dev backend", "1,5", "–"),
+    ("T07", "US-013", "Giấy xác nhận in được; chỉ người thu tiền xuất được", "Dev giao diện", "2", "T06"),
+    ("T08", "US-013", "Kiểm thử AC1–AC2, số tiền bằng chữ, phân quyền", "Tester", "1", "T07"),
+    ("T09", "US-014", "Lọc khoản phải thu còn thiếu theo tháng, năm, khoản thu", "Dev backend", "2", "–"),
+    ("T10", "US-014", "Trang Hộ còn thiếu", "Dev giao diện", "2", "T09"),
+    ("T11", "US-014", "Kiểm thử AC1–AC3; đo hiệu năng AC4", "Tester", "1,5", "T10"),
+    ("T12", "US-015", "Cộng thực thu theo khoản trong khoảng ngày, tách bắt buộc / tự nguyện", "Dev backend", "2", "T03"),
+    ("T13", "US-015", "Trang Thống kê thực thu, xuất Excel", "Dev giao diện", "2", "T12, T16"),
+    ("T14", "US-015", "Kiểm thử AC1–AC3, ngày sai, file Excel", "Tester", "1", "T13"),
+    ("T15", "US-007", "Tra cứu nhân khẩu theo hộ, căn hộ, họ tên, loại cư trú hôm nay", "Dev backend", "3", "–"),
+    ("T16", "US-007", "Ghi file .xlsx không thêm thư viện", "Dev backend", "2", "–"),
+    ("T17", "US-007", "Trang Tra cứu cư dân, nút Xuất Excel theo quyền", "Dev giao diện", "2", "T15, T16"),
+    ("T18", "US-007", "Kiểm thử AC1–AC3, ký tự đặc biệt, quyền xuất", "Tester", "2", "T17"),
+    ("T19", "US-018", "Đổi mật khẩu, sửa họ tên, số điện thoại", "Dev backend", "1,5", "–"),
+    ("T20", "US-018", "Trang Thông tin cá nhân", "Dev giao diện", "1", "T19"),
+    ("T21", "US-018", "Kiểm thử AC1–AC3, biên 7/8/64/65 ký tự", "Tester", "1", "T20"),
+    ("T22", "Chung", "Quyền xuất danh sách cư dân (NFR-003)", "Dev backend", "1", "–"),
+    ("T23", "Chung", "Dữ liệu demo, README, phiên bản 0.3.0, kịch bản UAT lần 2", "BA", "2", "T03 … T22"),
+    ("T24", "Chung", "Chạy toàn bộ test trên MySQL", "Tester", "1", "T05 … T21"),
+    ("T25", "Chung", "Review Pull Request Sprint 3; review bù PR Sprint 2", "Cả nhóm", "3", "T24"),
+    ("T26", "Chung", "Cài bản 0.3.0 trên máy Windows", "Tester", "1,5", "T23"),
+    ("T27", "Chung", "Gửi BQT kịch bản UAT lần 2, hẹn lịch 28/12", "BA, Tester", "1", "T23"),
+    ("T28", "Chung", "Sprint Review nội bộ, Retrospective, báo cáo tuần", "Cả nhóm", "2", "T25"),
+    ("T29", "US-010", "Phát sinh: mã giao dịch không xuống dòng ở lịch sử nộp tiền", "Dev giao diện", "0,5", "–"),
+]
+fill_table(T[29], [["T3-" + t[0][1:]] + list(t[1:]) for t in TASKS])
+fill_grey(P("Link repository"), REPO)
+put_tree = T[30]
+set_cell(put_tree._tbl.find(qn("w:tr")).find(qn("w:tc")), "\n".join([
+    "bluemoon/",
+    "├─ src/main/java/vn/edu/hust/bluemoon/",
+    "│  ├─ api/        13 REST controller, xử lý lỗi JSON, SSE (/api/live)",
+    "│  ├─ cauhinh/    JWT, SecurityConfig, DbGateway + quyền theo bảng, AOP, cache",
+    "│  ├─ chung/      kiểm tra dữ liệu, lỗi nghiệp vụ, tiền, xuất Excel, dữ liệu demo",
+    "│  ├─ cudan/      căn hộ, hộ, nhân khẩu, biến động, tạm trú, tra cứu (E1)",
+    "│  ├─ thuphi/     khoản thu, kỳ thu, nộp tiền, đóng góp, công nợ, thống kê (E2–E4)",
+    "│  └─ taikhoan/   tài khoản, vai trò, quyền, thông tin cá nhân (E5)",
+    "├─ src/main/resources/db/migration/  Flyway V1 … V3",
+    "├─ src/test/java/...               17 tệp test, đặt tên theo AC",
+    "├─ frontend/    React 19 + Vite: 12 trang, api.js gắn JWT",
+    "├─ Dockerfile, docker-compose.yml, nginx/   triển khai bằng Docker",
+    "├─ phat-hanh/   các tệp .bat cũ (chưa cập nhật cho giao diện React)",
+    "├─ docs/        sprint-3/ (Sprint Backlog), bao-cao/ (báo cáo, slide, hình)",
+    "├─ .github/workflows/kiem-thu.yml  CI chạy mvn test",
+    "├─ README.md, HUONG_DAN_CAI_DAT.md",
+    "└─ pom.xml      Maven, phiên bản 0.3.0-sprint3",
+]), mono=True)
+fill_table(T[31], [
+    ["Nhánh chính", "main chỉ chứa mã đã qua CI; không commit thẳng từ Sprint 2", "main"],
+    ["Đặt tên nhánh", "sprintN/<mô-tả-ngắn>, mỗi task hoặc nhóm task một nhánh", "sprint2/thu-phi, sprint3/bao-cao-tra-cuu"],
+    ["Thông điệp commit", "Tiếng Việt, mở đầu bằng mã user story", "US-011: mở lại nút Lưu khi quay lại trang ghi nộp bằng nút Back"],
+    ["Pull request", "Mở PR vào main, mô tả story và AC; CI chạy mvn test", "quangkhai2311-svg/bluemoon#1 (Sprint 2)"],
+    ["Rà soát và hợp nhất", "Ít nhất một thành viên khác review; CI xanh mới gộp", "PR #1 gộp ngày 05/12 khi chỉ có CI, chưa có review (xem 11.6)"],
+    ["Đánh dấu phiên bản", "Tag vX.Y.Z-sprintN cuối mỗi sprint, kèm gói cài đặt ở Releases", "v0.1.0-sprint1, v0.2.0-sprint2"],
+    ["Ghi nhận phần có AI hỗ trợ", "Ghi mã nhật ký AI-xxx trong mô tả PR và Phụ lục A", "{{Chưa có PR nào ghi mã AI; áp dụng từ PR Sprint 3}}"],
+])
+fill_grey(P("Tích hợp liên tục"), "GitHub Actions (.github/workflows/kiem-thu.yml) chạy mvn test với JDK 21 mỗi lần push và "
+          "mỗi Pull Request; PR chỉ được gộp khi bước này xanh.")
+RISK = [
+    ("RR-01", "BQT đổi quy tắc thu hoặc chậm chốt đơn giá sau khi đã chốt backlog", "Trung bình", "Cao",
+     "Chốt AC của US-008 … US-011 với kế toán BQT trước Sprint 2; đơn giá nhập trong phần mềm, không viết cứng",
+     "Ghi thành yêu cầu thay đổi, đánh giá tác động rồi mới nhận vào sprint", KHAI),
+    ("RR-02", "Tính sai số phải thu do diện tích, đơn giá nhập sai hoặc thiếu", "Trung bình", "Cao",
+     "Chặn diện tích ≤ 0, đơn giá âm; test dữ liệu biên; chụp lại đơn giá lúc lập kỳ",
+     "Sửa đơn giá, lập kỳ mới; kỳ đã lập giữ nguyên để truy vết", "{{Dev backend}}"),
+    ("RR-03", "Ghi trùng hoặc mất một lần nộp khi lưu lỗi hay bấm lưu nhiều lần", "Trung bình", "Cao",
+     "Một giao dịch CSDL; khóa dòng; mã phiên duy nhất; test lưu lặp, đồng thời, lỗi giữa chừng",
+     "Đối chiếu lịch sử lần nộp với sổ thủ quỹ, sửa bằng bút toán ghi thêm", "{{Tester}}"),
+    ("RR-04", "Thành viên bận học, thi; việc dồn cuối sprint", "Cao", "Trung bình",
+     "Chia task ≤ 3 giờ, nhận việc ngay ngày đầu sprint; mỗi feature có người dự phòng",
+     "Dời story Should sang sprint sau; dùng khoản dự phòng", KHAI),
+    ("RR-05", "Lộ thông tin cá nhân của cư dân do phân quyền xem, xuất chưa chặt", "Thấp", "Cao",
+     "Phân quyền theo chức năng; quyền xuất riêng (NFR-003); test cho 5 vai trò",
+     "Khóa tài khoản liên quan, sửa quyền, báo BQT", "{{Dev backend}}"),
+    ("RR-06", "Dùng mã nguồn, tài liệu do AI sinh mà thành viên không hiểu hoặc không kiểm chứng", "Trung bình", "Cao",
+     "Quy ước 3.6: mọi phần có AI qua PR có review, ghi nhật ký; test theo AC viết từ đặc tả",
+     "Không gộp; người phụ trách giải thích lại hoặc viết lại phần đó", KHAI),
+]
+fill_table(T[32], [list(r) for r in RISK])
+fill_grey(P("Công cụ được sử dụng"), "Claude Code (mô hình Claude Opus 5.5), dùng dạng tác tử (agent) chạy trên máy của "
+          + KHAI + ", có quyền đọc, sửa mã nguồn và chạy lệnh; {{công cụ AI khác các thành viên đã dùng}}.")
+fill_table(T[33], [
+    ["Yêu cầu", "Gợi ý câu hỏi khai phá, soát AC thiếu trường hợp ngoại lệ", "Quyết định phạm vi, ưu tiên; thay lời BQT",
+     "BA đối chiếu với nguồn RAW; PM duyệt"],
+    ["Phân tích, thiết kế", "Vẽ biểu đồ từ đặc tả đã có; gợi ý phương án", "Chọn công nghệ, kiến trúc",
+     "Đối chiếu từng bước với đặc tả và mã nguồn"],
+    ["Mã nguồn", "Viết mã theo user story và AC đã chốt", "Gộp mã khi không ai giải thích được",
+     "Review PR, chạy toàn bộ test, thử trên trình duyệt"],
+    ["Kiểm thử", "Viết test từ AC, dữ liệu thử", "Tự quyết kết quả mong đợi khác AC",
+     "Tester đọc test, so với AC; cố ý làm hỏng mã để xem test có bắt được"],
+    ["Tài liệu, báo cáo", "Soạn bản nháp từ dữ liệu dự án", "Tự điền đóng góp, nhật ký AI, ý kiến của thành viên",
+     "Người phụ trách chương đọc lại, đối chiếu số liệu"],
+])
+fill_grey(P("Quy định chung"), "Mỗi lần dùng AI có ảnh hưởng tới sản phẩm ghi một dòng nhật ký (Phụ lục A) trong ngày; "
+          "không đưa dữ liệu cá nhân thật, mật khẩu, khóa truy cập vào AI; người dùng AI chịu trách nhiệm như phần mình tự viết.")
+fill_table(T[34], [
+    ["Tổ chức nhóm, quy trình, định nghĩa hoàn thành (3.1, 3.2)", KHAI, BA, MUC, NK, "Sheet Definition of Done các sprint"],
+    ["Kế hoạch sprint, Sprint Backlog (3.3)", KHAI, TE, MUC, NK, "BlueMoon_Sprint1/2_Backlog.xlsx"],
+    ["Sprint Backlog Sprint 3", CLAUDE + ", " + KHAI + " điều khiển", "{{Thành viên rà soát}}", "3", "AI-003",
+     "docs/sprint-3/BlueMoon_Sprint3_Backlog.xlsx"],
+    ["Cấu trúc và quy ước repository (3.4)", KHAI, BE, MUC, NK, "README.md, mục Quy ước làm việc"],
+    ["Phân tích rủi ro (3.5)", KHAI, BA, MUC, NK, "BlueMoon_4.3_Ke_hoach_quan_ly_rui_ro.xlsx"],
+    ["Quy ước sử dụng AI (3.6)", KHAI, "{{Thành viên rà soát}}", MUC, NK, "Mục 3.6"],
+])
+fill_grey(P("[Nhận xét hai đến ba câu]"), "Sprint Backlog Sprint 3 do AI lập từ kế hoạch dự án và cập nhật theo kết quả chạy "
+          "test (AI-003); cột Phụ trách ghi theo vai trò, nhóm cần đổi thành tên người thực hiện thật. Quy ước 3.6 được viết "
+          "lại khi làm báo cáo, nên nhóm cần xác nhận đây đúng là quy ước đã thống nhất từ đầu.")
+
+# ================================================================ CHƯƠNG 4
+multi(P("[Đoạn giới thiệu chương"), "Chương này mô tả hệ thống làm gì: 5 tác nhân, 15 use case, đặc tả chi tiết use case "
+      "cốt lõi UC-011 Ghi nhận nộp phí, quy tắc nghiệp vụ, phân quyền và yêu cầu phi chức năng.")
+fill_table(T[35], [
+    ["1", "Thành viên BQT", "Tác nhân tổng quát của mọi người dùng có tài khoản", "Đăng nhập, đổi mật khẩu, sửa thông tin cá nhân"],
+    ["2", "Quản trị viên", "Người quản lý tài khoản của BQT", "Tạo tài khoản, gán vai trò, khóa tài khoản; có mọi quyền"],
+    ["3", "Cán bộ cư dân", "Người giữ hồ sơ cư dân", "Quản lý căn hộ, hộ, nhân khẩu, biến động; tra cứu, xuất danh sách"],
+    ["4", "Cán bộ thu phí", "Người lập chính sách thu", "Tạo khoản thu, mở đợt đóng góp, lập kỳ; xem hộ còn thiếu"],
+    ["5", "Thủ quỹ", "Người nhận tiền", "Ghi lần nộp, ghi đóng góp, xuất giấy xác nhận; xem công nợ, thống kê"],
+    ["6", "Chỉ xem (thành viên BQT khác)", "Người theo dõi", "Xem hồ sơ, thu phí, thống kê; không sửa được gì"],
+])
+fill_grey(P("[Quan hệ giữa các tác nhân"), "Quản trị viên, Cán bộ cư dân, Cán bộ thu phí, Thủ quỹ và Chỉ xem đều là "
+          "Thành viên BQT (quan hệ tổng quát hóa), nên đều dùng được UC-001 và UC-003. Cán bộ thu phí và Thủ quỹ được tách "
+          "thành hai tác nhân để người lập khoản thu khác người nhận tiền.")
+UC = [
+    ("UC-001", "Đăng nhập", "Vào hệ thống bằng tài khoản được cấp", "Thành viên BQT", "US-016", "Thấp"),
+    ("UC-002", "Quản lý tài khoản, phân quyền", "Tạo tài khoản, gán vai trò, khóa", "Quản trị viên", "US-017", "Trung bình"),
+    ("UC-003", "Đổi mật khẩu, thông tin cá nhân", "Tự đổi mật khẩu, họ tên, điện thoại", "Thành viên BQT", "US-018", "Thấp"),
+    ("UC-004", "Quản lý căn hộ", "Danh mục căn hộ và diện tích", "Cán bộ cư dân", "US-001", "Thấp"),
+    ("UC-005", "Quản lý hộ", "Thêm, tìm, sửa hộ", "Cán bộ cư dân", "US-002, US-003", "Trung bình"),
+    ("UC-006", "Quản lý nhân khẩu, chuyển đến, chuyển đi", "Thêm nhân khẩu, ghi biến động", "Cán bộ cư dân", "US-004, US-005", "Trung bình"),
+    ("UC-007", "Ghi tạm trú, tạm vắng", "Ghi có thời hạn, trạng thái cư trú hôm nay", "Cán bộ cư dân", "US-006", "Trung bình"),
+    ("UC-008", "Tra cứu, xuất danh sách cư dân", "Lọc nhân khẩu, xuất Excel", "Cán bộ cư dân", "US-007", "Trung bình"),
+    ("UC-009", "Quản lý khoản thu, đợt đóng góp", "Khoản bắt buộc, tự nguyện, đợt", "Cán bộ thu phí", "US-008", "Trung bình"),
+    ("UC-010", "Lập kỳ thu", "Tính số phải thu từng hộ", "Cán bộ thu phí", "US-009", "Cao"),
+    ("UC-011", "Ghi nhận nộp phí", "Ghi từng lần nộp, chống ghi trùng", "Thủ quỹ", "US-010, US-011", "Cao"),
+    ("UC-012", "Ghi đóng góp tự nguyện", "Ghi theo hộ và đợt", "Thủ quỹ", "US-012", "Trung bình"),
+    ("UC-013", "Xuất xác nhận giao dịch", "Giấy xác nhận có mã giao dịch", "Thủ quỹ", "US-013", "Thấp"),
+    ("UC-014", "Lọc hộ còn thiếu", "Theo kỳ, theo khoản thu", "Cán bộ thu phí, Thủ quỹ", "US-014", "Trung bình"),
+    ("UC-015", "Thống kê thực thu", "Theo khoản, khoảng thời gian, xuất Excel", "Thành viên BQT có quyền xem thu phí", "US-015", "Trung bình"),
+]
+fill_table(T[36], [list(u) for u in UC])
+img(37, "H4_1_use_case_tong_quan.png", max_h=20)
+fill_grey(P("[Giải thích: phân nhóm"), "Use case chia theo ba module: cư dân (UC-004 … UC-008) của Cán bộ cư dân, thu phí "
+          "(UC-009 … UC-015) của Cán bộ thu phí và Thủ quỹ, tài khoản (UC-001 … UC-003). Đăng nhập là tiền điều kiện nên "
+          "không nối «include» với các use case khác. Quan hệ cần chú ý: UC-013 Xuất xác nhận «extend» UC-011 và UC-012, "
+          "chỉ xảy ra khi thủ quỹ chọn in.")
+img(38, "H4_2_phan_ra_uc011.png", max_h=12)
+fill_grey(P("Hình 4.2"), "UC-011 Ghi nhận nộp phí")
+fill_grey(P("[Giải thích: vì sao"), "UC-011 là use case phức tạp nhất và chứa ba mục đích người dùng khác nhau: tìm khoản "
+          "phải thu của hộ, ghi một lần nộp, xem lịch sử nộp. Chống ghi trùng không phải mục đích riêng của người dùng nên "
+          "được mô tả bằng nhánh 7a trong đặc tả, không tách thành use case.")
+fill_grey(P("Bảng 4.3"), "UC-011 Ghi nhận nộp phí")
+fill_table(T[39], [
+    ["Mã, tên use case", "UC-011 Ghi nhận nộp phí"],
+    ["Tác nhân chính", "Thủ quỹ (Quản trị viên cũng thực hiện được)"],
+    ["User story liên quan", "US-010, US-011"],
+    ["Mô tả", "Thủ quỹ ghi một lần hộ nộp tiền cho một khoản phải thu; hệ thống giảm số còn thiếu và không bao giờ ghi trùng "
+     "cùng một lần nộp"],
+    ["Tiền điều kiện", "Thủ quỹ đã đăng nhập; kỳ thu đã lập và khoản phải thu của hộ còn thiếu tiền"],
+    ["Quy tắc nghiệp vụ áp dụng", "QT-04, QT-05, QT-06, QT-07"],
+    ["Hậu điều kiện khi thành công", "Có một lần nộp mới mã NT-xxxxxx; số đã thu tăng đúng số vừa nộp; trạng thái khoản "
+     "phải thu cập nhật (Đã nộp đủ khi còn thiếu bằng 0)"],
+    ["Hậu điều kiện khi không thành công", "Không có lần nộp nào được ghi; số đã thu, số còn thiếu giữ nguyên"],
+])
+fill_table(T[40], [
+    ["1", "Thủ quỹ", "Mở Nộp tiền, chọn hộ, bấm \"Ghi nộp\" ở khoản phải thu còn thiếu"],
+    ["2", "Hệ thống", "Tạo mã phiên mới cho form (trình duyệt sinh UUID), điền sẵn số còn thiếu và tên người đại diện"],
+    ["3", "Hệ thống", "Hiển thị form cùng phải thu, đã thu, còn thiếu và các lần đã nộp"],
+    ["4", "Thủ quỹ", "Nhập số tiền, người nộp, ghi chú; bấm \"Lưu giao dịch nộp tiền\""],
+    ["5", "Hệ thống", "Nhận yêu cầu và mở một giao dịch CSDL"],
+    ["6", "Hệ thống", "Khóa dòng khoản phải thu để không ai ghi cùng lúc"],
+    ["7", "Hệ thống", "Kiểm tra mã phiên chưa được dùng"],
+    ["8", "Hệ thống", "Kiểm tra số tiền là số nguyên đồng, lớn hơn 0 và không vượt số còn thiếu"],
+    ["9", "Hệ thống", "Cộng số đã thu, cập nhật trạng thái khoản phải thu"],
+    ["10", "Hệ thống", "Ghi lần nộp (mã phiên, số tiền, người nộp, người thu, thời điểm); kết thúc giao dịch"],
+    ["11", "Hệ thống", "Báo \"Đã ghi nhận nộp …\", cập nhật bảng công nợ và lịch sử; phiếu thu xem được ngay"],
+])
+fill_table(T[41], [
+    ["1a", "Hộ không có khoản nào còn thiếu", "Không hiện nút \"Ghi nộp\"", "Kết thúc"],
+    ["4a", "Thủ quỹ bấm \"Hủy\"", "Đóng form, không ghi gì", "Kết thúc"],
+    ["7a", "Mã phiên đã có (yêu cầu bị gửi lại: bấm đúp, mạng chập chờn)", "Không ghi thêm; trả lần nộp cũ, báo \"Giao dịch "
+     "này đã được ghi nhận trước đó\"", "Kết thúc"],
+    ["8a", "Số tiền trống, ≤ 0, không phải số hoặc có phần lẻ", "Báo lỗi cạnh ô Số tiền, giữ dữ liệu đã nhập", "Bước 4"],
+    ["8b", "Số tiền vượt số còn thiếu", "Báo \"Số tiền vượt số còn thiếu (…)\" cạnh ô, giữ dữ liệu", "Bước 4"],
+    ["10a", "CSDL lỗi giữa chừng", "Hoàn tác cả giao dịch: không có lần nộp, số còn thiếu giữ nguyên; báo lỗi", "Kết thúc"],
+])
+fill_grey(P("Bảng 4.4"), "UC-011")
+fill_table(T[42], [
+    ["1", "Số tiền", "Số tiền hộ nộp lần này (đồng)", "Có", "Số nguyên đồng; chấp nhận \"500.000\", \"500,000\", \"500 000\"; "
+     "0 < số tiền ≤ số còn thiếu", "300.000"],
+    ["2", "Người nộp", "Họ tên người mang tiền đến", "Không", "Tối đa 100 ký tự; điền sẵn người đại diện", "Đỗ Quang Huy"],
+    ["3", "Ghi chú", "Hình thức nộp, ghi chú khác", "Không", "Tối đa 255 ký tự", "Chuyển khoản, nộp trước một phần"],
+    ["4", "Mã phiên (ẩn)", "Mã sinh khi mở form", "Có", "UUID 36 ký tự, duy nhất trong CSDL", "3f2b…-…"],
+    ["5", "Khoản phải thu (ẩn)", "Khoản của hộ trong kỳ đang ghi", "Có", "Tồn tại và thuộc kỳ đã lập", "H002 – Phí dịch vụ tháng 12/2026"],
+])
+QT = [
+    ("QT-01", "Diện tích căn hộ phải lớn hơn 0; mã căn hộ, mã hộ, mã nhân khẩu không trùng", "Diện tích 0 m² bị từ chối",
+     "Đề bài", "UC-004 … UC-006"),
+    ("QT-02", "Số phải thu = diện tích × đơn giá, làm tròn đến đồng; hoặc đơn giá cố định mỗi hộ",
+     "75,5 m² × 7.000 đ = 528.500 đ; phí vệ sinh 30.000 đ/hộ", "Đề bài (RAW-018)", "UC-010"),
+    ("QT-03", "Diện tích, đơn giá được chụp lại lúc lập kỳ; sửa sau chỉ áp dụng cho kỳ lập sau",
+     "Sửa A201 từ 75,5 lên 80 m²: kỳ 12 giữ 528.500 đ", "Nhóm đề xuất (US-001 AC3)", "UC-004, UC-010"),
+    ("QT-04", "Không nhận số tiền ≤ 0, không phải số hoặc có phần lẻ đồng", "\"7.5\" bị từ chối, không hiểu thành 75",
+     "Nhóm đề xuất", "UC-011, UC-012"),
+    ("QT-05", "Không nhận số tiền nộp vượt số còn thiếu", "Còn thiếu 647.500 đ, nộp 1.000.000 đ bị từ chối",
+     "Giả định số 4", "UC-011"),
+    ("QT-06", "Mỗi lần mở form ghi tiền có một mã phiên; lưu lại cùng mã phiên không ghi thêm",
+     "Bấm Lưu hai lần: một lần nộp", "RAW-014", "UC-011, UC-012"),
+    ("QT-07", "Lần nộp và số đã thu ghi trong cùng một giao dịch; lịch sử chỉ ghi thêm, không sửa, không xóa",
+     "Lỗi giữa chừng: không có gì được ghi", "Nhóm đề xuất (US-010 AC4)", "UC-006, UC-011"),
+    ("QT-08", "Đóng góp tự nguyện chỉ nhận trong thời gian đợt (tính cả ngày cuối) và không tạo khoản phải thu",
+     "Đợt kết thúc 31/12: ngày 31/12 vẫn nhận, 01/01 từ chối", "RAW-013; giả định số 5", "UC-012, UC-014"),
+    ("QT-09", "Thống kê cộng giao dịch có thời điểm từ 00:00 ngày đầu đến hết ngày cuối, tách bắt buộc và tự nguyện",
+     "01/12 – 18/12/2026: bắt buộc 977.500 đ, tự nguyện 300.000 đ", "Nhóm đề xuất", "UC-015"),
+    ("QT-10", "Người lập khoản thu, kỳ thu khác người ghi nhận tiền", "Cán bộ thu phí không ghi nộp được",
+     "Nhóm đề xuất (kiểm soát chéo)", "UC-009 … UC-011"),
+    ("QT-11", "Mật khẩu dài 8–64 ký tự, lưu bằng BCrypt; đổi mật khẩu phải nhập đúng mật khẩu hiện tại",
+     "Mật khẩu 7 hoặc 65 ký tự bị từ chối", "Nhóm đề xuất", "UC-002, UC-003"),
+]
+fill_table(T[43], [list(q) for q in QT])
+set_cols(T[44], [2471, 1320, 1320, 1320, 1320, 1320])
+set_header(T[44], ["Chức năng", "Quản trị viên", "Cán bộ cư dân", "Cán bộ thu phí", "Thủ quỹ", "Chỉ xem"])
+fill_table(T[44], [
+    ["Căn hộ, hộ, nhân khẩu, biến động, tạm trú (UC-004 … UC-007)", "Toàn quyền", "Toàn quyền", "Chỉ xem", "Chỉ xem", "Chỉ xem"],
+    ["Tra cứu cư dân (UC-008)", "Toàn quyền", "Toàn quyền", "Chỉ xem", "Chỉ xem", "Chỉ xem"],
+    ["Xuất danh sách cư dân ra Excel (NFR-003)", "Toàn quyền", "Toàn quyền", "Không", "Không", "Không"],
+    ["Khoản thu, đợt đóng góp, lập kỳ (UC-009, UC-010)", "Toàn quyền", "Không", "Toàn quyền", "Chỉ xem", "Chỉ xem"],
+    ["Ghi nộp tiền, ghi đóng góp (UC-011, UC-012)", "Toàn quyền", "Không", "Chỉ xem", "Toàn quyền", "Chỉ xem"],
+    ["Xuất giấy xác nhận (UC-013)", "Toàn quyền", "Không", "Không", "Toàn quyền", "Không"],
+    ["Hộ còn thiếu, thống kê thực thu (UC-014, UC-015)", "Toàn quyền", "Không", "Chỉ xem", "Chỉ xem", "Chỉ xem"],
+    ["Quản lý tài khoản (UC-002)", "Toàn quyền", "Không", "Không", "Không", "Không"],
+    ["Đổi mật khẩu, thông tin cá nhân (UC-003)", "Của mình", "Của mình", "Của mình", "Của mình", "Của mình"],
+])
+fill_table(T[45], [
+    ["NFR-001", "Bảo mật", "Chỉ người được phân quyền mới xem, sửa dữ liệu; chưa đăng nhập thì không mở được trang nào",
+     "100% thao tác trái quyền bị từ chối (mã 401 khi chưa đăng nhập, 403 khi thiếu quyền)", "Sprint1ApiTest, "
+     "RbacDongVaRollbackTest: gọi thẳng API bằng JWT của từng vai trò"],
+    ["NFR-002", "Hiệu năng", "Tìm hộ, lọc hộ còn thiếu, thống kê phải nhanh",
+     "≥ 95/100 lần phản hồi ≤ 2 giây với 500 hộ và 12.000 giao dịch", "HieuNangTest (100 lần mỗi chức năng); HieuNangThucTeTest qua Tomcat thật"],
+    ["NFR-003", "Bảo mật", "Xuất danh sách cư dân ra file chỉ dành cho người có nhiệm vụ",
+     "Chỉ vai trò có quyền nhan_khau:e xuất được; vai trò khác không thấy nút và nhận 403 khi gọi thẳng",
+     "Sprint23ApiTest (bước 8), TraCuuCuDanTest"],
+    ["NFR-004", "Tin cậy", "Không mất, không ghi trùng tiền",
+     "0 lần nộp trùng khi lưu lặp hoặc 4 yêu cầu đồng thời; lỗi giữa chừng không ghi gì", "GiaoDichNopTienTest"],
+    ["NFR-005", "Dễ dùng", "Báo lỗi bằng tiếng Việt cạnh ô nhập sai, không mất dữ liệu đã nhập",
+     "100% lỗi nhập liệu hiện cạnh ô", "API trả {thongBao, loi} theo từng ô (ThuPhiTest, CaNhanTest); UAT với BQT"],
+    ["NFR-006", "Triển khai", "Chạy trên máy Windows của BQT, CSDL H2 hoặc MySQL",
+     "Cài và chạy được trên Windows 10/11 có Java 21; toàn bộ test đạt trên MySQL", "Cài thử trên máy Windows; mvn test với MySQL"],
+])
+fill_grey(P("[Căn cứ chọn"), "NFR-001, NFR-002 đến từ yêu cầu thô RAW-015, RAW-016; ngưỡng 500 hộ và 12.000 giao dịch ứng "
+          "với khoảng một năm thu phí của tòa nhà 24 tầng. NFR-003 tách ra khi làm US-007. NFR-004 … NFR-006 do nhóm đề xuất "
+          "từ rủi ro RR-03 và từ yêu cầu bàn giao bộ cài cho Windows trong tuyên ngôn dự án.")
+fill_table(T[46], [
+    ["Danh sách tác nhân, use case (4.1)", "{{BA}}", KHAI, MUC, NK, "Bảng 4.1, 4.2"],
+    ["Biểu đồ use case (4.2)", CLAUDE + ", " + KHAI + " điều khiển", "{{Thành viên rà soát}}", "3", "AI-004",
+     "docs/bao-cao/hinh/H4_1_use_case_tong_quan.dot, H4_2_phan_ra_uc011.dot"],
+    ["Đặc tả use case UC-011 (4.3)", CLAUDE + ", " + KHAI + " điều khiển", "{{BA}}", "3", "AI-006",
+     "Đối chiếu với NopTienService.ghi"],
+    ["Quy tắc nghiệp vụ, phân quyền (4.4)", "{{BA}}, {{Dev backend}}", KHAI, MUC, NK, "README.md; SecurityConfig.java"],
+    ["Yêu cầu phi chức năng (4.5)", "{{BA}}", "{{Tester}}", MUC, NK, "Sheet NFR thô"],
+])
+fill_grey(P("[Nhận xét hai đến ba câu]"), "Đặc tả UC-011 được AI viết lại từ mã nguồn đã có, nên nó mô tả đúng hành vi hiện tại "
+          "nhưng có nguy cơ hợp thức hóa cả điểm chưa đúng ý BQT (ví dụ QT-05 không nhận nộp thừa). Nhóm cần cho đại diện BQT "
+          "xác nhận các nhánh 7a, 8b ở UAT lần 2.")
+
+# ================================================================ CHƯƠNG 5
+multi(P("[Đoạn giới thiệu chương"), "Chương này xây dựng mô hình khái niệm: lớp phân tích theo use case, biểu đồ trình tự "
+      "của UC-011, biểu đồ lớp phân tích và ERD mức khái niệm.")
+fill_table(T[47], [
+    ["UC-010 Lập kỳ thu", "Màn hình khoản thu, kỳ thu", "Điều khiển lập kỳ", "Khoản thu, Kỳ thu, Khoản phải thu, Hộ, Căn hộ"],
+    ["UC-011 Ghi nhận nộp phí", "Màn hình ghi nộp", "Điều khiển ghi nộp", "Khoản phải thu, Lần nộp, Kỳ thu, Hộ"],
+    ["UC-012 Ghi đóng góp", "Màn hình đợt đóng góp", "Điều khiển đóng góp", "Đợt đóng góp, Đóng góp, Hộ"],
+    ["UC-013 Xuất xác nhận", "Giấy xác nhận", "Điều khiển xác nhận", "Lần nộp, Đóng góp"],
+    ["UC-014 Lọc hộ còn thiếu", "Màn hình hộ còn thiếu", "Điều khiển công nợ", "Khoản phải thu, Kỳ thu, Hộ"],
+    ["UC-015 Thống kê thực thu", "Màn hình thống kê", "Điều khiển thống kê", "Lần nộp, Đóng góp, Khoản thu"],
+    ["UC-008 Tra cứu cư dân", "Màn hình tra cứu", "Điều khiển tra cứu", "Nhân khẩu, Hộ, Căn hộ, Tạm trú tạm vắng"],
+])
+fill_grey(P("Kết quả hợp nhất"), "\"Khoản phải thu\" xuất hiện ở UC-010, UC-011, UC-014 với các tên khác nhau trong đặc tả "
+          "(\"số phải nộp\", \"công nợ\"); nhóm thống nhất một lớp Khoản phải thu giữ số phải thu, số đã thu, còn thiếu là "
+          "giá trị tính được. \"Giao dịch\" ở UC-013, UC-015 không thành lớp riêng mà là Lần nộp hoặc Đóng góp, vì hai loại "
+          "có quy tắc khác nhau (QT-05, QT-08).")
+img(48, "H5_1_trinh_tu_uc011.png", max_h=21)
+fill_grey(P("Hình 5.1"), "UC-011 Ghi nhận nộp phí")
+fill_grey(P("[Giải thích: các thông điệp"), "Thông điệp 1–4 ứng với bước 1–4 của luồng chính ở mục 4.3; mã phiên được trình duyệt sinh "
+          "(crypto.randomUUID) khi mở form. Thông điệp 5 là yêu cầu POST /api/nop-tien kèm JWT; thông điệp 6–11 nằm trong "
+          "một giao dịch CSDL. Khung alt thứ nhất là nhánh 7a (mã phiên đã có), khung thứ hai là nhánh "
+          "8a, 8b. Quy tắc QT-06 được kiểm tra ở thông điệp 8, QT-04 và QT-05 ở thông điệp 9, cả hai trong NopTienService; "
+          "mọi truy cập Repository đi qua DbGateway để kiểm quyền theo bảng; giao diện chỉ nhận DTO, không làm việc với "
+          "lớp thực thể.")
+img(49, "H5_2_lop_phan_tich.png", max_h=19)
+fill_grey(P("[Giải thích các quan hệ quan trọng"), "Khoản phải thu là lớp trung tâm: mỗi Kỳ thu có nhiều Khoản phải thu, "
+          "mỗi Hộ có nhiều Khoản phải thu nhưng mỗi cặp (kỳ, hộ) chỉ có một. Lần nộp chỉ gắn với Khoản phải thu; Đóng góp "
+          "gắn với Đợt đóng góp và Hộ, không qua Khoản phải thu, nhờ vậy hộ không tham gia không bị tính nợ.")
+img(50, "H5_3_erd_khai_niem.png", max_h=16)
+fill_table(T[51], [
+    ["Căn hộ - Hộ", "1 - 1", "Mỗi căn hộ có tối đa một hộ đang ở (giả định 2)"],
+    ["Hộ - Nhân khẩu", "1 - n", "Một hộ có nhiều nhân khẩu; nhân khẩu chuyển đi vẫn giữ để truy vết"],
+    ["Nhân khẩu - Biến động", "1 - n", "Lịch sử chuyển đến, chuyển đi chỉ ghi thêm (QT-07)"],
+    ["Nhân khẩu - Tạm trú tạm vắng", "1 - n", "Nhiều đợt tạm trú, tạm vắng, không chồng thời gian"],
+    ["Khoản thu - Kỳ thu", "1 - n", "Khoản bắt buộc lập một kỳ mỗi tháng"],
+    ["Kỳ thu - Khoản phải thu - Hộ", "1 - n, n - 1", "Mỗi cặp (kỳ, hộ) có đúng một khoản phải thu (US-009 AC2)"],
+    ["Khoản phải thu - Lần nộp", "1 - n", "Một khoản có thể nộp nhiều lần (RAW-008)"],
+    ["Khoản thu - Đợt đóng góp", "1 - n", "Khoản tự nguyện mở nhiều đợt"],
+    ["Đợt đóng góp - Đóng góp - Hộ", "1 - n, n - 1", "Hộ có thể đóng nhiều lần trong một đợt"],
+])
+fill_table(T[52], [
+    ["Lớp phân tích (5.1)", CLAUDE + ", " + KHAI + " điều khiển", "{{Thành viên rà soát}}", "3", "AI-006", "Bảng 5.1"],
+    ["Biểu đồ trình tự UC-011 (5.2)", CLAUDE + ", " + KHAI + " điều khiển", "{{Thành viên rà soát}}", "3", "AI-004",
+     "docs/bao-cao/hinh/ve_hinh.py"],
+    ["Biểu đồ lớp phân tích (5.3)", CLAUDE + ", " + KHAI + " điều khiển", "{{Thành viên rà soát}}", "3", "AI-004",
+     "H5_2_lop_phan_tich.dot"],
+    ["ERD và mô tả quan hệ (5.4)", CLAUDE + ", " + KHAI + " điều khiển", "{{Thành viên rà soát}}", "3", "AI-004",
+     "H5_3_erd_khai_niem.dot"],
+])
+fill_grey(P("[Nhận xét hai đến ba câu]"), "Các biểu đồ chương 5 được vẽ sau khi đã có mã nguồn (vẽ ngược từ mã), không phải "
+          "trước khi lập trình như quy trình chuẩn; nhóm ghi nhận điều này ở mục 11.6. Khi đối chiếu biểu đồ trình tự với "
+          "đặc tả, nhãn khung alt đầu tiên bị đè lên thông điệp trả về và đã được vẽ lại.")
+
+# ================================================================ CHƯƠNG 6
+multi(P("[Đoạn giới thiệu chương"), "Chương này trình bày các quyết định thiết kế: công nghệ và kiến trúc, mẫu thiết kế, "
+      "lớp chi tiết của module thu phí, CSDL, REST API, giao diện và triển khai. Mọi tên lớp, bảng ở đây đều có trong "
+      "mã nguồn.")
+fill_table(T[53], [
+    ["Chạy trên máy Windows của BQT", "Ràng buộc (tuyên ngôn)", "Chạy được: file jar + Java 21, mở bằng trình duyệt",
+     "Chạy được: bộ cài desktop"],
+    ["Nhiều người dùng cùng lúc (thủ quỹ, cán bộ)", "NFR-004", "Có sẵn: một máy chủ, nhiều trình duyệt",
+     "Khó: mỗi máy một bản, phải dùng chung CSDL qua mạng"],
+    ["Phân quyền theo chức năng", "NFR-001, NFR-003", "Spring Security + JWT; quyền theo bảng đổi được lúc chạy",
+     "Tự viết kiểm tra quyền trong từng màn hình"],
+    ["Giao dịch, khóa dòng khi ghi tiền", "NFR-004, RR-03", "@Transactional, khóa PESSIMISTIC_WRITE của JPA",
+     "Tự quản lý giao dịch JDBC"],
+    ["Kiểm thử tự động theo AC", "DoD", "MockMvc gọi REST API bằng JWT, kiểm tra cả quyền", "Khó tự động hóa giao diện"],
+    ["Năng lực nhóm", "Năng lực nhóm", "Đã học Java ở các học phần trước; Spring mới với nhóm", "Đã học Java Swing/JavaFX cơ bản"],
+])
+set_header(T[53], [None, None, "Phương án 1: Web (Spring Boot REST + React)", "Phương án 2: Desktop JavaFX + CSDL dùng chung"])
+fill_grey(P("Quyết định"), "Ứng dụng web chạy trên máy chủ cục bộ của BQT. Phía máy chủ là REST API Java 21, Spring Boot 4.1.1 "
+          "(Web MVC, Security, Data JPA), xác thực bằng JWT; giao diện là ứng dụng một trang React 19 (Vite) gọi /api/**. "
+          "CSDL H2 lưu ra file khi chạy thử và MySQL khi dùng thật, lược đồ do Flyway tạo. Kiến trúc nguyên khối nhiều tầng "
+          "(REST controller → Service → DbGateway → Repository), tổ chức gói theo nghiệp vụ. Phiên bản đầu (Sprint 1 – 3) "
+          "dùng Thymeleaf dựng trang phía máy chủ; ngày 19 – 20/12/2026 nhóm chuyển sang REST API + React.")
+fill_grey(P("Lý do và điểm chấp nhận"), "Phương án web đáp ứng nhiều người dùng cùng lúc và cho phép kiểm thử cả phân quyền "
+          "bằng MockMvc. Tách REST API khỏi giao diện cho phép chạy nhiều bản máy chủ sau nginx, cập nhật trực tiếp qua SSE "
+          "và kiểm thử API độc lập. Điểm đánh đổi: hai phần (Java và Node) phải build riêng; gói jar không còn tự phục vụ "
+          "giao diện nên cần nginx hoặc Vite; máy BQT phải cài Java 21 (hoặc Docker).")
+img(54, "H6_1_thanh_phan.png", max_h=16)
+img(55, "H6_2_goi.png", max_h=14)
+fill_table(T[56], [
+    ["Giao diện: frontend/src/pages/*.jsx (React)", "Hiển thị, gọi API qua api.js (gắn JWT), báo lỗi cạnh ô",
+     "REST API"],
+    ["REST API: gói api (*ApiController)", "Nhận JSON, kiểm quyền @PreAuthorize, gọi service, trả DTO hoặc lỗi JSON",
+     "Service, DbGateway, gói chung"],
+    ["Nghiệp vụ: *Service", "Quy tắc nghiệp vụ, kiểm tra dữ liệu, giao dịch @Transactional", "Repository, entity, gói chung"],
+    ["Cổng dữ liệu: cauhinh.DbGateway + 2 aspect", "Kiểm quyền đọc/ghi/xuất theo bảng; chặn gọi Repository vòng qua "
+     "cổng; xóa cache sau commit", "Repository, BoKiemTraQuyen, cache"],
+    ["Truy cập dữ liệu: *Repository", "Truy vấn JPA, DTO projection, khóa dòng, truy vấn thống kê", "Entity"],
+    ["Thực thể: entity (Ho, KhoanPhaiThu, LanNop…)", "Dữ liệu và phương thức nghiệp vụ nhỏ (KhoanPhaiThu.ghiNhan)",
+     "Gói chung (SoTien)"],
+    ["Gói nghiệp vụ cudan, thuphi, taikhoan", "Ba module theo epic", "thuphi → cudan (Hộ, Căn hộ); không có chiều ngược lại"],
+    ["chung, cauhinh", "Kiểm tra dữ liệu, lỗi, tiền, xuất Excel; JWT, phân quyền, cache, đồng hồ",
+     "Spring; riêng DuLieuMau (dữ liệu demo) phụ thuộc ngược vào cudan, thuphi"],
+])
+fill_table(T[57], [
+    ["Singleton", "Có (framework)", "Mọi @Service, @Repository, @Controller", "Spring tạo một thể hiện dùng chung; lớp không "
+     "giữ trạng thái theo người dùng"],
+    ["REST + SPA (tách client – server)", "Có (framework)", "Gói api trả JSON; frontend React", "Giao diện và nghiệp vụ "
+     "phát triển, kiểm thử, triển khai riêng"],
+    ["Proxy / AOP", "Có (nhóm tự thiết kế)", "DbGateway, BaoVeTruyCapDbAspect, TuDongXoaCacheAspect",
+     "Một chỗ kiểm quyền theo bảng; quên gọi qua cổng thì bị chặn; xóa cache sau commit"],
+    ["CQRS rút gọn (DTO đọc)", "Có (nhóm tự thiết kế)", "LanNopDto, PhaiThuDto, HoDto…, truy vấn select new",
+     "Đọc không nạp thực thể, tránh lỗi lazy và N+1; ghi vẫn qua thực thể"],
+    ["Optimistic lock", "Có (framework)", "@Version phien_ban trên CanHo, Ho, TaiKhoan", "Hai người sửa cùng lúc: người "
+     "sau nhận 409 thay vì ghi đè"],
+    ["Repository", "Có (framework)", "*Repository kế thừa JpaRepository; KhoanPhaiThuRepository.khoaDeGhi",
+     "Tách truy vấn khỏi nghiệp vụ; đổi H2 ↔ MySQL không phải sửa service"],
+    ["Strategy", "Không", "CachTinh (THEO_DIEN_TICH, THEO_HO) và một nhánh if trong KyThuService",
+     "Chỉ có hai cách tính nên chưa tách lớp; sẽ áp dụng khi thêm phí gửi xe ở v2.0"],
+    ["Observer", "Có, chỉ để báo giao diện", "LiveService phát sự kiện SSE (NOP_TIEN…) sau khi ghi", "Số đã thu vẫn "
+     "cập nhật trong cùng giao dịch (QT-07); sự kiện chỉ báo các trình duyệt khác tải lại"],
+    ["Khóa lũy đẳng (idempotency key)", "Có (nhóm tự thiết kế)", "NopTienForm.maPhien, LanNop.maPhien UNIQUE, "
+     "NopTienService.ghi; DongGop tương tự", "Bấm lưu lặp, gửi lại, gửi đồng thời đều chỉ ghi một lần (US-011)"],
+    ["Value Object", "Có (nhóm tự thiết kế)", "SoTien (đọc, định dạng, đọc bằng chữ), MaGiaoDich (NT-/DG-)",
+     "Một chỗ duy nhất xử lý tiền, tránh \"7.5\" bị hiểu thành 75"],
+])
+fill_grey(P("[Trình bày chi tiết một mẫu"), "Khóa lũy đẳng. Vấn đề: thủ quỹ bấm Lưu hai lần, hoặc mạng chập chờn làm trình "
+          "duyệt gửi lại cùng một yêu cầu và Excel trước đây ghi thành hai lần nộp (RAW-014). Cách làm: khi mở form, "
+          "trang NopTienPage sinh một UUID (crypto.randomUUID) làm mã phiên và gửi kèm POST /api/nop-tien; cột "
+          "lan_nop.ma_phien có ràng buộc UNIQUE. "
+          "NopTienService.ghi khóa dòng khoản phải thu rồi tìm lần nộp theo mã phiên trước mọi kiểm tra khác: nếu đã có thì "
+          "trả lại lần nộp cũ với cờ ghiTrung. Lợi ích: an toàn cả khi hai yêu cầu đến cùng lúc (test 4 luồng đồng thời). "
+          "Chi phí: thêm một cột, một chỉ mục và một lần truy vấn mỗi lần lưu.")
+fill_table(T[58], [
+    ["Màn hình ghi nộp", "frontend NopTienPage.jsx", "Sinh mã phiên, gửi JSON, hiện lỗi theo ô"],
+    ["API ghi nộp", "NopTienDongGopApiController, NopTienForm", "POST /api/nop-tien; trả DTO và cờ ghiTrung"],
+    ["Điều khiển ghi nộp", "NopTienService", "Giao dịch @Transactional; trả KetQuaGhiNop (lanNop, ghiTrung)"],
+    ["Khoản phải thu", "KhoanPhaiThu, KhoanPhaiThuRepository", "Chụp diện tích, đơn giá; ghiNhan() cập nhật trạng thái"],
+    ["Lần nộp", "LanNop, LanNopRepository", "maPhien UNIQUE; chỉ ghi thêm"],
+    ["Điều khiển lập kỳ", "KyThuService", "Chọn cách tính theo CachTinh"],
+    ["Đóng góp, Đợt đóng góp", "DongGop, DotDongGop, DongGopService", "Không liên kết Khoản phải thu"],
+    ["Điều khiển công nợ, thống kê", "CongNoService, ThongKeService, DongThongKe", "Truy vấn tổng hợp ở Repository"],
+])
+fill_grey(P("Bảng 6.3"), "NopTienService")
+fill_table(T[59], [
+    ["Nhận NopTienForm (mã phiên do trình duyệt sinh), kiểm quyền khoan_phai_thu:w, lan_nop:w", "BoKiemTraQuyen, DbGateway"],
+    ["Ghi một lần nộp trong một giao dịch, khóa dòng khoản phải thu", "KhoanPhaiThuRepository (khoaDeGhi), LanNopRepository"],
+    ["Nhận ra lần lưu lặp lại theo mã phiên, trả lần nộp cũ", "LanNopRepository (findByMaPhien), KetQuaGhiNop"],
+    ["Kiểm tra số tiền (QT-04, QT-05), gom lỗi theo ô", "SoTien, KiemTra, NghiepVuException"],
+    ["Cập nhật số đã thu, trạng thái; ghi người thu, thời điểm", "KhoanPhaiThu (ghiNhan), Clock"],
+])
+img(60, "H6_3_lop_thiet_ke_thu_phi.png", max_h=19)
+fill_grey(P("Hình 6.3"), "thu phí")
+fill_grey(P("[Giải thích các quyết định"), "Quy tắc liên quan tới nhiều đối tượng (mã phiên, giao dịch, quyền) đặt ở "
+          "NopTienService; quy tắc chỉ của một khoản phải thu (cộng số đã thu, đổi trạng thái) đặt trong "
+          "KhoanPhaiThu.ghiNhan, phạm vi gói để controller không gọi thẳng được. Service gọi Repository qua DbGateway "
+          "(db.ghi, db.doc) để quyền theo bảng được kiểm ở một chỗ. Thời gian lấy từ Clock tiêm vào, nhờ vậy test đặt được "
+          "ngày cố định.")
+img(61, "H6_4_luoc_do_csdl.png", max_h=19)
+fill_grey(P("Điểm khác so với ERD"), "Thêm bảng tai_khoan và vai_tro (không có trong ERD vì không phải khái niệm nghiệp vụ; tai_khoan.vai_tro "
+          "lưu mã vai trò, không đặt khóa ngoại để vai trò tạo lúc chạy); can_ho, ho, tai_khoan có cột phien_ban cho khóa "
+          "lạc quan; lược đồ do Flyway V1 … V3 tạo, Hibernate chỉ kiểm tra (ddl-auto=validate); khoản phải "
+          "thu có thêm cột chụp dien_tich, don_gia của kỳ; ky_thu chụp lại don_gia, cach_tinh; các bảng giao dịch có ma_phien "
+          "UNIQUE và chỉ mục theo thoi_diem phục vụ thống kê; tiền dùng DECIMAL(15,0), diện tích DECIMAL(8,2).")
+fill_grey(P("Bảng 6.4"), "lan_nop")
+fill_table(T[62], [
+    ["id", "BIGINT", "Có", "Khóa chính, tự tăng", "Số thứ tự, sinh mã NT-xxxxxx", "2"],
+    ["ma_phien", "VARCHAR(36)", "Có", "UNIQUE", "Mã phiên của form ghi nộp", "UUID"],
+    ["khoan_phai_thu_id", "BIGINT", "Có", "Khóa ngoại → khoan_phai_thu.id", "Khoản được nộp", "4"],
+    ["so_tien", "DECIMAL(15,0)", "Có", "> 0, ≤ còn thiếu (kiểm tra ở mã nguồn)", "Số tiền nộp, đơn vị đồng", "300000"],
+    ["nguoi_nop", "VARCHAR(100)", "Không", "", "Người mang tiền đến", "Đỗ Quang Huy"],
+    ["nguoi_thu", "VARCHAR(50)", "Có", "", "Tên đăng nhập của người ghi", "thuquy"],
+    ["thoi_diem", "DATETIME", "Có", "Chỉ mục ix_lan_nop_thoi_diem", "Thời điểm ghi, lấy từ Clock", "2026-12-18 20:14"],
+    ["ghi_chu", "VARCHAR(255)", "Không", "", "Ghi chú", "Chuyển khoản"],
+])
+fill_table(T[63], [
+    ["QT-01 Mã căn hộ, mã hộ, mã nhân khẩu không trùng", "UNIQUE trên cột mã", "Kiểm tra trước khi lưu để báo lỗi tiếng Việt"],
+    ["QT-06 Không ghi trùng lần nộp", "UNIQUE lan_nop.ma_phien, dong_gop.ma_phien", "Tìm theo mã phiên trước khi ghi"],
+    ["US-009 AC2 Mỗi (kỳ, hộ) một khoản phải thu", "UNIQUE (ky_thu_id, ho_id)", "Lập lại chỉ bổ sung hộ chưa có"],
+    ["QT-05 Không nộp vượt số còn thiếu", "–", "Khóa dòng PESSIMISTIC_WRITE rồi so sánh trong NopTienService"],
+    ["QT-07 Lần nộp và số đã thu cùng giao dịch", "Giao dịch CSDL", "@Transactional trên NopTienService.ghi"],
+    ["Hai người sửa cùng một hộ, căn hộ, tài khoản", "Cột phien_ban", "@Version; người lưu sau nhận 409"],
+])
+fill_table(T[64], [
+    ["POST", "/api/auth/login; GET /api/auth/me", "Đăng nhập lấy JWT (60 phút); thông tin và quyền của mình",
+     "Mọi người; mọi vai trò", "UC-001"],
+    ["GET, POST, PUT", "/api/tai-khoan, /api/vai-tro", "Quản lý tài khoản, vai trò và chuỗi quyền", "Quản trị viên",
+     "UC-002"],
+    ["GET, POST, PUT", "/api/can-ho, /api/ho, /api/ho/{id}/nhan-khau, /tam-tru", "Căn hộ, hộ, nhân khẩu, biến động, "
+     "tạm trú, tạm vắng", "Xem: mọi vai trò; ghi: Cán bộ cư dân", "UC-004 … UC-007"],
+    ["GET", "/api/nhan-khau, /api/nhan-khau/xuat", "Tra cứu, xuất Excel cư dân", "Xem: mọi vai trò; xuất: nhan_khau:e",
+     "UC-008"],
+    ["GET, POST", "/api/khoan-thu, /{id}/ky, /{id}/dot, /api/ky-thu/{id}/lap-lai", "Khoản thu, lập kỳ, mở đợt",
+     "Ghi: Cán bộ thu phí", "UC-009, UC-010"],
+    ["POST", "/api/nop-tien", "Ghi một lần nộp (JSON có maPhien)", "Thủ quỹ (khoan_phai_thu:w, lan_nop:w)", "UC-011"],
+    ["POST", "/api/dong-gop", "Ghi đóng góp", "Thủ quỹ", "UC-012"],
+    ["GET", "/api/xac-nhan/nop-tien/{id}, /dong-gop/{id}", "Giấy xác nhận", "Vai trò đọc được lan_nop, dong_gop", "UC-013"],
+    ["GET", "/api/cong-no?thang=&nam=&khoanThu=", "Hộ còn thiếu", "Vai trò đọc được khoan_phai_thu", "UC-014"],
+    ["GET", "/api/thong-ke, /api/thong-ke/xuat", "Thống kê; xuất Excel", "Xem: mọi vai trò; xuất: lan_nop:e, dong_gop:e",
+     "UC-015"],
+    ["GET, PUT", "/api/ca-nhan, /thong-tin, /mat-khau", "Thông tin cá nhân, đổi mật khẩu", "Mọi vai trò", "UC-003"],
+    ["GET", "/api/live?token=", "Luồng SSE báo thay đổi dữ liệu", "Mọi vai trò", "–"],
+])
+fill_grey(P("Mô tả chi tiết API"), "Mọi yêu cầu (trừ đăng nhập) gửi header Authorization: Bearer <JWT>; dữ liệu vào và ra là JSON. "
+          "Ví dụ POST /api/nop-tien: vào {khoanPhaiThuId, maPhien, soTien, nguoiNop, ghiChu}; thành công trả 201 với lần "
+          "nộp (DTO) và ghiTrung; lỗi nghiệp vụ trả 400 {thongBao, loi: {soTien: …}} để giao diện hiện cạnh ô; thiếu quyền "
+          "403; chưa đăng nhập hoặc JWT hết hạn 401; tranh chấp khóa 409; lỗi khác 500. Quyền viết dạng bang:r|w|e và kiểm "
+          "bằng @PreAuthorize(\"@quyen.choPhep(...)\") cùng DbGateway. Không dùng CSRF vì không dùng cookie phiên.")
+img(65, "H6_5_chuyen_man_hinh.png", max_h=17)
+img(66, "H6_6_phac_thao_ghi_nop.png", max_h=12)
+fill_grey(P("Hình 6.6"), "Ghi nộp tiền")
+fill_grey(P("Bảng 6.6"), "Ghi nộp tiền")
+fill_table(T[67], [
+    ["Thông tin hộ, khoản, kỳ", "Nhãn", "Mã hộ, người đại diện, khoản thu, kỳ", "Chỉ đọc", "Bước 3"],
+    ["Phải thu, đã thu, còn thiếu", "Nhãn", "Số tiền định dạng 647.500 đ", "Chỉ đọc", "Bước 3"],
+    ["Số tiền nộp (đồng) *", "Ô nhập", "Điền sẵn số còn thiếu", "Bắt buộc; lỗi hiện ngay dưới ô, viền đỏ, giữ giá trị đã gõ", "Bước 4, 8a, 8b"],
+    ["Người nộp, Ghi chú", "Ô nhập", "Điền sẵn người đại diện", "Không bắt buộc; tối đa 100 / 255 ký tự", "Bước 4"],
+    ["Lưu lần nộp", "Nút", "Mã phiên ẩn", "Bấm đúp hoặc gửi lại dùng cùng mã phiên nên chỉ ghi một lần", "Bước 4, 7a"],
+    ["Hủy", "Nút", "", "Đóng form, không ghi gì", "4a"],
+    ["Các lần đã nộp", "Bảng", "Mã GD, thời điểm, số tiền, người nộp, người thu", "Mã giao dịch không xuống dòng", "Bước 3"],
+])
+img(68, "H6_7_trien_khai.png", max_h=12)
+fill_table(T[69], [
+    ["nginx 1.27 (container)", "Tệp tĩnh frontend/dist; chuyển /api/** tới app", "Cổng vào duy nhất, cân bằng tải, "
+     "giới hạn 30 yêu cầu/giây", "Cổng 80 trong mạng nội bộ"],
+    ["app × 2 (container)", "Java 21, bluemoon.jar (Spring Boot 4.1.1, Tomcat nhúng)", "REST API", "Cổng 8080 nội bộ Docker"],
+    ["CSDL", "MySQL 8.4 (container) hoặc H2 (file data/ khi chạy thử)", "Lưu dữ liệu", "MySQL: cổng 3306; H2: cùng tiến trình"],
+    ["Redis 7 (container, tùy chọn)", "Cache và Pub/Sub", "Dùng chung cache, sự kiện SSE giữa các bản app", "Cổng 6379"],
+    ["Máy người dùng", "Trình duyệt Chrome, Edge, Firefox bản mới", "Giao diện React", "HTTP tới nginx cổng 80"],
+    ["GitHub", "Repository, GitHub Actions, Releases", "Mã nguồn, CI, phát hành gói zip", "HTTPS"],
+])
+fill_table(T[70], [
+    ["Lựa chọn công nghệ, kiến trúc (6.1)", KHAI, "{{Dev backend}}", MUC, NK, "pom.xml, README.md"],
+    ["Mẫu thiết kế (6.2)", "{{Dev backend}}", KHAI, MUC, NK, "NopTienService.java, LanNop.java"],
+    ["Thiết kế lớp (6.3)", "{{Dev backend}}", KHAI, MUC, NK, "Gói thuphi"],
+    ["Thiết kế cơ sở dữ liệu (6.4)", "{{Dev backend}}", "{{Tester}}", MUC, NK, "Các lớp @Entity"],
+    ["Thiết kế API (6.5)", "{{Dev giao diện}}", "{{Dev backend}}", MUC, NK, "Gói api/, SecurityConfig.java"],
+    ["Thiết kế giao diện (6.6)", "{{Dev giao diện}}", "{{BA}}", MUC, NK, "frontend/src/pages/"],
+    ["Thiết kế triển khai (6.7)", KHAI, "{{Tester}}", MUC, NK, "Dockerfile, docker-compose.yml, nginx/"],
+    ["Các biểu đồ Hình 6.1 … 6.7 trong báo cáo", CLAUDE + ", " + KHAI + " điều khiển", "{{Thành viên rà soát}}", "3",
+     "AI-004", "docs/bao-cao/hinh/"],
+])
+fill_grey(P("[Nhận xét hai đến ba câu]"), "Quyết định công nghệ và kiến trúc do nhóm đưa ra từ trước Sprint 1. Các biểu đồ "
+          "trong chương được AI vẽ ngược từ mã nguồn; biểu đồ gói (Hình 6.2) cho thấy một phụ thuộc vòng do lớp dữ liệu demo "
+          "DuLieuMau đặt trong gói chung, nhóm cần chuyển lớp này sang gói riêng.")
+
+# ================================================================ CHƯƠNG 7
+multi(P("[Đoạn giới thiệu chương"), "Chương này trình bày công cụ, cách tổ chức mã nguồn và các chức năng đã xây dựng ở "
+      "phiên bản nộp, kèm ảnh chụp từ bản demo có dữ liệu giả lập.")
+fill_table(T[71], [
+    ["Ngôn ngữ lập trình", "Java", "21", "https://openjdk.org", "Bản LTS; record, text block giúp mã ngắn"],
+    ["Framework phía máy chủ", "Spring Boot (Web MVC, Security, Data JPA, AOP, Cache)", "4.1.1",
+     "https://spring.io/projects/spring-boot", "Đủ cho REST API, bảo mật, giao dịch; nhiều tài liệu"],
+    ["Giao diện", "React, Vite", "React 19; Vite 7", "https://react.dev", "Ứng dụng một trang, máy chủ phát triển có proxy /api"],
+    ["Cơ sở dữ liệu", "H2; MySQL", "Theo Spring Boot 4.1.1; MySQL 8+", "https://h2database.com, https://www.mysql.com",
+     "H2 chạy thử không cần cài; MySQL khi dùng thật"],
+    ["Thư viện chính", "Hibernate (JPA), BCrypt, JJWT, Flyway, Caffeine", "Theo Spring Boot 4.1.1", "https://hibernate.org",
+     "Ánh xạ đối tượng, băm mật khẩu, JWT, nâng cấp lược đồ, cache RAM. File .xlsx tự ghi"],
+    ["Triển khai", "Docker Compose, nginx, MySQL 8.4, Redis 7", "–", "https://docs.docker.com/compose",
+     "Chạy 2 bản máy chủ sau nginx; Redis tùy chọn"],
+    ["Kiểm thử", "JUnit 5, Spring Security Test (MockMvc)", "Theo Spring Boot 4.1.1", "https://junit.org",
+     "Test theo AC, gọi REST API bằng JWT"],
+    ["Quản lý phiên bản, công việc", "Git, GitHub, GitHub Actions; Microsoft Excel", "–", REPO, "PR, CI, Releases; Sprint Backlog"],
+    ["Vẽ biểu đồ, thiết kế giao diện", "Graphviz, matplotlib", "Graphviz 14; matplotlib 3", "https://graphviz.org",
+     "Biểu đồ sinh từ mã nguồn văn bản, sửa và vẽ lại được"],
+    ["Công cụ AI", "Claude Code", "Claude Opus 5.5", "https://claude.com/claude-code", "Tác tử đọc, sửa mã và chạy test trên máy"],
+])
+fill_table(T[72], [
+    ["Module cư dân", "src/main/java/vn/edu/hust/bluemoon/cudan", "Căn hộ, hộ, nhân khẩu, biến động, tạm trú, tra cứu",
+     "UC-004 … UC-008"],
+    ["Module thu phí", "src/main/java/vn/edu/hust/bluemoon/thuphi", "Khoản thu, kỳ thu, nộp tiền, đóng góp, xác nhận, công nợ, "
+     "thống kê", "UC-009 … UC-015"],
+    ["Module tài khoản", "src/main/java/vn/edu/hust/bluemoon/taikhoan", "Tài khoản, vai trò, quyền, thông tin cá nhân",
+     "UC-001 … UC-003"],
+    ["REST API", "src/main/java/vn/edu/hust/bluemoon/api", "13 REST controller, ApiExceptionHandler, LiveService (SSE)",
+     "Mọi UC"],
+    ["Bảo mật, cấu hình", "src/main/java/vn/edu/hust/bluemoon/cauhinh", "JWT, SecurityConfig, DbGateway, BoKiemTraQuyen, 2 aspect, "
+     "cache, Clock", "Mọi UC"],
+    ["Tiện ích chung", "src/main/java/vn/edu/hust/bluemoon/chung", "KiemTra, NghiepVuException, SoTien, XuatExcel, DuLieuMau",
+     "Mọi UC"],
+    ["Giao diện", "frontend/src", "12 trang React, api.js (gắn JWT, xử lý 401), styles.css", "Mọi UC"],
+    ["Lược đồ CSDL", "src/main/resources/db/migration", "V1 tạo 12 bảng; V2 bảng vai_tro; V3 cột phien_ban", "Mọi UC"],
+    ["Kiểm thử", "src/test/java/vn/edu/hust/bluemoon", "17 tệp (15 lớp test), lớp con @Nested theo user story", "Mọi UC"],
+])
+fill_table(T[73], [
+    ["Đặt tên", "Tên lớp, biến, phương thức bằng tiếng Việt không dấu theo nghiệp vụ (KhoanPhaiThu, ghiNhan); test đặt theo AC "
+     "(AC5_vuotSoConThieuThiTuChoi)", "Review PR; bảng AC – test sinh từ tên test"],
+    ["Định dạng mã", "Định dạng mặc định của IntelliJ IDEA, 4 dấu cách, dòng ≤ 140 ký tự", "Review PR"],
+    ["Chú thích", "Javadoc ngắn ở chỗ có quy tắc nghiệp vụ, ghi mã US/AC liên quan", "Review PR"],
+    ["Xử lý lỗi", "Lỗi nghiệp vụ ném NghiepVuException gắn tên ô; gom mọi lỗi của form bằng KiemTra rồi báo một lần",
+     "ApiExceptionHandler trả {thongBao, loi}; test kiểm tra tên ô"],
+    ["Thông tin cấu hình, bí mật", "Mật khẩu MySQL, mật khẩu admin đọc từ biến môi trường (DB_PASSWORD, "
+     "BLUEMOON_ADMIN_PASSWORD), khóa ký JWT từ BLUEMOON_JWT_SECRET (không đặt thì sinh ngẫu nhiên); không commit",
+     "Review PR; .gitignore bỏ data/, node_modules/"],
+])
+fill_grey(P("Điểm khác so với thiết kế ban đầu"), "Thêm vai trò Cán bộ thu phí ở Sprint 2 để tách người lập kỳ với người "
+          "thu tiền; thêm quyền xuất danh sách cư dân (NFR-003) ở Sprint 3; thêm mã giao dịch NT-/DG- tạo từ số thứ tự thay "
+          "vì lưu cột riêng. Ngày 19 – 20/12/2026: bỏ Thymeleaf, chuyển sang REST API + React; vai trò thành bảng vai_tro với "
+          "chuỗi quyền theo bảng (tạo vai trò mới không cần sửa mã); thêm DbGateway, cache, khóa lạc quan, Flyway và Docker.")
+fill_table(T[74], [
+    ["UC-001 Đăng nhập", "LoginPage.jsx", "{{Thành viên}}; {{AI-008}}", "api/AuthApiController, cauhinh/JwtService, "
+     "JwtAuthFilter"],
+    ["UC-002 Tài khoản, phân quyền", "TaiKhoanPage.jsx", "{{Thành viên}}; {{AI-008}}", "api/TaiKhoanApiController, "
+     "VaiTroApiController, taikhoan/VaiTroService"],
+    ["UC-003 Thông tin cá nhân", "CaNhanPage.jsx", "Claude Code (AI-001)", "api/CaNhanApiController, taikhoan/CaNhanService"],
+    ["UC-004 … UC-007 Cư dân", "CanHoPage, HoListPage, HoDetailPage", "{{Thành viên}}", "api/CanHoApiController, "
+     "HoApiController, CuDanMoRongApiController; cudan/HoService, NhanKhauService, TamTruService"],
+    ["UC-008 Tra cứu, xuất cư dân", "TraCuuPage.jsx", "Claude Code (AI-001)", "cudan/TraCuuService, chung/XuatExcel"],
+    ["UC-009, UC-010 Khoản thu, lập kỳ", "KhoanThuPage.jsx", "{{Thành viên}}", "api/KhoanThuApiController, thuphi/KyThuService"],
+    ["UC-011 Ghi nhận nộp phí", "NopTienPage.jsx", "{{Thành viên}}", "api/NopTienDongGopApiController, thuphi/NopTienService"],
+    ["UC-012 Đóng góp", "NopTienPage.jsx", "Claude Code (AI-001)", "thuphi/DongGopService"],
+    ["UC-013 Xác nhận", "NopTienPage.jsx (phiếu thu)", "Claude Code (AI-001)", "api/NopTienDongGopApiController (xac-nhan)"],
+    ["UC-014 Hộ còn thiếu", "CongNoPage.jsx", "Claude Code (AI-001)", "api/CongNoThongKeApiController, thuphi/CongNoService"],
+    ["UC-015 Thống kê", "ThongKePage.jsx", "Claude Code (AI-001)", "thuphi/ThongKeService"],
+])
+fill_grey(P("[Tên chức năng 1]"), "Ghi nhận nộp phí và xác nhận giao dịch")
+img(75, "A_ghi_nop_loi.png")
+fig71 = T[75]._tbl.getnext()
+fill_grey(fig71, "Ghi nộp tiền (giao diện React): số tiền vượt số còn thiếu bị API trả 400, lỗi hiện dưới ô")
+last = clone_after(fig71, FIG_TBL, FIG_CAP)
+put_image(table_of(last.getprevious(), T[75]), os.path.join(HINH, "A_xac_nhan.png"), max_h=13)
+fill_grey(last, "Giấy xác nhận thu tiền PT-4 sau khi ghi nộp 300.000 đ")
+set_seq(last, 2)
+fill_grey(P("Use case, người dùng"), "UC-011, UC-013; Thủ quỹ")
+fill_grey(P("Tình huống minh họa"), "Hộ H003 (Bùi Thị Hạnh) có phí dịch vụ tháng 12/2026 phải thu 597.100 đ, chưa nộp. "
+          "Thủ quỹ nhập 900.000 đ: API trả 400 và giao diện báo \"Số tiền vượt số còn thiếu (597.100 đ)\" dưới ô, giữ số đã "
+          "gõ (Hình 7.1). Thủ quỹ sửa thành 300.000 đ: hệ thống ghi lần nộp, còn thiếu 297.100 đ; bấm Phiếu thu hiện giấy "
+          "xác nhận (Hình 7.2) để in hoặc lưu PDF.")
+fill_grey(P("Cách xử lý trường hợp ngoại lệ"), "Gửi lại cùng yêu cầu (bấm đúp, mạng chập chờn): mã phiên đã dùng nên API trả lần nộp cũ "
+          "với ghiTrung = true, không ghi thêm. Vai trò không có quyền lan_nop:w gọi POST /api/nop-tien nhận 403; JWT hết "
+          "hạn nhận 401 và giao diện quay về trang đăng nhập.")
+fill_grey(P("Điểm kỹ thuật đáng chú ý"), "Hai yêu cầu cùng mã phiên đến cùng lúc vẫn chỉ ghi một lần nhờ khóa dòng "
+          "PESSIMISTIC_WRITE trước khi tìm mã phiên (NopTienService.ghi, KhoanPhaiThuRepository.khoaDeGhi); khóa chờ tối đa "
+          "3 giây, quá thời gian trả 409. Sau khi ghi, LiveService phát sự kiện SSE để trình duyệt khác tự tải lại.")
+fill_grey(P("[Tên chức năng 2]"), "Hộ còn thiếu và thống kê thực thu")
+p_ttt = P("[Trình bày tương tự]")
+last = clone_after(p_ttt.getprevious(), FIG_TBL, FIG_CAP)
+put_image(table_of(last.getprevious(), T[75]), os.path.join(HINH, "A_cong_no.png"))
+fill_grey(last, "Hộ còn thiếu tháng 12/2026: 6 hộ, tổng 2.222.600 đ")
+set_seq(last, 3)
+last = clone_after(last, FIG_TBL, FIG_CAP)
+put_image(table_of(last.getprevious(), T[75]), os.path.join(HINH, "A_thong_ke.png"))
+fill_grey(last, "Thống kê thực thu 30/11 – 20/12/2026, tách phí bắt buộc và đóng góp tự nguyện")
+set_seq(last, 4)
+multi(p_ttt, [
+    "**Use case, người dùng:** UC-014, UC-015; Cán bộ thu phí, Thủ quỹ, Chỉ xem.",
+    "**Tình huống minh họa:** sau lần nộp ở Hình 7.2, lọc tháng 12/2026: 6 hộ còn thiếu, tổng 2.222.600 đ; H002 phí dịch "
+    "vụ phải thu 476.000 đ, đã nộp 300.000 đ, còn thiếu 176.000 đ; H001 đã nộp đủ phí dịch vụ nên không có dòng đó "
+    "(Hình 7.3). Thống kê từ 30/11 đến 20/12/2026: phí bắt buộc 1.277.500 đ, đóng góp tự nguyện 300.000 đ, 6 giao dịch "
+    "(Hình 7.4).",
+    "**Cách xử lý trường hợp ngoại lệ:** tháng chưa lập kỳ báo \"Chưa lập kỳ thu nào cho tháng …\"; không hộ nào thiếu báo "
+    "\"Không có hộ còn thiếu\"; đến ngày trước từ ngày báo \"Đến ngày phải từ ngày bắt đầu trở đi\". Hộ không tham gia "
+    "đóng góp không xuất hiện trong danh sách nợ vì đóng góp không tạo khoản phải thu.",
+    "**Điểm kỹ thuật đáng chú ý:** tổng hợp bằng truy vấn GROUP BY trong Repository thay vì tải từng giao dịch lên bộ nhớ; "
+    "với 500 hộ, 12.000 giao dịch, lọc hộ còn thiếu có trung vị dưới 1 ms, thống kê cả năm trung vị 7 ms. Khoảng ngày tính từ 00:00 ngày đầu tới trước 00:00 ngày sau "
+    "ngày cuối, nên giao dịch lúc 23:59 ngày cuối vẫn được cộng. File Excel do XuatExcel ghi trực tiếp định dạng .xlsx.",
+])
+fill_grey(P("Thời điểm đếm"), ["20/12/2026", "nhánh sprint3/bao-cao-tra-cuu, sau tái cấu trúc REST API + React"])
+fill_table(T[76], [
+    ["Màn hình giao diện", "12", "Tệp frontend/src/pages/*.jsx", "2.574 dòng JS, JSX, CSS"],
+    ["API (nếu có)", "13 controller", "Lớp @RestController trong gói api", "Bảng 6.5"],
+    ["Bảng hoặc cấu trúc dữ liệu", "13", "Bảng do Flyway V1 … V3 tạo", "Hình 6.4"],
+    ["Tệp kiểm thử tự động", "17 tệp, 106 test", "Tệp .java trong src/test; số test theo báo cáo surefire", "2.816 dòng"],
+    ["Tài liệu", "6", "README, HUONG_DAN_CAI_DAT, 3 file Sprint Backlog, báo cáo này", "Chưa tính file yêu cầu, kế hoạch"],
+    ["Dòng mã nguồn (tham khảo)", "6.240 dòng", "Đếm mọi dòng của 115 tệp .java trong src/main (wc -l)", "Chưa tính frontend"],
+])
+fill_grey(P("[Nhận xét: phần nào"), "Module thu phí chiếm nhiều công sức nhất (34 trong 115 tệp Java) vì chứa giao dịch tiền, "
+          "khóa dòng, mã phiên và các truy vấn tổng hợp; đây cũng là nơi có nhiều test nhất (ThuPhiTest, "
+          "GiaoDichNopTienTest, DongGopTest, CongNoThongKeTest).")
+fill_table(T[77], [
+    ["Sprint 1: đăng nhập, tài khoản, căn hộ, hộ, nhân khẩu", "{{Thành viên}}", "{{Thành viên}}", MUC, NK, "Commit 5ca75fe, 0ea4cd0"],
+    ["Sprint 2: tìm, sửa hộ; tạm trú; khoản thu, lập kỳ, ghi nộp, chống ghi trùng", "{{Thành viên}}", "{{Thành viên}}", MUC,
+     NK, "PR quangkhai2311-svg/bluemoon#1 (32d9dbd)"],
+    ["Sprint 3: US-007, US-012, US-013, US-014, US-015, US-018 (xử lý và giao diện)", CLAUDE + ", " + KHAI + " điều khiển",
+     "{{Chưa review; T25}}", "3", "AI-001", "Nhánh sprint3/bao-cao-tra-cuu"],
+    ["Sửa lỗi hiển thị mã giao dịch xuống dòng (T29)", CLAUDE, "{{Thành viên rà soát}}", "3", "AI-005", "app.css, fragments/lan-nop.html "
+     "(đã bỏ khi chuyển sang React)"],
+    ["Tái cấu trúc REST API, JWT, phân quyền động, React, Docker (19 – 20/12)", "{{Công cụ AI / thành viên thực hiện}}",
+     "{{Thành viên rà soát}}", "{{Mức}}", "AI-008", "Gói api, cauhinh; frontend/; db/migration"],
+    ["Rà soát chất lượng mã, sửa lỗi tìm được, cập nhật báo cáo (19 – 20/12)", CLAUDE + ", " + KHAI + " điều khiển",
+     "{{Thành viên rà soát}}", "2", "AI-009", "ApiExceptionHandler, SecurityConfig; docs/"],
+])
+fill_grey(P("[Nhận xét ba đến năm câu]"), "Toàn bộ mã nguồn Sprint 3 do Claude Code viết theo yêu cầu \"làm Sprint 3\" của "
+          + KHAI + " (mức 3, AI-001). Cách kiểm chứng đã làm: chạy toàn bộ test (gồm hồi quy Sprint 1, 2), đo hiệu năng "
+          "theo NFR-002 và thử từng chức năng trên trình duyệt với bản demo. Sau tái cấu trúc 19 – 20/12 (AI-008) bộ test "
+          "được viết lại cho REST API, còn 106 test, đều đạt. Việc còn thiếu theo DoD và theo quy ước 3.6: "
+          "chưa có thành viên nào review mã Sprint 3 và chưa chạy test trên MySQL; trước khi gộp, người phụ trách từng story "
+          "phải đọc và giải thích được phần mã tương ứng. Mức AI của Sprint 1, 2 do nhóm tự khai.")
+
+# ================================================================ CHƯƠNG 8
+multi(P("[Đoạn giới thiệu chương"), "Chương này trình bày kế hoạch, dữ liệu, thiết kế test case và kết quả kiểm thử tại phiên "
+      "bản nộp: 106 test tự động đều đạt, 60/60 AC có test, NFR-002 đạt; kịch bản UAT lần 2 chưa chạy.")
+fill_table(T[78], [
+    ["Phạm vi kiểm thử", "18 user story, 60 AC; NFR-001 … NFR-004; phân quyền 5 vai trò; dữ liệu demo"],
+    ["Ngoài phạm vi và lý do", "Kiểm thử tải nhiều người dùng (BQT chỉ vài người dùng); trình duyệt cũ; bảo mật mạng "
+     "(chạy trong mạng nội bộ)"],
+    ["Mức kiểm thử", "Tích hợp (service với CSDL H2 thật); API (MockMvc gọi /api/** bằng JWT, kèm phân quyền); Đồng thời "
+     "(nhiều luồng); Hệ thống (Tomcat thật, thử trên trình duyệt, UAT)"],
+    ["Môi trường và công cụ", "JUnit 5, Spring Boot Test, MockMvc; H2 trong bộ nhớ; MySQL khi chạy riêng; GitHub Actions; "
+     "macOS, JDK 21"],
+    ["Tiêu chí bắt đầu", "Story đã code xong, build qua; AC đã chốt"],
+    ["Tiêu chí kết thúc", "100% AC có test đạt; 0 lỗi Nghiêm trọng chưa sửa; NFR-002 đạt; toàn bộ test đạt trên H2 và MySQL; "
+     "UAT đạt mọi bước"],
+    ["Phân công", "{{Tester}} thiết kế test case từ AC; người viết chức năng viết test đơn vị; {{BA}} chạy UAT cùng BQT"],
+])
+fill_table(T[79], [
+    ["Dữ liệu test tự tạo", "Mỗi lớp test tự tạo căn hộ, hộ, khoản thu cần dùng", "Mọi test chức năng",
+     "Tạo trong @BeforeEach, xóa trong @AfterEach; CSDL H2 trong bộ nhớ, lược đồ do Flyway tạo", "src/test/resources/application.properties"],
+    ["Dữ liệu demo", "12 căn hộ, 6 hộ (H001 … H006), 14 nhân khẩu, 3 khoản thu, kỳ tháng hiện tại, vài lần nộp, 1 đợt đóng "
+     "góp, tài khoản 4 vai trò", "Thử trên trình duyệt, UAT, ảnh chụp", "DuLieuMau (profile demo); xóa data/demo để nạp lại",
+     "chung/DuLieuMau.java"],
+    ["Dữ liệu hiệu năng", "500 hộ, 12.000 lần nộp; mỗi hộ thứ 4 nộp một nửa", "NFR-002", "Sinh trong HieuNangTest",
+     "HieuNangTest.java"],
+    ["Trường hợp đặc biệt", "Ký tự %, _ trong ô tìm; tên tiếng Việt có dấu; số tiền \"7.5\", \"500 000\"; mật khẩu 7/8/64/65 ký "
+     "tự; ngày cuối đợt", "Test biên", "Viết trong từng test", "TraCuuCuDanTest, ThuPhiTest, CaNhanTest, DongGopTest"],
+])
+fill_grey(P("[Nêu các kỹ thuật"), "Phân vùng tương đương cho số tiền (âm, 0, hợp lệ, vượt còn thiếu, không phải số); giá trị "
+          "biên cho mật khẩu (7, 8, 64, 65 ký tự), số tiền (bằng đúng số còn thiếu), ngày (ngày cuối đợt đóng góp, 23:59 ngày "
+          "cuối khoảng thống kê); bảng quyết định cho phân quyền (vai trò × bảng × r/w/e); kiểm thử chuyển trạng thái cho "
+          "khoản phải thu (Chưa nộp → Nộp một phần → Đã nộp đủ); kiểm thử đồng thời (4 luồng gửi cùng lúc) cho chống ghi "
+          "trùng; đoán lỗi cho ký tự đặc biệt trong ô tìm.")
+fill_grey(P("Bảng 8.3"), "UC-011")
+fill_table(T[80], [
+    ["TC-011-01 Chức năng", "US-010 AC1; luồng chính", "H002 phải thu 476.000 đ, chưa nộp", "Ghi nộp 300.000 đ",
+     "Còn thiếu 176.000 đ; có lần nộp mới", "Đạt"],
+    ["TC-011-02 Chức năng", "US-010 AC2; nhánh 8a", "Khoản còn thiếu", "Lần lượt 0, -50.000, \"abc\", \"7.5\"",
+     "Từ chối cả 4, không ghi", "Đạt"],
+    ["TC-011-03 Chức năng", "US-010 AC3", "Đã có lần nộp", "Xem lịch sử nộp", "Có hộ, khoản, kỳ, số tiền, người thu, thời điểm",
+     "Đạt"],
+    ["TC-011-04 Tích hợp", "US-010 AC4; nhánh 10a", "CSDL bị làm lỗi khi ghi lần nộp", "Ghi nộp", "Không có lần nộp; còn "
+     "thiếu giữ nguyên", "Đạt"],
+    ["TC-011-05 Chức năng", "US-010 AC5; nhánh 8b", "Còn thiếu 647.500 đ", "Ghi nộp 1.000.000 đ", "Từ chối, báo vượt số còn thiếu",
+     "Đạt"],
+    ["TC-011-06 Tích hợp", "US-010 AC5", "Còn thiếu 500.000 đ", "Hai lần nộp 300.000 đ đến cùng lúc", "Chỉ một lần được ghi",
+     "Đạt"],
+    ["TC-011-07 Chức năng", "US-011 AC1; nhánh 7a", "Lần nộp đã lưu", "Gửi lại cùng mã phiên", "Không ghi thêm, số đã thu không đổi",
+     "Đạt"],
+    ["TC-011-08 Chức năng", "US-011 AC2", "Khoản còn thiếu", "Hai lần nộp khác mã phiên, cùng 100.000 đ", "Ghi đủ cả hai",
+     "Đạt"],
+    ["TC-011-09 Tích hợp", "US-011; nhánh 7a", "Form vừa mở", "4 yêu cầu cùng mã phiên đến cùng lúc", "Một lần nộp",
+     "Đạt"],
+    ["TC-011-10 API", "US-010, US-013; luồng chính", "JWT của thủ quỹ; kỳ 12/2026 đã lập", "POST /api/nop-tien 200.000 đ, "
+     "người nộp khác chủ hộ; GET giấy xác nhận", "201; giấy xác nhận ghi đúng chủ hộ và người nộp", "Đạt"],
+    ["TC-011-11 Chức năng", "US-011", "Khoản còn thiếu", "Ghi nộp không có mã phiên", "Từ chối, không ghi", "Đạt"],
+    ["TC-011-12 Tích hợp", "NFR-001", "Vai trò thiếu quyền ghi", "Gọi lệnh ghi qua DbGateway", "Bị chặn, giao dịch tự "
+     "rollback, không ghi", "Đạt"],
+])
+fill_table(T[81], [
+    ["Luồng chính", "TC-011-01, TC-011-03, TC-011-10"],
+    ["1a Hộ không còn thiếu", "{{Chưa có test tự động; kiểm tra bằng UAT}}"],
+    ["4a Hủy", "{{Chưa có test tự động; kiểm tra bằng UAT}}"],
+    ["7a Mã phiên đã có", "TC-011-07, TC-011-09 (thiếu mã phiên: TC-011-11)"],
+    ["8a Số tiền không hợp lệ", "TC-011-02"],
+    ["8b Vượt số còn thiếu", "TC-011-05, TC-011-06"],
+    ["10a Lỗi CSDL giữa chừng", "TC-011-04"],
+])
+fill_table(T[82], [
+    ["KB-01", "Thu phí trọn một kỳ", "UC-010, UC-011, UC-013, UC-014",
+     "Lập kỳ tháng 12 → ghi nộp một phần cho H002 → xuất xác nhận → lọc hộ còn thiếu",
+     "H002 còn thiếu 176.000 đ; giấy xác nhận 300.000 đ; H002 có trong danh sách còn thiếu",
+     "Đạt khi thử trên giao diện React 20/12; UAT lần 2: {{chưa chạy}}"],
+    ["KB-02", "Lưu lặp không ghi trùng", "UC-011", "Ghi nộp → bấm Lưu lần nữa", "Không ghi thêm, lịch sử không thêm dòng",
+     "Đạt (UAT lần 1, kịch bản Sprint 2): {{xác nhận theo biên bản}}"],
+    ["KB-03", "Đóng góp không tạo nợ", "UC-009, UC-012, UC-014", "Mở đợt khuyến học → H005 đóng 150.000 đ → xem Hộ còn thiếu",
+     "DG-… được ghi; H006 không đóng nhưng không có dòng nợ quỹ khuyến học", "Đạt khi thử trên trình duyệt; UAT: {{chưa chạy}}"],
+    ["KB-04", "Báo cáo thực thu cuối tháng", "UC-011, UC-012, UC-015", "Thống kê 01/12 – hôm nay → Xuất Excel",
+     "Tách bắt buộc / tự nguyện; file khớp trang", "Đạt khi thử trên trình duyệt; UAT: {{chưa chạy}}"],
+    ["KB-05", "Cung cấp danh sách cư dân", "UC-008", "Cán bộ cư dân lọc H001 → Xuất Excel; thủ quỹ gọi /api/nhan-khau/xuat",
+     "File 3 dòng, 10 cột như trang; thủ quỹ bị từ chối", "Đạt (TraCuuCuDanTest, Sprint23ApiTest); UAT: {{chưa chạy}}"],
+])
+fill_table(T[83], [
+    ["NFR-001", "100% thao tác trái quyền bị từ chối", "Gọi REST API bằng JWT của từng vai trò; thu hồi quyền, khóa "
+     "tài khoản lúc đang chạy (MockMvc)", "Trái quyền nhận 403; chưa đăng nhập, JWT sai hoặc tài khoản bị khóa nhận 401; "
+     "thu hồi quyền có hiệu lực ngay; lệnh ghi trái quyền bị chặn và rollback", "Đạt",
+     "Sprint1ApiTest, RbacDongVaRollbackTest"],
+    ["NFR-002", "≥ 95/100 lần ≤ 2 giây", "500 hộ, 12.000 lần nộp; 100 lần mỗi thao tác gọi service; thêm 200 yêu cầu HTTP "
+     "đồng thời qua Tomcat thật; H2, MacBook, 20/12/2026", "100/100 lần ≤ 2 giây. Trung vị: tìm hộ < 1 ms; lọc hộ còn "
+     "thiếu < 1 ms (chậm nhất 1 ms); thống kê cả năm 7 ms (p95 11 ms). Qua HTTP: 200/200 thành công, p50 5 ms, p95 13 ms",
+     "Đạt", "HieuNangTest, HieuNangThucTeTest (in kết quả ra màn hình)"],
+    ["NFR-003", "Chỉ người có nhiệm vụ xuất được", "Gọi /api/nhan-khau/xuat, /api/thong-ke/xuat bằng vai trò không có "
+     "quyền e", "Vai trò Chỉ xem nhận 403 khi xuất dù xem được; vai trò có quyền e tải được", "Đạt", "Sprint23ApiTest"],
+    ["NFR-004", "0 lần nộp trùng, lỗi giữa chừng không ghi gì", "4 luồng gửi cùng mã phiên; CSDL bị làm lỗi giữa chừng",
+     "1 lần nộp; không có lần nộp nào khi lỗi", "Đạt", "GiaoDichNopTienTest, XungDotDongThoiTest"],
+    ["NFR-005", "100% lỗi nhập liệu hiện cạnh ô", "Test kiểm tra lỗi gắn đúng tên ô; thử form ghi nộp trên giao diện React",
+     "API trả lỗi theo ô; giao diện hiện dưới ô. Lỗi tìm được: lỗi soTien của form ghi nộp hiện cả dưới ô số tiền của form "
+     "đóng góp; chưa khảo sát người dùng thật", "Đạt một phần", "ThuPhiTest, CaNhanTest; thử tay 20/12"],
+    ["NFR-006", "Chạy trên Windows; test đạt trên MySQL", "docker compose up trên máy BQT; mvn test với MySQL",
+     "Chưa đo: chưa có máy Windows; gói zip .bat cũ không còn phục vụ giao diện; Sprint 2 đạt 66/66 test trên MySQL, "
+     "bản hiện tại chưa chạy (T24)", "Chưa đo", "–"],
+])
+fill_grey(P("Phiên bản được kiểm thử"), ["nhánh sprint3/bao-cao-tra-cuu (sau tái cấu trúc REST API + React)", "20/12/2026"])
+fill_table(T[84], [
+    ["Chức năng", "Tự động (service + H2)", "81", "81", "0", "0", "0"],
+    ["API", "Tự động (MockMvc, JWT)", "10", "10", "0", "0", "0"],
+    ["Tích hợp", "Tự động (đồng thời, giao dịch, cache, hiệu năng)", "15", "15", "0", "0", "0"],
+    ["Kịch bản", "Thủ công (UAT lần 2, 23 bước)", "23", "0", "0", "0", "23"],
+    ["Tổng", "", "129", "106", "0", "0", "23"],
+])
+fill_grey(P("Minh chứng"), "target/surefire-reports sau khi chạy mvn test (\"Tests run: 106, Failures: 0, Errors: 0, Skipped: "
+          "0\"); sheet Kiểm thử AC trong docs/sprint-3/BlueMoon_Sprint3_Backlog.xlsx")
+fill_grey(P("[Nhận xét: phần chưa đạt"), "Chức năng: CuDanTest 29, ThuPhiTest 22, DongGopTest 9, CongNoThongKeTest 9, "
+          "CaNhanTest 7, TraCuuCuDanTest 4, DuLieuMauTest 1. API: RbacDongVaRollbackTest 6, Sprint1ApiTest 3, "
+          "Sprint23ApiTest 1 (một luồng dài 8 bước). Tích hợp: XungDotDongThoiTest 5, HieuNangTest 4, GiaoDichNopTienTest 3, "
+          "CacheCaffeineTest 2, HieuNangThucTeTest 1. Khi bỏ giao diện Thymeleaf, 27 test giao diện cũ (BaoMatTest, "
+          "ThuPhiWebTest, XacNhanWebTest) bị xóa và thay bằng test API ít hơn nhưng dài hơn. Đối chiếu Bảng 8.1, tiêu chí kết "
+          "thúc chưa đạt ở hai điểm: chưa chạy test trên MySQL và chưa chạy UAT lần 2 (28/12).")
+fill_table(T[85], [
+    ["BUG-001", "Gửi form khi không có quyền thì ra lỗi 405 thay vì trang báo không có quyền. Tái hiện: đăng nhập Chỉ xem, "
+     "gửi POST sửa hộ", "Test tự động (Sprint 1)", "Trung bình", "Cấu hình chuyển hướng lỗi quyền chưa xử lý POST",
+     "Sửa SecurityConfig, thêm test", "Đã sửa"],
+    ["BUG-002", "Ghi được biến động có ngày trước biến động gần nhất", "Test tự động (Sprint 1)", "Trung bình",
+     "Thiếu quy tắc thứ tự ngày", "Thêm kiểm tra và test", "Đã sửa"],
+    ["BUG-003", "Test phụ thuộc ngày hệ thống, chạy ngày khác thì sai", "Chạy test (Sprint 1)", "Nhẹ", "Dùng LocalDate.now()",
+     "Tiêm Clock, test đặt ngày cố định", "Đã sửa"],
+    ["BUG-004", "Ô tìm hộ dùng ký tự thoát \\ trong LIKE: đúng trên H2, hỏng trên MySQL", "Chạy test trên MySQL (Sprint 2)",
+     "Trung bình", "MySQL coi \\ là ký tự thoát của chuỗi", "Đổi ký tự thoát sang \"!\"", "Đã sửa"],
+    ["BUG-005", "Nút Lưu bị khóa khi bấm Back về trang ghi nộp", "Thử trên trình duyệt (Sprint 2)", "Trung bình",
+     "Trình duyệt giữ trạng thái khóa nút từ bộ nhớ đệm", "Mở lại nút khi trang hiện lại (commit 870c69a)", "Đã sửa"],
+    ["BUG-006", "Mã giao dịch NT-… xuống dòng trong bảng lịch sử nộp tiền", "Thử trên trình duyệt (Sprint 3)", "Nhẹ",
+     "Cột hẹp, không có nowrap", "CSS td.ma { white-space: nowrap } (T29)", "Đã sửa"],
+    ["BUG-007", "Test CaNhanTest so sánh chuỗi \"Hoàng Thị Em\" với HTML trả về nên luôn sai", "Chạy test (Sprint 3)", "Nhẹ",
+     "Test do AI viết không tính tới việc Thymeleaf mã hóa ký tự có dấu thành &agrave;", "Đổi điều kiện kiểm tra", "Đã sửa"],
+    ["BUG-008", "GET /api/khoan-thu/{id} của khoản tự nguyện trả 500", "Rà soát mã (20/12)", "Trung bình",
+     "Đọc danh sách đợt (LAZY) ngoài giao dịch", "Đọc trong giao dịch", "Đã sửa"],
+    ["BUG-009", "Lỗi 500 hoặc 400 do Spring sinh bị đổi thành 401, giao diện tự đăng xuất", "Rà soát mã (20/12)", "Trung bình",
+     "Đường dẫn /error chưa được cho phép", "Cho phép /error và luồng ERROR", "Đã sửa"],
+    ["BUG-010", "Tài khoản Chỉ xem xuất được Excel thống kê", "Rà soát mã (20/12)", "Trung bình", "/api/thong-ke/xuat không "
+     "kiểm quyền e", "Thêm @PreAuthorize lan_nop:e, dong_gop:e; test bước 8", "Đã sửa"],
+    ["BUG-011", "Giấy xác nhận ghi tên người nộp vào ô Chủ hộ", "Rà soát mã (20/12)", "Nhẹ", "Lấy nhầm trường", "Lấy người đại "
+     "diện của hộ", "Đã sửa"],
+    ["BUG-012", "Hai người tạo cùng mã căn hộ hoặc mã khoản thu cùng lúc: một người nhận 500 thay vì báo trùng mã",
+     "Rà soát mã (20/12)", "Nhẹ", "Lỗi UNIQUE của CSDL rơi vào nhánh lỗi chung", "{{Ánh xạ DataIntegrityViolationException "
+     "sang 409}}", "Chưa sửa (dữ liệu vẫn đúng)"],
+])
+fill_grey(P("[Nhận xét: loại lỗi"), "Lỗi hay gặp nhất là khác biệt môi trường (H2 với MySQL, trình duyệt giữ bộ nhớ đệm, "
+          "ngày hệ thống), phát hiện được nhờ chạy test trên CSDL thật và thử trên trình duyệt chứ không phải nhờ test đơn "
+          "vị. BUG-007 là lỗi trong mã test do AI sinh, phát hiện ngay khi chạy test. BUG-008 … BUG-012 tìm được khi rà soát "
+          "sau tái cấu trúc bằng cách chạy bản demo trên CSDL tạm và gọi API đồng thời, không phải nhờ bộ test.")
+fill_table(T[86], [
+    ["1", "Toàn bộ AC của 18 user story", "106 test tự động", "Sau mỗi PR (CI)", "106/106 đạt, 20/12/2026, nhánh sprint3"],
+    ["2", "Chống ghi trùng, lỗi giữa chừng", "TC-011-04, 06, 07, 09; XungDotDongThoiTest", "Sau mỗi PR", "Đạt, 20/12/2026"],
+    ["3", "Lỗi đã sửa BUG-001 … BUG-011", "Test tương ứng trong CuDanTest, ThuPhiTest, Sprint1ApiTest, Sprint23ApiTest", "Sau mỗi PR",
+     "Đạt, 20/12/2026; BUG-005, 006, 007 không còn áp dụng (giao diện cũ đã bỏ)"],
+    ["4", "Chạy trên MySQL", "Toàn bộ test với cấu hình MySQL", "Trước khi gắn tag", "Sprint 2 đạt 66/66; Sprint 3: {{chưa chạy}}"],
+    ["5", "Kịch bản UAT", "KB-01 … KB-05", "Trước khi gắn tag", "{{Chưa chạy (UAT lần 2: 28/12/2026)}}"],
+])
+fill_table(T[87], [
+    ["Kế hoạch kiểm thử (8.1)", "{{Tester}}", KHAI, MUC, NK, "Bảng 8.1"],
+    ["Dữ liệu kiểm thử (8.2)", "{{Tester}}", "{{Dev backend}}", MUC, NK, "DuLieuMau.java, HieuNangTest.java"],
+    ["Thiết kế test case UC-011 (8.3)", "{{Tester}}", "{{BA}}", MUC, NK, "ThuPhiTest, GiaoDichNopTienTest"],
+    ["Mã kiểm thử tự động Sprint 1, 2", "{{Thành viên}}", "{{Thành viên}}", MUC, NK, "CuDanTest, ThuPhiTest"],
+    ["Mã kiểm thử tự động Sprint 3", CLAUDE + ", " + KHAI + " điều khiển", "{{Tester}}", "3", "AI-002",
+     "CongNoThongKeTest, TraCuuCuDanTest, CaNhanTest"],
+    ["Mã kiểm thử API, đồng thời, cache (19 – 20/12)", "{{Công cụ AI / thành viên thực hiện}}", "{{Tester}}", "{{Mức}}",
+     "AI-008", "Sprint1ApiTest, Sprint23ApiTest, RbacDongVaRollbackTest, XungDotDongThoiTest, CacheCaffeineTest, "
+     "HieuNangThucTeTest"],
+    ["Kiểm thử phi chức năng (8.4)", "{{Tester}}", KHAI, MUC, NK, "HieuNangTest"],
+    ["Báo cáo lỗi, kiểm thử hồi quy (8.6, 8.7)", "{{Tester}}", "{{Dev backend}}", MUC, NK, "Bảng 8.7, 8.8"],
+])
+fill_grey(P("[Nhận xét hai đến ba câu]"), "Test Sprint 3 do AI viết cùng lúc với mã chức năng (AI-002), nên có nguy cơ test chỉ "
+          "kiểm tra đúng điều mã đang làm thay vì điều AC yêu cầu. Tester cần đọc lại từng test Sprint 3 theo AC ở Bảng 2.6 "
+          "và thử làm hỏng mã (ví dụ bỏ điều kiện ngày cuối đợt) để xem test có báo lỗi không.")
+
+# ================================================================ CHƯƠNG 9
+multi(P("[Đoạn giới thiệu chương"), "Chương này mô tả gói bàn giao, môi trường, cách cài đặt trên Windows và hướng dẫn sử "
+      "dụng cho hai công việc thường gặp, viết cho thành viên BQT không biết lập trình. Từ bản 20/12/2026 phần mềm gồm hai "
+      "phần (REST API và giao diện React), nên cách cài khác các bản Sprint 1 – 3.")
+fill_grey(P("Phiên bản:"), ["{{v0.3.0-sprint3}}", "{{mã commit}}", "{{dd/mm/2026}}"])
+fill_table(T[88], [
+    ["1", "Mã nguồn", REPO, "Nhánh main sau khi gộp Sprint 3"],
+    ["2", "Bản đã build hoặc bộ cài (nếu có)", "Dockerfile, docker-compose.yml, nginx/nginx.conf", "Build và chạy bằng Docker "
+     "Compose; gói zip .bat ở " + REPO + "/releases là bản Sprint 3 cũ, chưa có giao diện React"],
+    ["3", "Tập lệnh tạo cơ sở dữ liệu và dữ liệu thử", "src/main/resources/db/migration", "Flyway V1 … V3 tạo bảng khi chạy; "
+     "dữ liệu demo nạp bằng hồ sơ demo (DuLieuMau)"],
+    ["4", "Tệp cấu hình mẫu", "src/main/resources/application*.properties", "H2 (mặc định), demo, mysql; mật khẩu đọc từ "
+     "biến môi trường"],
+    ["5", "Tài liệu", "README.md, HUONG_DAN_CAI_DAT.md, docs/", "Cài đặt, sử dụng, Sprint Backlog, báo cáo, slide"],
+])
+fill_grey(P("Chức năng có trong phiên bản"), "Tài khoản: đăng nhập (JWT), tạo tài khoản, tạo vai trò và gán quyền theo bảng, khóa, đổi mật khẩu. Cư dân: "
+          "căn hộ, hộ, nhân khẩu, chuyển đến, chuyển đi, tạm trú, tạm vắng, tra cứu và xuất Excel. Thu phí: khoản thu, đợt "
+          "đóng góp, lập kỳ, ghi nộp, ghi đóng góp, giấy xác nhận. Báo cáo: hộ còn thiếu, thống kê thực thu, xuất Excel.")
+fill_grey(P("Hạn chế đã biết"), "Đơn giá trong dữ liệu demo là số giả lập (RR-01); chưa cài thử trên Windows (NFR-006); test "
+          "chưa chạy trên MySQL; gói zip .bat cũ và file jar chạy riêng không còn có giao diện; hai người tạo cùng mã cùng "
+          "lúc thì một người nhận lỗi 500 (BUG-012); không có chức năng sửa, hủy lần nộp đã ghi (chỉ ghi thêm, theo QT-07); chưa xử lý "
+          "nộp thừa (QT-05).")
+fill_table(T[89], [
+    ["Hệ điều hành", "Windows 10/11 64-bit, macOS hoặc Linux", "macOS (máy của " + KHAI + ")", "Chưa thử trên Windows"],
+    ["Phần cứng", "CPU 2 nhân, RAM 4 GB, 500 MB đĩa trống", "MacBook (Apple Silicon)", ""],
+    ["Phần mềm nền", "Docker Desktop (cách A); hoặc Java 21 và Node.js 20+ (cách B)", "JDK 21, Maven 3.9, Node.js",
+     "Node.js cần để build giao diện ở cả hai cách"],
+    ["Cơ sở dữ liệu", "MySQL 8.4 trong Docker; hoặc H2 có sẵn", "H2; MySQL (Sprint 2)", "Khuyến nghị MySQL khi dùng thật"],
+    ["Mạng, cổng kết nối", "Cách A: cổng 80; cách B: cổng 8080 và 5173", "localhost:5173 (Vite), 8080 (API)",
+     "Đổi cổng API bằng --server.port"],
+    ["Phía người dùng", "Chrome, Edge hoặc Firefox bản mới", "Trình duyệt dựa trên Chromium", ""],
+])
+fill_table(T[90], [
+    ["1", "Cài Docker Desktop và Node.js 20+; tải mã nguồn từ " + REPO, "docker --version, node --version in phiên bản", ""],
+    ["2", "Build giao diện: mở cửa sổ lệnh tại thư mục frontend, chạy npm ci rồi npm run build", "Có thư mục frontend/dist",
+     "Lỗi mạng khi npm ci: thử lại hoặc đổi mạng"],
+    ["3", "Đặt biến môi trường BLUEMOON_JWT_SECRET (chuỗi ngẫu nhiên ≥ 32 ký tự), BLUEMOON_ADMIN_PASSWORD, DB_PASSWORD",
+     "Không bỏ trống JWT secret", "Thiếu BLUEMOON_JWT_SECRET: docker compose dừng và báo phải đặt biến"],
+    ["4", "Tại thư mục gốc chạy docker compose up -d --build", "4 dịch vụ nginx, app (2 bản), mysql, redis chạy",
+     "Port 80 is already allocated: tắt phần mềm đang dùng cổng 80"],
+    ["5", "Mở trình duyệt tại http://<địa chỉ máy chủ>, đăng nhập admin", "Thấy trang Tổng quan BlueMoon",
+     "Đăng nhập báo lỗi mạng: đợi app khởi động xong (docker compose logs app)"],
+    ["6", "Tạo tài khoản cho từng thành viên BQT theo vai trò; không dùng chung admin", "Thành viên đăng nhập được", ""],
+    ["B", "Chạy thử trên một máy không cần Docker: mvn spring-boot:run -Dspring-boot.run.profiles=demo; cửa sổ khác: cd "
+     "frontend, npm install, npm run dev", "Mở http://localhost:5173 thấy trang đăng nhập; có dữ liệu demo",
+     "Mở localhost:8080 chỉ thấy lỗi JSON 401: đúng, cổng 8080 chỉ có API"],
+])
+fill_table(T[91], [
+    ["Người thực hiện, không tham gia viết hướng dẫn", "{{Họ tên}}"],
+    ["Môi trường", "{{Máy Windows, phiên bản, Java}}"],
+    ["Thời gian hoàn thành", "{{phút}}"],
+    ["Bước gặp khó khăn", "{{Chưa thực hiện: task T26 Sprint 3; HUONG_DAN_CAI_DAT.md vẫn mô tả cách cài .bat cũ}}"],
+])
+fill_grey(P("Đối tượng và phạm vi sử dụng"), "Thành viên BQT chung cư BlueMoon dùng để quản lý hồ sơ cư dân và thu phí hằng "
+          "tháng; không dùng để thanh toán trực tuyến, không dùng cho cư dân tự đăng nhập.")
+fill_grey(P("[Tên công việc 1]"), "Tra cứu và xuất danh sách cư dân")
+fill_grey(P("Người thực hiện"), "Cán bộ cư dân")
+fill_grey(P("Trước khi bắt đầu"), "Đã đăng nhập bằng tài khoản Cán bộ cư dân; biết tiêu chí cơ quan chức năng yêu cầu.")
+multi(P("[Thao tác]"), [
+    "Bấm \"Tra cứu\" trên thanh menu.",
+    "Nhập một hoặc nhiều tiêu chí: mã hộ, mã căn hộ, một phần họ tên, loại cư trú; bấm \"Lọc danh sách\".",
+    "Kiểm tra danh sách; bấm \"Xuất Excel\" để tải file có đúng các dòng, cột đang hiển thị.",
+])
+remove(P("[Thao tác]"))
+fill_grey(P("Kết quả"), "Danh sách nhân khẩu khớp tiêu chí, kèm loại cư trú tính đến hôm nay, thời hạn tạm trú, tạm vắng "
+          "(Hình 9.1); file .xlsx tải về máy.")
+fill_grey(P("Lưu ý"), "Không ai khớp thì danh sách trống; bấm \"Xóa lọc\" để làm lại. Kết quả chia trang, dùng nút Trang sau. "
+          "Không thấy nút Xuất Excel nghĩa là tài khoản không có quyền xuất; nhờ quản trị viên kiểm tra vai trò.")
+img(92, "A_tra_cuu.png")
+fill_grey(P("Hình 9.1"), "Tra cứu cư dân, đăng nhập bằng Thủ quỹ nên không có nút Xuất Excel")
+fill_grey(P("[Tên công việc 2]"), "Ghi nhận một lần nộp tiền")
+multi(P("[Trình bày tương tự]"), [
+    "**Người thực hiện:** Thủ quỹ.",
+    "**Trước khi bắt đầu:** cán bộ thu phí đã lập kỳ thu của tháng; có mã hộ hoặc tên người đại diện.",
+    "**Các bước:** (1) bấm \"Nộp tiền\", chọn hộ trong ô Hộ gia đình (ví dụ H003); (2) ở khoản còn thiếu, bấm \"Ghi nộp\"; "
+    "(3) kiểm tra số tiền được điền sẵn, sửa nếu hộ chỉ nộp một phần, nhập người nộp và ghi chú; (4) bấm \"Lưu giao dịch "
+    "nộp tiền\"; (5) trong bảng Lịch sử nộp tiền, bấm \"Phiếu thu\" rồi \"In phiếu\" nếu cư dân cần.",
+    "**Kết quả:** thông báo \"Đã ghi nhận nộp …\", số còn thiếu của hộ giảm đúng số vừa nộp; các máy khác đang mở trang "
+    "tự cập nhật.",
+    "**Lưu ý:** số tiền gõ được \"500.000\", \"500,000\" hoặc \"500 000\"; không nhận số lẻ như \"7.5\" và không nhận số lớn "
+    "hơn số còn thiếu (lỗi hiện dưới ô, Hình 7.1). Lỡ bấm Lưu hai lần cũng chỉ có một lần nộp. Lần nộp đã ghi không sửa được; nếu ghi nhầm, báo quản trị viên.",
+])
+fill_table(T[93], [
+    ["Hình thức", "Chỉ chạy cục bộ"],
+    ["Địa chỉ hoặc tệp", "Chạy theo cách B (Bảng 9.3) rồi mở http://localhost:5173"],
+    ["Thời gian duy trì", "Mã nguồn giữ trên GitHub, không giới hạn"],
+    ["Tài khoản thử", "Xem phần Thông tin sản phẩm nộp"],
+    ["Dữ liệu có sẵn", "12 căn hộ, 6 hộ H001 … H006, 14 nhân khẩu, 3 khoản thu (phí dịch vụ 7.000 đ/m², phí vệ sinh 30.000 đ/hộ, "
+     "quỹ khuyến học), kỳ thu tháng hiện tại, vài lần nộp, đợt \"Khuyến học năm học 2026–2027\""],
+    ["Điểm khác so với bản cài đặt đầy đủ", "CSDL demo lưu riêng ở data/demo; có sẵn tài khoản 4 vai trò; đơn giá giả lập"],
+    ["Cách khôi phục dữ liệu ban đầu", "Tắt phần mềm, xóa tệp data/demo.mv.db, chạy lại với hồ sơ demo"],
+    ["Video demo", "{{Link}}, thời lượng {{phút}}"],
+])
+fill_table(T[94], [
+    ["Gói bàn giao (9.1)", KHAI + "; {{AI-008}}", "{{Tester}}", MUC, NK, "Dockerfile, docker-compose.yml"],
+    ["Yêu cầu môi trường, hướng dẫn cài đặt (9.2, 9.3)", KHAI, "{{Tester}}", MUC, NK, "HUONG_DAN_CAI_DAT.md"],
+    ["Cài đặt thử trên máy khác (9.3)", "{{Tester}}", KHAI, "0", "–", "{{Chưa thực hiện (T26)}}"],
+    ["Hướng dẫn sử dụng (9.4)", CLAUDE + ", " + KHAI + " điều khiển", "{{BA}}", "3", "AI-006", "Mục 9.4"],
+    ["Bản demo, video (9.5)", KHAI, "{{Thành viên}}", MUC, NK, "DuLieuMau.java; {{video}}"],
+])
+fill_grey(P("[Nhận xét hai đến ba câu]"), "Hướng dẫn cài đặt chưa được một thành viên khác cài thử trên máy Windows, nên chưa "
+          "đạt yêu cầu \"người khác cài được mà không cần hỏi nhóm\". Sau khi chuyển sang React, README.md, HUONG_DAN_CAI_DAT.md "
+          "và gói zip .bat chưa được cập nhật; cần sửa cùng lúc với việc cài thử trước UAT lần 2 (T26).")
+
+# ================================================================ CHƯƠNG 10
+multi(P("[Đoạn giới thiệu chương"), "Chương này tổng hợp việc dùng AI từ nhật ký ở Phụ lục A. Phần đã ghi nhận đầy đủ là "
+      "phiên làm việc ngày 18/12/2026 với Claude Code và các lần rà soát mã, cập nhật báo cáo ngày 19 – 20/12/2026; công cụ "
+      "dùng cho đợt tái cấu trúc 19 – 20/12 (AI-008) và việc dùng AI của từng thành viên ở Sprint 1, 2 do nhóm bổ sung.")
+fill_table(T[95], [
+    ["Claude Code", "Claude Opus 5.5", "Tác tử (agent): đọc, sửa tệp, chạy lệnh, mở trình duyệt", KHAI,
+     "Viết mã, test Sprint 3; Sprint Backlog Sprint 3; vẽ biểu đồ; soạn báo cáo, slide; rà soát mã sau tái cấu trúc",
+     "18/12/2026 (Sprint 3); 19 – 20/12/2026"],
+    ["{{Công cụ dùng cho AI-008}}", "{{Mô hình}}", "{{Kiểu dùng}}", "{{Thành viên}}", "Tái cấu trúc REST API, JWT, phân quyền "
+     "động, React, Docker; viết lại test", "19 – 20/12/2026"],
+    ["{{Công cụ khác}}", "{{Mô hình}}", "{{Trò chuyện / Tích hợp trong công cụ lập trình}}", "{{Thành viên}}", "{{Mục đích}}",
+     "{{Thời gian}}"],
+])
+fill_grey(P("[Lý do chọn công cụ"), "Claude Code được chọn ở Sprint 3 vì làm việc trực tiếp trên repository: chạy được "
+          "mvn test, mở bản demo trên trình duyệt để tự kiểm tra, nên kết quả kiểm chứng được ngay bằng test. {{Thay đổi công "
+          "cụ trong quá trình thực hiện, nếu có}}.")
+fill_table(T[96], [
+    ["Khai phá yêu cầu", "{{Nhóm khai}}", "Khai phá, đóng vai, chốt 20 RAW", MUC, NK],
+    ["Kế hoạch, tổ chức", "Lập Sprint Backlog Sprint 3, kịch bản UAT lần 2 từ kế hoạch và kết quả test",
+     KHAI + " giao việc, giữ thứ tự ưu tiên; nhóm xác nhận phân công", "3", "AI-003"],
+    ["Đặc tả, phân tích", "Viết lại đặc tả UC-011, lớp phân tích từ mã nguồn", "Chốt AC từ trước; {{BA rà soát}}", "3", "AI-006"],
+    ["Thiết kế", "Vẽ 13 biểu đồ từ mã nguồn", "Quyết định kiến trúc, công nghệ từ trước Sprint 1", "3", "AI-004"],
+    ["Xây dựng", "Viết mã 6 user story Sprint 3, sửa lỗi hiển thị; tái cấu trúc REST API + React (AI-008); rà soát, tìm "
+     "lỗi (AI-009)", KHAI + " ra yêu cầu, chọn phạm vi, tự sửa các lỗi AI-009 tìm được; {{review PR}}", "3; {{AI-008}}",
+     "AI-001, AI-005, AI-008, AI-009"],
+    ["Kiểm thử", "Viết test Sprint 3 theo AC, chạy toàn bộ test, đo hiệu năng, thử trên trình duyệt", "AC do nhóm viết từ trước; "
+     "{{Tester đọc lại test}}", "3", "AI-002"],
+    ["Tài liệu, triển khai", "Soạn báo cáo và slide từ dữ liệu dự án", "Điền phần cá nhân, rà soát số liệu, ký cam kết", "3",
+     "AI-006, AI-007"],
+])
+fill_table(T[97], [
+    ["1. AI hỗ trợ", "{{số}}", "{{Nhóm bổ sung}}"],
+    ["2. Cùng thực hiện", "{{số}}", "{{Nhóm bổ sung}}"],
+    ["3. AI thực hiện chính", "8 (AI-001 … AI-007, AI-009) + {{AI-008 nếu mức 3}} + {{số lần ở Sprint 1, 2}}",
+     "Mã nguồn, test Sprint 3; báo cáo; biểu đồ"],
+])
+fill_grey(P("Công việc nhóm chủ động không dùng AI"), "{{Liệt kê và lý do, ví dụ: chọn phạm vi, ưu tiên backlog, đánh giá "
+          "chéo, ký cam kết}}")
+fill_grey(P("[Giới thiệu các tình huống"), "Hai tình huống dưới đây đều xảy ra trong phiên làm Sprint 3 ngày 18/12/2026. Tình "
+          "huống 1 là lần AI cho kết quả sai; tình huống 2 cho thấy lỗi chỉ phát hiện được khi nhìn kết quả tận mắt.")
+fill_grey(P("Bảng 10.3"), ["1", "Test do AI viết so sánh sai chuỗi HTML"])
+fill_table(T[98], [
+    ["Mã nhật ký, người sử dụng", "AI-002, " + KHAI],
+    ["Bối cảnh, mục đích", "Viết test cho US-018 (thông tin cá nhân) cùng lúc với mã chức năng"],
+    ["Prompt chính", "\"làm sprint 3 trước rồi điền cả 2\" (yêu cầu chung cho cả sprint)"],
+    ["Kết quả AI đưa ra", "CaNhanTest kiểm tra trang có chuỗi \"Hoàng Thị Em\""],
+    ["Vấn đề hoặc giá trị mang lại", "Test luôn sai vì Thymeleaf mã hóa chữ có dấu trong thuộc tính value thành "
+     "Ho&agrave;ng; AI đã giả định sai cách hiển thị HTML"],
+    ["Cách phát hiện, kiểm chứng", "Chạy toàn bộ mvn test: 1 test hỏng"],
+    ["Cách xử lý", "AI đổi điều kiện sang kiểm tra \"Thủ quỹ\" và \"thuquy1\"; sau đó 123/123 test đạt (ngày 18/12). Test này đã "
+     "được viết lại khi bỏ Thymeleaf. {{Tester cần xác "
+     "nhận điều kiện mới vẫn đủ để kiểm tra AC3}}"],
+    ["Bài học", "Test do AI viết phải được chạy và đọc lại; sửa test cho \"xanh\" có thể làm yếu điều cần kiểm tra"],
+])
+fill_grey(P("Bảng 10.4"), ["2", "Lỗi hiển thị chỉ thấy khi nhìn tận mắt"])
+fill_table(T[99], [
+    ["Mã nhật ký, người sử dụng", "AI-004, AI-005, " + KHAI],
+    ["Bối cảnh, mục đích", "Vẽ biểu đồ cho báo cáo; chụp màn hình bản demo"],
+    ["Prompt chính", "Như AI-002; AI tự đề xuất bước tự kiểm tra bằng cách xem ảnh"],
+    ["Kết quả AI đưa ra", "Biểu đồ trình tự, biểu đồ hoạt động; ảnh chụp các trang mới"],
+    ["Vấn đề hoặc giá trị mang lại", "Biểu đồ trình tự có nhãn khung alt đè lên thông điệp; biểu đồ hoạt động có đường "
+     "\"Báo lỗi\" cắt qua ô; trang lịch sử nộp tiền làm mã NT-… xuống dòng. Test tự động không bắt được loại lỗi này"],
+    ["Cách phát hiện, kiểm chứng", "Xem ảnh xuất ra và ảnh chụp trình duyệt"],
+    ["Cách xử lý", "Vẽ lại hai biểu đồ; thêm CSS nowrap cho cột mã (task T29)"],
+    ["Bài học", "Với giao diện và tài liệu hình, phải nhìn kết quả cuối, không chỉ đọc mã sinh ra nó"],
+])
+fill_table(T[100], [
+    ["Yêu cầu", "AI thêm yêu cầu không ai đưa ra", "Đối chiếu từng US với RAW (Bảng 2.8)", "{{BA}}", "{{Nhóm bổ sung}}"],
+    ["Đặc tả, biểu đồ", "Vẽ ngược từ mã, hợp thức hóa điểm sai; chữ đè nhau", "Đối chiếu với AC và mã nguồn; xem ảnh",
+     KHAI + ", Claude Code tự xem ảnh", "AI-004: chữ đè, đường cắt ô"],
+    ["Thiết kế", "Thiết kế trái quy ước kiến trúc", "Review PR theo mục 6.1.2", "{{Dev backend}}", "{{Chưa review}}"],
+    ["Mã nguồn", "Mã chạy nhưng sai quy tắc, nhóm không hiểu", "106 test; chạy bản demo, gọi API đồng thời; {{review PR}}",
+     KHAI + "; {{người review}}", "AI-005: mã giao dịch xuống dòng; AI-009: 5 lỗi sau tái cấu trúc (BUG-008 … 012)"],
+    ["Test, dữ liệu thử", "Test kiểm tra theo mã thay vì theo AC", "Đọc test theo AC; làm hỏng mã thử", "{{Tester}}",
+     "AI-002: điều kiện so sánh sai"],
+    ["Tài liệu", "Số liệu không khớp phiên bản; tự điền phần cá nhân", "Đối chiếu với surefire, git log; để trống phần cá nhân",
+     "{{Người phụ trách từng chương}}", "AI-006: phần cá nhân để trống"],
+])
+fill_table(T[101], [
+    ["Ghi nhật ký AI trong ngày", "Một phần", "Phiên 18/12 có nhật ký; Sprint 1, 2: {{nhóm bổ sung}}"],
+    ["Mọi phần có AI qua PR có review", "Không", "Mã Sprint 3 và đợt tái cấu trúc 19 – 20/12 chưa có PR review; sẽ làm ở T25 "
+     "trước khi gộp"],
+    ["Không đưa dữ liệu thật, mật khẩu vào AI", "Đầy đủ", "Chỉ dùng dữ liệu giả lập, mật khẩu demo đã công khai trong README"],
+    ["Người dùng AI giải thích được phần AI làm", "{{Đầy đủ / Một phần / Không}}", "{{Kiểm tra khi review và vấn đáp}}"],
+])
+fill_grey(P("Lợi ích"), "Hoàn thành mã và test của 6 user story Sprint 3 (19 SP) trong một ngày, kèm số liệu đo hiệu năng và "
+          "Sprint Backlog cập nhật theo kết quả test thật (AI-001 … AI-003); AI tự chạy test và tự xem ảnh nên phát hiện được "
+          "lỗi của chính nó (AI-002, AI-004).")
+fill_grey(P("Hạn chế"), "Khối lượng sinh ra lớn hơn khả năng review của nhóm trong cùng ngày: hơn 30 tệp Sprint 3 chưa được "
+          "ai đọc (AI-001); tài liệu được viết sau khi có mã, nên đặc tả và biểu đồ mô tả cái đã làm thay vì định hướng việc "
+          "làm (AI-004, AI-006).")
+fill_table(T[102], [
+    ["Viết mã theo AC đã chốt, kèm test", "Quyết định phạm vi, quy tắc thu, cách xử lý nộp thừa", "AI-001; giả định 4"],
+    ["Vẽ biểu đồ từ đặc tả, mã nguồn", "Gộp mã khi chưa ai review", "AI-004; quy ước 3.6"],
+    ["Tổng hợp số liệu từ kết quả test, git", "Điền đóng góp, nhật ký, ý kiến của từng thành viên", "AI-006"],
+])
+fill_grey(P("Ảnh hưởng tới việc học"), "{{Mỗi thành viên tự viết: điều học được nhờ AI, kỹ năng chưa vững vì phụ thuộc AI "
+          "(ví dụ viết truy vấn tổng hợp, khóa dòng) và kế hoạch khắc phục}}")
+fill_grey(P("Nếu làm lại dự án"), "Giao AI từng user story nhỏ và review ngay trong ngày thay vì cả sprint một lần; viết đặc "
+          "tả và vẽ biểu đồ trước khi cho AI viết mã; ghi nhật ký AI từ Sprint 1.")
+
+# ================================================================ CHƯƠNG 11
+multi(P("[Đoạn giới thiệu chương"), "Chương này so sánh kết quả với kế hoạch ở Chương 3, mức độ hoàn thành từng user story, "
+      "đóng góp của từng thành viên và bài học về làm việc nhóm.")
+fill_table(T[103], [
+    ["1", "PBI-001 … 006, 17 SP, 50,5 giờ", "6/6 story, 17 SP; 54,5 giờ; 32 test", "+4 giờ",
+     "Phát sinh gói cài đặt Windows, CI, sửa 2 lỗi. Code dồn vào một commit 18/11, chưa qua PR → Sprint 2 dùng nhánh và PR"],
+    ["2", "PBI-007 … 012, 22 SP, 50 giờ", "6/6 story, 22 SP; 51 giờ; 79 test", "+1 giờ; tuần đầu không có tiến độ",
+     "30/11 – 04/12 không có commit, code dồn vào 05/12; đơn giá chưa chốt với BQT → Sprint 3 chia task ≤ 3 giờ"],
+    ["3", "PBI-013 … 018, 19 SP, 51 giờ", "6/6 story có code và test (18/12); 123 test, sau tái cấu trúc 20/12 còn 106 "
+     "test; còn T01, T02, T24 … T28",
+     "Lặp lại: 14 – 17/12 không có commit", "Mã do AI viết trong một ngày; review, MySQL, Windows, UAT lần 2 dời sang 21 – 28/12"],
+])
+fill_grey(P("Thay đổi về phạm vi"), "Không thêm, bớt user story. Thêm vai trò Cán bộ thu phí (quyết định ở Sprint 2, tách "
+          "người lập kỳ với người thu tiền) và yêu cầu NFR-003 (Sprint 3, tách từ RAW-015). Việc phát sinh T29 (mã giao dịch "
+          "xuống dòng) nhận vào Sprint 3. Ngoài kế hoạch: ngày 19 – 20/12 chuyển sang REST API + React, phân quyền động theo "
+          "bảng và triển khai Docker; không đổi user story nhưng làm thay đổi cách cài đặt (Chương 9).")
+STATUS = {1: ("Hoàn thành", ""), 2: ("Hoàn thành", "PR Sprint 2 gộp khi chưa có review"),
+          3: ("Một phần", "Đạt mọi AC; chưa review PR, chưa chạy MySQL")}
+ACN = {"US-001": 3, "US-002": 3, "US-003": 5, "US-004": 3, "US-005": 3, "US-006": 3, "US-007": 3, "US-008": 4, "US-009": 3,
+       "US-010": 5, "US-011": 2, "US-012": 4, "US-013": 2, "US-014": 4, "US-015": 3, "US-016": 3, "US-017": 4, "US-018": 3}
+rows = []
+for b in sorted(BACKLOG, key=lambda x: x[6]):
+    st, note = STATUS[b[6]]
+    n = ACN[b[0]]
+    rows.append([str(b[6]), b[0] + " / PBI-%03d" % (BACKLOG.index(b) + 1), b[1], b[2], st, "%d/%d" % (n, n), note])
+fill_table(T[104], rows)
+fill_table(T[105], [
+    ["Must", "13", "10", "3 (US-012, US-014, US-015)", "0"],
+    ["Should", "5", "2", "3 (US-007, US-013, US-018)", "0"],
+    ["Could", "0", "0", "0", "0"],
+])
+FULL = [
+    ("RAW-018", "US-001", "UC-004", "CanHo, KyThuService", "cudan/CanHoService", "CuDanTest; ThuPhiTest"),
+    ("RAW-001", "US-002, US-003", "UC-005", "Ho, HoService", "cudan/HoService", "CuDanTest, US003_TimSuaHo; HieuNangTest"),
+    ("RAW-002", "US-004", "UC-006", "NhanKhau", "cudan/NhanKhauService", "CuDanTest"),
+    ("RAW-003", "US-005, US-006", "UC-006, UC-007", "BienDong, TamTruTamVang", "cudan/NhanKhauService, TamTruService",
+     "CuDanTest, US006_TamTruTamVang"),
+    ("RAW-017", "US-007", "UC-008", "TraCuuService, XuatExcel", "cudan/TraCuuService", "TraCuuCuDanTest"),
+    ("RAW-004, RAW-005", "US-008", "UC-009", "KhoanThu, DotDongGop", "thuphi/KhoanThuService", "ThuPhiTest"),
+    ("RAW-006", "US-009", "UC-010", "KyThu, KhoanPhaiThu", "thuphi/KyThuService", "ThuPhiTest"),
+    ("RAW-007, RAW-008", "US-010", "UC-011", "NopTienService, LanNop", "thuphi/NopTienService",
+     "ThuPhiTest; GiaoDichNopTienTest"),
+    ("RAW-014", "US-011", "UC-011", "Mã phiên (Bảng 6.2)", "thuphi/NopTienService", "ThuPhiTest; GiaoDichNopTienTest"),
+    ("RAW-013", "US-012", "UC-012", "DongGop, DongGopService", "thuphi/DongGopService", "DongGopTest"),
+    ("RAW-009", "US-013", "UC-013", "MaGiaoDich, SoTien", "api/NopTienDongGopApiController", "Sprint23ApiTest (bước 4)"),
+    ("RAW-010", "US-014", "UC-014", "CongNoService", "thuphi/CongNoService", "CongNoThongKeTest; HieuNangTest"),
+    ("RAW-011", "US-015", "UC-015", "ThongKeService, DongThongKe", "thuphi/ThongKeService", "CongNoThongKeTest"),
+    ("RAW-020, RAW-015", "US-016", "UC-001", "JwtService, SecurityConfig", "cauhinh/JwtAuthFilter", "Sprint1ApiTest"),
+    ("RAW-015, RAW-020", "US-017", "UC-002", "TaiKhoan, VaiTroEntity, QuyenChuoi", "taikhoan/TaiKhoanService, VaiTroService",
+     "Sprint1ApiTest; RbacDongVaRollbackTest"),
+    ("RAW-012, RAW-019", "US-018", "UC-003", "CaNhanService", "taikhoan/CaNhanService", "CaNhanTest"),
+]
+fill_table(T[106], [list(f) + ["Đạt mọi AC"] for f in FULL])
+
+# Phiếu cá nhân: nhân bản cho 5 thành viên
+sheet_cap0 = T[107]._tbl.getprevious()
+fill_grey(sheet_cap0, KHAI)
+SHEET_ROWS = [
+    ["Họ tên, MSSV, vai trò", "{{ten}}, {{MSSV}}, {{vai}}"],
+    ["Sản phẩm phụ trách chính", "{{Tên sản phẩm, mã user story hoặc use case, mục trong báo cáo}}"],
+    ["Phần tự thực hiện", "{{Quyết định, thiết kế, mã nguồn, tài liệu do bản thân tạo ra}}"],
+    ["Phần có AI hỗ trợ", "{{Sản phẩm, mức AI, mã nhật ký}}"],
+    ["Cách kiểm chứng phần có AI", "{{Biện pháp cụ thể và vấn đề đã phát hiện}}"],
+    ["Khó khăn đã giải quyết", "{{Một đến hai vấn đề, cách giải quyết}}"],
+    ["Đóng góp cho người khác", "{{Sản phẩm đã rà soát, hỗ trợ, tích hợp}}"],
+    ["Minh chứng", "{{Commit, PR, tệp, biên bản}}"],
+    ["Điểm chưa làm tốt", "{{Tự đánh giá}}"],
+    ["Phần sẵn sàng trình bày khi vấn đáp", "{{Ba đến năm nội dung có thể giải thích chi tiết}}"],
+]
+MEM = [(KHAI, "Quản lý dự án, Scrum Master"), ("{{Họ và tên}}", "BA"), ("{{Họ và tên}}", "Dev backend"),
+       ("{{Họ và tên}}", "Dev giao diện"), ("{{Họ và tên}}", "Tester")]
+
+
+def sheet_rows(ten, vai):
+    r = [list(x) for x in SHEET_ROWS]
+    r[0][1] = ten + ", {{MSSV}}, " + vai
+    return r
+
+
+fill_table(T[107], sheet_rows(*MEM[0]))
+last = T[107]._tbl
+for i, (ten, vai) in enumerate(MEM[1:], start=1):
+    cap = clone_after(last, SHEET_CAP)
+    fill_grey(cap, "%s (%s)" % (ten, vai))
+    set_seq(cap, 4 + i)
+    last = clone_after(cap, SHEET_TBL)
+    fill_table(table_of(last, T[107]), sheet_rows(ten, vai))
+fill_grey(P("[Mỗi thành viên có một phiếu riêng]"), "Mỗi thành viên tự điền phiếu của mình; nhóm không điền thay.")
+set_cols(T[108], [2271, 1360, 1360, 1360, 1360, 1360])
+set_header(T[108], ["Nội dung", KHAI, "{{BA}}", "{{Dev backend}}", "{{Dev giao diện}}", "{{Tester}}"])
+fill_table(T[108], [
+    ["Yêu cầu, đặc tả", "{{…}}", "{{…}}", "{{…}}", "{{…}}", "{{…}}"],
+    ["Phân tích, thiết kế", "{{…}}", "{{…}}", "{{…}}", "{{…}}", "{{…}}"],
+    ["Xây dựng", "{{…}}; Sprint 3 do Claude Code thực hiện (AI-001)", "{{…}}", "{{…}}", "{{…}}", "{{…}}"],
+    ["Kiểm thử", "{{…}}", "{{…}}", "{{…}}", "{{…}}", "{{…}}"],
+    ["Quản lý, tài liệu, triển khai", "Kế hoạch, Sprint Backlog, phát hành; {{…}}", "{{…}}", "{{…}}", "{{…}}", "{{…}}"],
+    ["Số sản phẩm thực hiện / rà soát", "{{…}}", "{{…}}", "{{…}}", "{{…}}", "{{…}}"],
+    ["Số lần dùng AI theo mức 1 / 2 / 3", "{{…}} / {{…}} / 7", "{{…}}", "{{…}}", "{{…}}", "{{…}}"],
+    ["Số commit (không tính commit hợp nhất)", "8 (tài khoản git \"tqk\")", "0", "0", "0", "0"],
+    ["Số PR tạo / rà soát", "1 / 0", "0 / 0", "0 / 0", "0 / 0", "0 / 0"],
+])
+fill_grey(P("[Nhận xét về sự phân bổ"), "Toàn bộ 8 commit và PR duy nhất trên repository (tính đến 18/12/2026) đều từ tài "
+          "khoản của " + KHAI + ", vì kho chưa thêm thành viên khác làm collaborator. Vì vậy số commit không phản ánh đóng góp "
+          "của các thành viên khác; nhóm cần dựa vào phiếu cá nhân và biên bản họp. {{Nhóm bổ sung nhận xét}}")
+fill_table(T[109], [[n, "{{Tốt / Đạt / Cần cải thiện}}", "{{…}}", "{{…}}", "{{…}}", "{{…}}", "{{%}}"] for n, _ in MEM])
+fill_grey(P("Cách thống nhất"), "{{Các bước thực hiện, ngày họp, căn cứ}}")
+fill_grey(P("Ý kiến khác"), "{{Nội dung chưa thống nhất và lý do của mỗi bên, hoặc \"Không có\"}}")
+fill_table(T[110], [
+    ["Điều làm tốt, nên giữ", "Cả ba sprint", "Mỗi AC có test mang tên AC; chạy test trên CSDL thật; đo NFR-002 ngay khi làm",
+     "Bắt được BUG-001, 002, 004 trước khi demo; 60/60 AC có test"],
+    ["Điều chưa tốt, cần thay đổi", "Tuần đầu Sprint 2 và Sprint 3", "Chia task ≤ 3 giờ, nhận việc ngày đầu sprint, commit nhỏ "
+     "hằng ngày", "Chưa cải thiện: Sprint 3 vẫn dồn việc vào 18/12"],
+    ["Điều chưa tốt, cần thay đổi", "PR Sprint 2, mã Sprint 3", "Thêm thành viên làm collaborator; bắt buộc review trước khi gộp",
+     "{{Kết quả sau T25}}"],
+    ["Điều chưa tốt, cần thay đổi", "Cả dự án", "Hẹn BQT chốt đơn giá, ghi biên bản UAT ngay trong buổi",
+     "{{Kết quả UAT lần 2}}"],
+])
+fill_table(T[111], [
+    ["RR-01 BQT đổi quy tắc, chậm chốt đơn giá", "Có", "Đơn giá vẫn giả lập đến 18/12; nhờ đơn giá nhập trong phần mềm nên "
+     "không phải sửa mã. Chưa xử lý dứt điểm"],
+    ["RR-02 Tính sai số phải thu", "Không", "Chặn dữ liệu sai, test với số cụ thể; chưa đối chiếu với sổ BQT"],
+    ["RR-03 Ghi trùng, mất lần nộp", "Không", "Phòng ngừa bằng thiết kế (mã phiên, giao dịch, khóa dòng) và test đồng thời"],
+    ["RR-04 Thành viên bận, dồn việc", "Có", "Sprint 2, 3 đều có tuần không commit; bù bằng làm dồn một ngày và dùng AI. "
+     "Hiệu quả thấp vì việc review bị dồn theo"],
+    ["RR-05 Lộ thông tin cư dân", "Không", "Phân quyền theo chức năng, NFR-003, test cho 5 vai trò"],
+    ["RR-06 Dùng mã AI không kiểm chứng", "Có một phần", "Mã Sprint 3 và đợt tái cấu trúc 19 – 20/12 đã chạy test và thử "
+     "trên trình duyệt nhưng chưa ai review; phải xử lý ở T25 trước khi gộp"],
+])
+fill_grey(P("[Nhận xét: quy ước nào"), "Hai quy ước ở Chương 3 không được tuân thủ đầy đủ: review PR trước khi gộp (PR Sprint "
+          "2 gộp khi chỉ có CI; mã Sprint 3 chưa review) và nhịp commit hằng ngày. Nguyên nhân chung là việc dồn vào cuối "
+          "sprint, nên không còn thời gian cho người thứ hai đọc mã.")
+
+# ================================================================ KẾT LUẬN
+multi(P("[Một đến hai đoạn]"), [
+    "Nhóm đã xây dựng BlueMoon phiên bản 1.0 với đủ 18 user story (58 SP) trong ba sprint: quản lý cư dân, khoản thu và kỳ "
+    "thu, ghi nộp tiền chống ghi trùng, đóng góp tự nguyện, giấy xác nhận, hộ còn thiếu, thống kê và phân quyền theo vai "
+    "trò. Phiên bản cuối gồm REST API (JWT, phân quyền động theo bảng) và giao diện React, triển khai được bằng Docker. "
+    "106 test tự động đều đạt, 60/60 tiêu chí chấp nhận có test, NFR-002 đạt với 500 hộ và 12.000 giao dịch.",
+    "Về quy trình, nhóm áp dụng Scrum với Sprint Backlog, Definition of Done, Burndown và kịch bản UAT bám theo AC; ba rủi ro "
+    "lớn nhất ở phần thu tiền được xử lý bằng thiết kế và test.",
+])
+fill_table(T[112], [
+    ["MT-01", "Quản lý đủ hồ sơ cư dân, xuất được danh sách", "23/23 AC của E1 có test đạt; xuất Excel đúng từng ô", "Đạt",
+     "Mục 7.3, 8.5"],
+    ["MT-02", "Tính đúng số phải thu", "Test US-009 đạt với số cụ thể; chưa đối chiếu với sổ BQT", "Đạt một phần", "Mục 8.3; RR-01"],
+    ["MT-03", "Không ghi trùng, không mất lần nộp", "0 lần nộp trùng ở lưu lặp, 4 luồng đồng thời; lỗi giữa chừng không ghi gì",
+     "Đạt", "Mục 8.4 (NFR-004)"],
+    ["MT-04", "Tra cứu nhanh, đúng quyền", "100/100 lần ≤ 2 giây; mọi thao tác trái quyền bị từ chối; chưa đo trên MySQL cho "
+     "bản cuối", "Đạt", "Mục 8.4"],
+])
+fill_grey(P("[Các hạn chế quan trọng"), "Đơn giá vẫn là số giả lập nên số liệu chưa dùng được thật; chưa cài trên Windows và "
+          "chưa chạy test trên MySQL; mã nguồn Sprint 3 và đợt tái cấu trúc do AI làm chính và chưa được thành viên khác "
+          "review; hướng dẫn cài đặt, README và gói zip chưa cập nhật cho giao diện React; chưa có chức "
+          "năng điều chỉnh lần nộp ghi nhầm và chưa xử lý nộp thừa; các biểu đồ phân tích, thiết kế được vẽ sau khi có mã.")
+fill_grey(P("[Đề xuất gắn với hạn chế"), "Trước khi bàn giao: review mã Sprint 3 và đợt tái cấu trúc, ánh xạ lỗi trùng mã sang 409 (BUG-012), "
+          "cập nhật HUONG_DAN_CAI_DAT.md theo Bảng 9.3, chạy test trên MySQL, cài thử trên Windows, "
+          "nhập đơn giá thật sau khi BQT chốt. Phiên bản 2.0: phí gửi xe, thu hộ điện, nước, internet (dùng mẫu Strategy cho "
+          "cách tính); bút toán điều chỉnh có lý do và người duyệt cho lần nộp ghi nhầm; số dư chuyển kỳ khi hộ nộp thừa.")
+
+# ================================================================ TÀI LIỆU THAM KHẢO
+p_ref = P("[1] [Tác giả]")
+multi(p_ref, [
+    "[1] I. Sommerville, Software Engineering, 10th ed. Boston: Pearson, 2016.",
+    "[2] K. Schwaber and J. Sutherland, \"The Scrum Guide,\" Nov. 2020. [Online]. Available: https://scrumguides.org. "
+    "[Accessed: 18/12/2026].",
+    "[3] VMware Tanzu, \"Spring Boot Reference Documentation.\" [Online]. Available: https://docs.spring.io/spring-boot/. "
+    "[Accessed: 18/12/2026].",
+    "[4] VMware Tanzu, \"Spring Security Reference.\" [Online]. Available: https://docs.spring.io/spring-security/reference/. "
+    "[Accessed: 18/12/2026].",
+    "[5] Meta Open Source, \"React Documentation.\" [Online]. Available: https://react.dev. [Accessed: 20/12/2026].",
+    "[6] Chính phủ nước CHXHCN Việt Nam, Nghị định 13/2023/NĐ-CP về bảo vệ dữ liệu cá nhân, 17/4/2023.",
+    "[7] Graphviz, \"Graphviz Documentation.\" [Online]. Available: https://graphviz.org/documentation/. [Accessed: 18/12/2026].",
+    "[8] M. Jones, J. Bradley and N. Sakimura, \"JSON Web Token (JWT),\" RFC 7519, IETF, May 2015.",
+], op=lambda e, t: set_para(e, t))
+remove(P("[2] [Tác giả"))
+
+# ================================================================ PHỤ LỤC A
+fill_grey(P("Tổng số lần sử dụng được ghi"), ["9 (AI-001 … AI-009) + {{số lần Sprint 1, 2}}",
+                                               "{{link thư mục lưu hội thoại}}"])
+LOG = [
+    ("AI-001", "Xây dựng: mã nguồn 6 user story Sprint 3 (US-007, 012, 013, 014, 015, 018)",
+     "Viết mã chức năng Sprint 3", "\"lam sprint 3 truoc roi dien ca 2\"",
+     "Khoảng 30 tệp Java, 6 trang Thymeleaf, sửa SecurityConfig, VaiTro, Quyen, DuLieuMau",
+     "Giữ, chờ review PR (T25); trang Thymeleaf đã bỏ ở AI-008", "123 test; thử từng trang trên bản demo; đo NFR-002",
+     "3; nhánh sprint3/bao-cao-tra-cuu"),
+    ("AI-002", "Kiểm thử: CongNoThongKeTest, XacNhanWebTest, TraCuuCuDanTest, CaNhanTest; sửa HieuNangTest, ThuPhiWebTest, "
+     "BaoMatTest", "Viết test theo AC Sprint 3", "Như AI-001", "44 test mới, test hiệu năng lọc hộ còn thiếu, thống kê",
+     "Sửa 1 test so sánh sai chuỗi HTML (Bảng 10.3); test giao diện đã thay ở AI-008", "Chạy toàn bộ: 123/123 đạt (18/12)",
+     "3; src/test/java"),
+    ("AI-003", "Kế hoạch: Sprint Backlog Sprint 3, kịch bản UAT lần 2, theo dõi rủi ro",
+     "Lập file sprint 3 cùng dạng Sprint 1, 2", "Như AI-001", "docs/sprint-3/BlueMoon_Sprint3_Backlog.xlsx (29 task, 23 bước UAT)",
+     "Giữ; cột Phụ trách ghi theo vai trò, nhóm cần xác nhận", "Sheet Kiểm thử AC sinh từ surefire", "3; docs/sprint-3/BlueMoon_Sprint3_Backlog.xlsx"),
+    ("AI-004", "Thiết kế, tài liệu: 13 biểu đồ (Hình 2.1 … 6.7)", "Vẽ biểu đồ cho báo cáo", "Như AI-001",
+     "Tệp .dot và ảnh PNG, ve_hinh.py", "Vẽ lại 2 hình bị chữ đè, đường cắt ô", "Xem từng ảnh; đối chiếu với mã nguồn",
+     "3; docs/bao-cao/hinh"),
+    ("AI-005", "Xây dựng: sửa hiển thị mã giao dịch (T29)", "Sửa lỗi thấy khi chụp màn hình", "Như AI-001",
+     "CSS td.ma nowrap, thêm class ở 3 trang", "Giữ", "Chụp lại trang trên trình duyệt", "3; app.css"),
+    ("AI-006", "Tài liệu: báo cáo này", "Điền template báo cáo từ dữ liệu dự án", "Như AI-001",
+     "Nội dung các chương; để trống phần cá nhân, nhật ký của thành viên", "{{Nhóm rà soát từng chương}}",
+     "Đối chiếu số liệu với surefire, git log, file xlsx", "3; docs/bao-cao/dien_bao_cao.py"),
+    ("AI-007", "Tài liệu: slide trình bày", "Điền mẫu slide từ dữ liệu dự án", "Như AI-001", "BlueMoon_Slide_Nhom31.pptx",
+     "{{Nhóm rà soát}}", "Xem từng slide sau khi xuất ảnh", "3; docs/bao-cao"),
+]
+LOG2 = [
+    ("AI-008, 19 – 20/12/2026, {{thành viên}}", "Xây dựng, kiểm thử: chuyển sang REST API, JWT, phân quyền động, DbGateway, "
+     "cache, Flyway, React, Docker; viết lại test", "{{Công cụ}}", "{{Mục đích}}", "{{Prompt chính}}",
+     "Gói api, cauhinh mới; frontend/; db/migration; 106 test; TONG_KET_SUA_DOI.md", "{{Giữ / sửa}}",
+     "mvn test 106/106; " + CLAUDE + " rà soát (AI-009)", "{{Mức}}; nhánh sprint3/bao-cao-tra-cuu"),
+    ("AI-009, 19 – 20/12/2026, " + KHAI, "Kiểm thử, tài liệu: rà soát chất lượng mã sau tái cấu trúc; cập nhật báo cáo, "
+     "biểu đồ, ảnh chụp", CLAUDE, "Đánh giá mã mới; sửa báo cáo theo mã hiện tại", "\"kiem tra chat luong code hien tai\"; "
+     "\"sua lai bao cao va push\"", "Danh sách lỗi BUG-008 … BUG-012; bản báo cáo này; Hình 5.1, 6.1 … 6.7; ảnh Hình 7.1 … 9.1",
+     "Nhóm tự sửa BUG-008 … 011; BUG-012 còn mở", "Chạy bản demo trên CSDL tạm, gọi API đồng thời, mvn test; xem từng ảnh",
+     "3; docs/bao-cao"),
+]
+fill_table(T[113], [[c + ", 18/12/2026, " + KHAI, a, CLAUDE, b, p, k, g, v, m] for c, a, b, p, k, g, v, m in LOG]
+           + [[c, a, t, b, p, k, g, v, m] for c, a, t, b, p, k, g, v, m in LOG2]
+           + [["{{AI-0xx, ngày, thành viên}}", "{{Sprint 1, 2}}", "{{…}}", "{{…}}", "{{…}}", "{{…}}", "{{…}}", "{{…}}", "{{…}}"]])
+fill_table(T[114], [
+    ["1", "{{Thành viên}}", "{{Gợi ý hoàn thành mã / Tra cứu cú pháp / Soát chính tả}}", "{{Công cụ}}", "{{…}}"],
+    ["2", "{{Thành viên}}", "{{…}}", "{{Công cụ}}", "{{…}}"],
+    ["3", KHAI, "Không có lần dùng nhỏ ngoài AI-001 … AI-009", CLAUDE, "Mọi lần dùng của " + KHAI + " đã ghi ở Bảng A.1"],
+])
+
+# ================================================================ PHỤ LỤC B
+fill_table(T[115], [
+    ["User story và tiêu chí chấp nhận", "Bảng 2.6", "US-001 … US-018 (đủ cả 18)", "{{BA}}", "Bảng 2.6; BlueMoon_2_Epic_User_Story.xlsx"],
+    ["Đặc tả use case", "Bảng 4.3, Bảng 4.4", "UC-011. Các UC khác: Chưa có", "{{BA}}", "Mục 4.3"],
+    ["Biểu đồ trình tự", "Hình 5.1", "UC-011. Các UC khác: Chưa có", "Claude Code (AI-004)", "Mục 5.2"],
+    ["Đặc tả bảng dữ liệu", "Bảng 6.4", "lan_nop; các bảng khác xem Hình 6.4 và lớp @Entity", "Claude Code (AI-006)", "Mục 6.4"],
+    ["Danh sách API (nếu có)", "Bảng 6.5", "REST API chính, nhóm theo use case; đủ mọi đường dẫn xem gói api", "{{AI-008}}",
+     "Mục 6.5"],
+    ["Đặc tả màn hình", "Bảng 6.6", "Ghi nộp tiền. Các màn hình khác: Chưa có", "{{Dev giao diện}}", "Mục 6.6"],
+])
+fill_grey(P("[Nội dung chi tiết theo thứ tự"), "Nhóm chưa viết đặc tả chi tiết cho các use case, màn hình ngoài nghiệp vụ "
+          "chính (ghi \"Chưa có\" ở Bảng B.1).")
+
+# ================================================================ PHỤ LỤC C
+fill_grey(P("Phiên bản được kiểm thử"), "nhánh sprint3/bao-cao-tra-cuu, 20/12/2026")
+fill_table(T[116], [
+    ["UC-001, UC-002 (US-016, US-017)", "3 + 6", "9", "0", "0", "0", "{{AI-008}}", "Sprint1ApiTest, RbacDongVaRollbackTest"],
+    ["UC-003 (US-018)", "7", "7", "0", "0", "0", "Claude Code (AI-002)", "CaNhanTest.java"],
+    ["UC-004 … UC-007 (US-001 … US-006)", "29 + 5", "34", "0", "0", "0", "{{Tester}}; {{AI-008}}", "CuDanTest, XungDotDongThoiTest"],
+    ["UC-008 (US-007)", "4", "4", "0", "0", "0", "Claude Code (AI-002)", "TraCuuCuDanTest.java"],
+    ["UC-009 … UC-011 (US-008 … US-011)", "22 + 3", "25", "0", "0", "0", "{{Tester}}", "ThuPhiTest, GiaoDichNopTienTest"],
+    ["UC-012 (US-012)", "9", "9", "0", "0", "0", "{{Thành viên}}", "DongGopTest.java"],
+    ["UC-013 … UC-015 (US-013 … US-015)", "9 + 1", "10", "0", "0", "0", "Claude Code (AI-002); {{AI-008}}",
+     "CongNoThongKeTest, Sprint23ApiTest"],
+    ["NFR-002, cache, dữ liệu demo", "4 + 1 + 2 + 1", "8", "0", "0", "0", "{{Tester}}; {{AI-008}}",
+     "HieuNangTest, HieuNangThucTeTest, CacheCaffeineTest, DuLieuMauTest"],
+    ["Tổng", "106", "106", "0", "0", "0", "", "target/surefire-reports"],
+])
+pc = P("[Nội dung test case theo mẫu")
+fill_grey(pc, "Test case UC-011 theo mẫu Bảng 8.3 ở mục 8.3.2; các test còn lại đặt tên theo AC "
+          "trong " + REPO + "/tree/main/src/test/java và bảng AC – test của từng sprint.")
+TC_MAP = [
+    ("TC-011-01", "ThuPhiTest.US010_GhiNop.AC1_soConThieuGiamDungBangSoVuaNop"),
+    ("TC-011-02", "ThuPhiTest.US010_GhiNop.AC2_soTienKhongDuongHoacKhongPhaiSoThiTuChoi"),
+    ("TC-011-03", "ThuPhiTest.US010_GhiNop.AC3_lichSuCoHoKhoanKyTienNguoiThuThoiDiem"),
+    ("TC-011-04", "GiaoDichNopTienTest.US010_AC4_loiGiuaChungThiKhongGhiGiVaSoConThieuGiuNguyen"),
+    ("TC-011-05", "ThuPhiTest.US010_GhiNop.AC5_vuotSoConThieuThiTuChoi"),
+    ("TC-011-06", "GiaoDichNopTienTest.US010_AC5_haiLanNopKhacNhauCungLucKhongVuotSoConThieu"),
+    ("TC-011-07", "ThuPhiTest.US011_ChongGhiTrung.AC1_luuLaiCungLanNopKhongGhiThem"),
+    ("TC-011-08", "ThuPhiTest.US011_ChongGhiTrung.AC2_haiLanNopKhacNhauCungSoTienDeuDuocGhi"),
+    ("TC-011-09", "GiaoDichNopTienTest.US011_haiLanLuuCungLucChiGhiMotLan"),
+    ("TC-011-10", "Sprint23ApiTest.luongDayDuSprint2VaSprint3QuaRestApi (bước 4)"),
+    ("TC-011-11", "ThuPhiTest.US011_ChongGhiTrung.thieuMaPhienThiTuChoi"),
+    ("TC-011-12", "RbacDongVaRollbackTest.dbGatewayChanGhiTraiQuyenVaTuDongRollback"),
+]
+multi(pc, [None] + ["%s: %s" % x for x in TC_MAP],
+      op=lambda e, t: None if t is None else set_para(e, t))
+
+
+# ================================================================ PHỤ LỤC D
+fill_table(T[117], [
+    ["quangkhai2311-svg/bluemoon#1", "05/12/2026", "32d9dbd", "Sprint 2: thu phí, tìm sửa hộ, tạm trú tạm vắng; sprint2/thu-phi",
+     KHAI, "Chưa có (chỉ CI)", "US-003, 006, 008 … 011; BUG-004, BUG-005", "{{mức, mã}}"],
+    ["{{PR Sprint 3}}", "{{dd/mm}}", "{{mã}}", "Sprint 3; sprint3/bao-cao-tra-cuu", KHAI, "{{Thành viên review}}",
+     "US-007, 012 … 015, 018; tái cấu trúc REST API + React; BUG-006 … BUG-011", "3, AI-001 … AI-009"],
+])
+fill_grey(P("Link lịch sử commit"), REPO + "/commits/main")
+
+# ================================================================ PHỤ LỤC E
+fill_table(T[118], [
+    ["1", "05/10/2026", "Khởi động", "{{…}}", "{{…}}", "{{…}}"],
+    ["2", "16/11/2026", "Lập kế hoạch Sprint 1", "{{…}}", "{{…}}", "BlueMoon_Sprint1_Backlog.xlsx"],
+    ["3", "27/11/2026", "Sơ kết, rút kinh nghiệm Sprint 1", "{{…}}", "{{…}}", "Sheet Sprint Review, Retrospective"],
+    ["4", "30/11/2026", "Lập kế hoạch Sprint 2", "{{…}}", "{{…}}", "BlueMoon_Sprint2_Backlog.xlsx"],
+    ["5", "11/12/2026", "UAT lần 1, sơ kết Sprint 2", "{{…}}", "{{…}}", "{{Biên bản UAT lần 1 chưa ghi}}"],
+    ["6", "14/12/2026", "Lập kế hoạch Sprint 3", "{{…}}", "{{…}}", "docs/sprint-3/BlueMoon_Sprint3_Backlog.xlsx"],
+    ["7", "25/12/2026", "Sơ kết, rút kinh nghiệm Sprint 3", "{{…}}", "{{…}}", "{{…}}"],
+])
+fill_table(T[119], [
+    ["Buổi họp, ngày, thời gian, hình thức", "Lập kế hoạch Sprint 3, 14/12/2026, {{giờ}}, {{trực tiếp / trực tuyến}}"],
+    ["Có mặt, vắng mặt (lý do)", "{{…}}"],
+    ["Nội dung thảo luận chính", "Mục tiêu Sprint 3; chọn 6 user story (19 SP); chia 28 task ≤ 3 giờ; kết quả UAT lần 1 "
+     "{{…}}"],
+    ["Quyết định và lý do", "Làm story Must (US-012, 014, 015) trước; thêm quyền xuất danh sách cư dân (NFR-003) để giảm "
+     "rủi ro lộ dữ liệu; {{…}}"],
+    ["Việc cần làm: người phụ trách, thời hạn", "Theo Sprint Backlog Sprint 3 (Bảng 3.4); {{…}}"],
+    ["Vấn đề chưa giải quyết", "Đơn giá thật (RR-01); biên bản UAT lần 1; thử trên Windows"],
+])
+
+# ================================================================ PHỤ LỤC F
+CK = [
+    ("Product Vision", "1.2", "Hoàn thành", KHAI, "Bảng 1.1", ""),
+    ("Product Backlog", "2.5", "Hoàn thành", "{{BA}}", "BlueMoon_2_Epic_User_Story.xlsx", ""),
+    ("Sprint Backlogs", "3.3", "Hoàn thành", KHAI, "3 file Sprint Backlog", "Sprint 3 do AI lập (AI-003)"),
+    ("User Stories", "2.4, Phụ lục B", "Hoàn thành", "{{BA}}", "Bảng 2.6", "18 US, 60 AC"),
+    ("Prototype / Wireframe", "6.6", "Một phần", "Claude Code", "Hình 6.5, 6.6", "Phác thảo chỉ có màn hình ghi nộp"),
+    ("UML: Use Case, Activity, Class, Sequence, Component, Package, Deployment", "4.2; 2.3; 5.3 và 6.3; 5.2; 6.1; 6.7",
+     "Hoàn thành", "Claude Code", "docs/bao-cao/hinh", "Vẽ sau khi có mã (AI-004)"),
+    ("Database ERD", "5.4, 6.4", "Hoàn thành", "Claude Code", "Hình 5.3, 6.4", ""),
+    ("Test: kế hoạch, test case, kịch bản, dữ liệu", "8.1, 8.2, 8.3, Phụ lục C", "Hoàn thành", "{{Tester}}", "src/test/java", ""),
+    ("Báo cáo kiểm thử: kết quả, lỗi, minh chứng, hồi quy", "8.5, 8.6, 8.7", "Một phần", "{{Tester}}", "target/surefire-reports",
+     "Chưa chạy MySQL, UAT lần 2"),
+    ("Design pattern", "6.2", "Hoàn thành", "{{Dev backend}}", "Bảng 6.2", ""),
+    ("Increment cuối: ma trận truy vết, hướng dẫn cài đặt, triển khai, demo", "11.2; 9.1, 9.2, 9.3; 7.2; 6.7; 9.5", "Một phần",
+     KHAI, "docker-compose.yml", "Chưa gắn tag v0.3.0, chưa thử Windows; hướng dẫn cài đặt chưa cập nhật"),
+    ("Mức độ hoàn thành theo user story, PBI", "11.2", "Hoàn thành", KHAI, "Bảng 11.2", ""),
+    ("Tổng hợp nhiệm vụ kỹ thuật", "7.4, 11.4", "Một phần", KHAI, "Bảng 7.3; mục 11.3", "Phần cá nhân chờ điền"),
+    ("Slide trình bày", "Thông tin sản phẩm nộp", "Hoàn thành (bản nháp)", "Claude Code", "docs/bao-cao/BlueMoon_Slide_Nhom31.pptx",
+     "AI-007; nhóm rà soát"),
+    ("Video demo", "9.5", "Kế hoạch", "{{Thành viên}}", "{{Link}}", ""),
+    ("Nhật ký sử dụng AI", "Chương 10, Phụ lục A", "Một phần", KHAI, "Bảng A.1", "Thiếu Sprint 1, 2"),
+    ("Phiếu đóng góp cá nhân", "11.3", "Kế hoạch", "Từng thành viên", "Bảng 11.4", "Chờ điền"),
+]
+fill_table(T[120], [[str(i + 1)] + list(c) for i, c in enumerate(CK)])
+
+for sec in doc.sections:
+    for ft in (sec.footer, sec.first_page_footer, sec.even_page_footer):
+        for t in ft._element.iter(qn("w:t")):
+            if t.text and "[Số hiệu nhóm]" in t.text:
+                t.text = t.text.replace("[Số hiệu nhóm]", "31")
+
+# ---------------------------------------------------------------- Xóa trang hướng dẫn và chữ hướng dẫn
+body = doc.element.body
+kids = list(body)
+start = next(i for i, e in enumerate(kids) if "".join(e.xpath(".//w:t/text()")).strip() == "HƯỚNG DẪN SỬ DỤNG TEMPLATE")
+end = next(i for i, e in enumerate(kids) if i > start and "".join(e.xpath(".//w:t/text()")).strip().startswith("THÔNG TIN SẢN PHẨM NỘP"))
+print("Xóa trang hướng dẫn: phần tử", start, "đến", end - 1)
+for e in kids[start:end]:
+    if e.find(".//" + qn("w:sectPr")) is None:
+        body.remove(e)
+for p in list(doc.paragraphs):
+    if p.style is not None and p.style.name == "Huong dan ngan":
+        remove(p._p)
+
+H1 = {doc.styles["Heading 1"].style_id}
+renumber_seq(body, H1)
+
+# Kiểm tra: không còn chữ xám nằm ngoài cú pháp {{…}} (chữ xám còn lại đều là ô nhóm phải tự điền)
+settings = doc.settings.element
+uf = OxmlElement("w:updateFields")
+uf.set(qn("w:val"), "true")
+AFTER_UF = ["hdrShapeDefaults", "footnotePr", "endnotePr", "compat", "docVars", "rsids", "mathPr", "attachedSchema",
+            "themeFontLang", "clrSchemeMapping", "doNotIncludeSubdocsInStats", "doNotAutoCompressPictures",
+            "forceUpgrade", "captions", "readModeInkLockDown", "smartTagType", "schemaLibrary", "shapeDefaults",
+            "doNotEmbedSmartTags", "decimalSymbol", "listSeparator"]
+nxt = next((c for c in settings if c.tag.split("}")[1] in AFTER_UF and c.tag.startswith("{http://schemas.openxmlformats")), None)
+if nxt is not None:
+    nxt.addprevious(uf)
+else:
+    settings.append(uf)
+doc.save(OUT)
+print("Đã ghi", OUT)

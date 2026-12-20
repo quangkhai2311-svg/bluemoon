@@ -7,14 +7,16 @@ import java.time.LocalDateTime;
 
 /** US-009: một kỳ (tháng) của một khoản thu bắt buộc. Đơn giá được chụp lại lúc lập kỳ. */
 @Entity
-@Table(name = "ky_thu", uniqueConstraints = @UniqueConstraint(name = "uk_ky_thu", columnNames = {"khoan_thu_id", "nam", "thang"}))
+@Table(name = "ky_thu",
+        uniqueConstraints = @UniqueConstraint(name = "uk_ky_thu", columnNames = {"khoan_thu_id", "nam", "thang"}),
+        indexes = @Index(name = "ix_ky_thu_nam_thang", columnList = "nam, thang, khoan_thu_id"))
 public class KyThu {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @ManyToOne(optional = false, fetch = FetchType.EAGER)
+    @ManyToOne(optional = false, fetch = FetchType.LAZY)
     @JoinColumn(name = "khoan_thu_id", nullable = false)
     private KhoanThu khoanThu;
 

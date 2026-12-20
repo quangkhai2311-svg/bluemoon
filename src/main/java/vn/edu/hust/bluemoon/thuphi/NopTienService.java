@@ -5,8 +5,11 @@ import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import vn.edu.hust.bluemoon.cauhinh.BangDb;
+import vn.edu.hust.bluemoon.cauhinh.DbGateway;
 import vn.edu.hust.bluemoon.chung.KhongTimThayException;
 import vn.edu.hust.bluemoon.chung.KiemTra;
 import vn.edu.hust.bluemoon.chung.NghiepVuException;
@@ -22,51 +25,29 @@ public class NopTienService {
 
     private final KhoanPhaiThuRepository phaiThuRepo;
     private final LanNopRepository lanNopRepo;
+    private final DbGateway db;
     private final Clock clock;
 
-    public NopTienService(KhoanPhaiThuRepository phaiThuRepo, LanNopRepository lanNopRepo, Clock clock) {
+    public NopTienService(KhoanPhaiThuRepository phaiThuRepo, LanNopRepository lanNopRepo,
+                          DbGateway db, Clock clock) {
         this.phaiThuRepo = phaiThuRepo;
         this.lanNopRepo = lanNopRepo;
+        this.db = db;
         this.clock = clock;
     }
 
-    @Transactional(readOnly = true)
-    public LanNop lay(Long id) {
-        return lanNopRepo.findById(id).orElseThrow(() -> new KhongTimThayException("Không tìm thấy lần nộp"));
-    }
-
-    @Transactional(readOnly = true)
-    public Optional<LanNop> timTheoMaPhien(String maPhien) {
-        return maPhien == null ? Optional.empty() : lanNopRepo.findByMaPhien(maPhien);
-    }
-
-    /** AC3: lịch sử gồm hộ, khoản, kỳ, số tiền, người thu, thời điểm. */
-    @Transactional(readOnly = true)
-    public List<LanNop> lichSu() {
-        return lanNopRepo.findTop200ByOrderByThoiDiemDescIdDesc();
-    }
-
-    @Transactional(readOnly = true)
-    public List<LanNop> lichSuCuaHo(Long hoId) {
-        return lanNopRepo.cuaHo(hoId);
-    }
-
-    @Transactional(readOnly = true)
-    public List<LanNop> lichSuCuaKhoan(Long khoanPhaiThuId) {
-        return lanNopRepo.findByKhoanPhaiThuIdOrderByThoiDiemDescIdDesc(khoanPhaiThuId);
-    }
-
+    @PreAuthorize("@quyen.choPhep('khoan_phai_thu:w', 'lan_nop:w')")
     public KetQuaGhiNop ghi(NopTienForm f, String nguoiThu) {
         String maPhien = KiemTra.chuanHoa(f.getMaPhien());
         if (f.getKhoanPhaiThuId() == null) throw new NghiepVuException("khoanPhaiThuId", "Chưa chọn khoản phải thu");
         if (maPhien == null || maPhien.length() > 36) {
             throw new NghiepVuException("soTien", "Phiên ghi nộp không hợp lệ, hãy mở lại form ghi nộp");
         }
-        KhoanPhaiThu p = phaiThuRepo.khoaDeGhi(f.getKhoanPhaiThuId())
+        KhoanPhaiThu p = db.ghi(BangDb.KHOAN_PHAI_THU, () -> phaiThuRepo.khoaDeGhi(f.getKhoanPhaiThuId()))
                 .orElseThrow(() -> new KhongTimThayException("Không tìm thấy khoản phải thu"));
 
         // US-011 AC1: kiểm tra trước mọi quy tắc khác, để bấm lưu lại sau khi đã nộp đủ vẫn báo "đã lưu" chứ không báo lỗi
-        Optional<LanNop> daLuu = lanNopRepo.findByMaPhien(maPhien);
+        Optional<LanNop> daLuu = db.doc(BangDb.LAN_NOP, () -> lanNopRepo.findByMaPhien(maPhien));
         if (daLuu.isPresent()) return new KetQuaGhiNop(daLuu.get(), true);
 
         String soTienNhap = KiemTra.chuanHoa(f.getSoTien());
@@ -93,7 +74,7 @@ public class NopTienService {
         kt.nemNeuCoLoi();
 
         p.ghiNhan(soTien);
-        LanNop lan = lanNopRepo.saveAndFlush(new LanNop(maPhien, p, soTien, nguoiNop, nguoiThu, LocalDateTime.now(clock), ghiChu));
+        LanNop lan = db.ghi(BangDb.LAN_NOP, () -> lanNopRepo.saveAndFlush(new LanNop(maPhien, p, soTien, nguoiNop, nguoiThu, LocalDateTime.now(clock), ghiChu)));
         return new KetQuaGhiNop(lan, false);
     }
 }

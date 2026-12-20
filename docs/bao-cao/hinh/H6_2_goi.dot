@@ -1,0 +1,12 @@
+digraph G { fontname="Arial"; fontsize=11; bgcolor="white"; pad=0.2; rankdir=TB; nodesep=0.5; ranksep=0.6; node [fontname="Arial", fontsize=10, color="#1F3A5F", penwidth=1.2]; edge [fontname="Arial", fontsize=9, color="#1F3A5F", arrowsize=0.7]; edge [style=dashed, label="«use»", fontsize=8];
+node [shape=tab, style=filled, fillcolor="#F4F8FB"];
+api [label="api\n13 REST controller, ApiExceptionHandler,\nLiveService (SSE)", fillcolor="#DCEBF5"];
+cauhinh [label="cauhinh\nSecurityConfig, JwtService, JwtAuthFilter,\nDbGateway, BoKiemTraQuyen, QuyenChuoi,\nhai aspect AOP, CacheConfig"];
+taikhoan [label="taikhoan\nTaiKhoan, VaiTroEntity, VaiTroService,\nCaNhanService, TaiKhoanCacheService"];
+cudan [label="cudan\nCanHo, Ho, NhanKhau,\nTamTru, TraCuuService"]; thuphi [label="thuphi\nKhoanThu, KyThu, LanNop, DongGop,\nCongNoService, ThongKeService"];
+chung [label="chung\nKiemTra, NghiepVuException,\nSoTien, NgayThang, XuatExcel"]; demo [label="chung.DuLieuMau\n(chỉ chạy ở hồ sơ demo)", fillcolor="#FDF3E1", color="#B7791F"];
+api -> cudan; api -> thuphi; api -> taikhoan; api -> cauhinh;
+cudan -> cauhinh [label="«use» DbGateway"]; thuphi -> cauhinh; taikhoan -> cauhinh; cauhinh -> taikhoan [label="«use» nạp tài khoản"];
+thuphi -> cudan; thuphi -> chung; cudan -> chung; taikhoan -> chung;
+demo -> cudan [color="#B7791F"]; demo -> thuphi [color="#B7791F"]; demo -> taikhoan [color="#B7791F"];
+}

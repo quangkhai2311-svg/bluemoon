@@ -1,0 +1,11 @@
+digraph G { fontname="Arial"; fontsize=11; bgcolor="white"; pad=0.2; rankdir=LR; nodesep=0.3; ranksep=0.8;
+node [fontname="Arial", fontsize=10, color="#1F3A5F", penwidth=1.2]; edge [fontname="Arial", fontsize=9, color="#1F3A5F", arrowsize=0.7];
+tq [shape=box, style="rounded,filled", fillcolor="#F4F8FB", label="Thủ quỹ"];
+node [shape=ellipse, width=2.1];
+m [label="Ghi nhận nộp phí\n(UC-011)", style=filled, fillcolor="#DCEBF5", penwidth=2];
+a [label="Tìm hộ, xem khoản\nphải thu của hộ"]; b [label="Kiểm tra lần lưu\ntrùng (mã phiên)"]; c [label="Kiểm tra số tiền\n(> 0, ≤ số còn thiếu)"];
+d [label="In phiếu ghi nhận"]; e [label="Xuất giấy xác nhận\n(UC-013)"];
+tq -> m [arrowhead=none];
+m -> a [style=dashed, label="«include»"]; m -> b [style=dashed, label="«include»"]; m -> c [style=dashed, label="«include»"];
+d -> m [style=dashed, label="«extend»"]; e -> m [style=dashed, label="«extend»"];
+}

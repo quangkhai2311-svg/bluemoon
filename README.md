@@ -2,9 +2,11 @@
 
 Bài tập lớn môn IT3180 – Nhập môn Công nghệ phần mềm, ĐHBK Hà Nội.
 
-Phiên bản hiện tại: **Sprint 2 (30/11 – 11/12/2026)**, bản bàn giao UAT lần 1:
+Phiên bản hiện tại: **Sprint 3 (14/12 – 25/12/2026)**, bản bàn giao UAT lần 2 (28/12/2026):
 - Sprint 1: đăng nhập, tài khoản và phân quyền, căn hộ, hộ, nhân khẩu, chuyển đến, chuyển đi.
 - Sprint 2: tìm và sửa hộ, tạm trú, tạm vắng; khoản thu bắt buộc và đợt đóng góp tự nguyện; lập kỳ, tính số phải thu; ghi nộp tiền, chống ghi trùng.
+- Sprint 3: tra cứu và xuất danh sách cư dân; ghi đóng góp tự nguyện; giấy xác nhận giao dịch; lọc hộ còn thiếu theo kỳ;
+  thống kê thực thu theo khoản và khoảng thời gian (xuất Excel); đổi mật khẩu, sửa thông tin cá nhân.
 
 ## Công nghệ
 
@@ -53,15 +55,16 @@ mvn test
 
 ## Vai trò và quyền
 
-| Vai trò | Xem cư dân | Sửa cư dân | Xem thu phí | Lập khoản thu, kỳ thu | Ghi nộp tiền | Quản trị tài khoản |
-|---|---|---|---|---|---|---|
-| Quản trị viên | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
-| Cán bộ cư dân | ✓ | ✓ | | | | |
-| Cán bộ thu phí | ✓ | | ✓ | ✓ | | |
-| Thủ quỹ | ✓ | | ✓ | | ✓ | |
-| Chỉ xem | ✓ | | ✓ | | | |
+| Vai trò | Xem, tra cứu cư dân | Sửa cư dân | Xuất danh sách cư dân | Xem thu phí, công nợ, thống kê | Lập khoản thu, kỳ thu | Ghi nộp tiền, đóng góp, xuất xác nhận | Quản trị tài khoản |
+|---|---|---|---|---|---|---|---|
+| Quản trị viên | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| Cán bộ cư dân | ✓ | ✓ | ✓ | | | | |
+| Cán bộ thu phí | ✓ | | | ✓ | ✓ | | |
+| Thủ quỹ | ✓ | | | ✓ | | ✓ | |
+| Chỉ xem | ✓ | | | ✓ | | | |
 
 Người lập khoản thu, kỳ thu và người ghi nhận tiền là hai vai trò khác nhau để kiểm soát chéo.
+Xuất danh sách cư dân ra file chỉ dành cho người có nhiệm vụ (NFR-003). Mọi vai trò đều tự đổi được mật khẩu, họ tên, số điện thoại ở trang **Thông tin cá nhân**.
 
 ## User Story và test tương ứng
 
@@ -79,11 +82,18 @@ Người lập khoản thu, kỳ thu và người ghi nhận tiền là hai vai 
 | US-009 | Lập kỳ, tính số phải thu | `ThuPhiTest.US009_LapKy`, `ThuPhiTest.US001_AC3_KyDaLapKhongDoi` |
 | US-010 | Ghi lần nộp (AC4: lỗi giữa chừng không ghi gì) | `ThuPhiTest.US010_GhiNop`, `GiaoDichNopTienTest` |
 | US-011 | Lưu lại cùng lần nộp không ghi thêm | `ThuPhiTest.US011_ChongGhiTrung`, `GiaoDichNopTienTest`, `ThuPhiWebTest` |
+| US-007 | Tra cứu, xuất danh sách hộ, nhân khẩu, tạm trú, tạm vắng | `TraCuuCuDanTest.US007_TraCuuXuatDanhSach`, `TraCuuCuDanTest.QuyenXuat` |
+| US-012 | Ghi đóng góp tự nguyện theo đợt | `DongGopTest.US012_DongGop` |
+| US-013 | Xuất xác nhận giao dịch | `XacNhanWebTest.US013_XuatXacNhan` |
+| US-014 | Lọc hộ còn thiếu theo kỳ (AC4: hiệu năng NFR-002) | `CongNoThongKeTest.US014_LocHoConThieu`, `HieuNangTest` |
+| US-015 | Thống kê thực thu theo khoản, khoảng thời gian | `CongNoThongKeTest.US015_ThongKeThucThu` |
+| US-018 | Đổi mật khẩu, sửa thông tin cá nhân | `CaNhanTest.US018_DoiMatKhauThongTinCaNhan` |
 
 Mỗi test được đặt tên theo tiêu chí chấp nhận, ví dụ `AC2_tuChoiMaTrung`. Ngoài AC còn có test bổ sung: phân quyền thu phí theo vai trò (`ThuPhiWebTest.PhanQuyen`),
 hai lần lưu đến cùng lúc, đơn giá gõ sai định dạng, ngày biến động không được trước biến động gần nhất, dữ liệu demo nạp được.
 
-`HieuNangTest` nạp 500 hộ và 12.000 lần nộp rồi đo 100 lần tìm hộ (ngưỡng NFR-002: ≥ 95/100 lần ≤ 2 giây) và in kết quả ra màn hình.
+`HieuNangTest` nạp 500 hộ và 12.000 lần nộp rồi đo 100 lần tìm hộ, lọc hộ còn thiếu, thống kê thực thu, xem khoản phải thu của hộ
+(ngưỡng NFR-002: ≥ 95/100 lần ≤ 2 giây) và in kết quả ra màn hình.
 Chạy toàn bộ test trên MySQL thay vì H2:
 
 ```bash
@@ -98,21 +108,32 @@ mvn test "-Dspring.datasource.url=jdbc:mysql://localhost:3306/bluemoon_test?crea
 - Mỗi lần mở form ghi nộp mang một mã phiên; lưu lại cùng form không tạo lần nộp mới. Không nhận số tiền vượt số còn thiếu.
 - Ghi lần nộp và cộng số đã thu nằm trong một giao dịch CSDL, khóa dòng số phải thu trong lúc ghi.
 
+## Quy tắc Sprint 3
+
+- Đóng góp tự nguyện ghi theo hộ và đợt, chỉ nhận trong thời gian đợt (tính cả ngày cuối), số tiền > 0; không tạo khoản phải thu,
+  nên hộ không tham gia không bị tính nợ. Form đóng góp cũng mang mã phiên như form nộp tiền.
+- Mỗi giao dịch có mã cố định: `NT-000123` (nộp phí), `DG-000045` (đóng góp). Giấy xác nhận chỉ đọc dữ liệu đã ghi,
+  xuất lại bao nhiêu lần vẫn cùng mã, cùng số tiền và không tạo giao dịch mới.
+- Hộ còn thiếu: các khoản phải thu đã lập của kỳ (tháng/năm) mà số đã thu < số phải thu, lọc được theo khoản thu.
+- Thống kê thực thu: cộng các giao dịch có thời điểm từ 00:00 ngày đầu đến hết ngày cuối, tách phí bắt buộc và đóng góp tự nguyện.
+- File Excel (.xlsx) được tạo trực tiếp, cột và dòng giống hệt bảng đang hiển thị.
+- Mật khẩu dài 8–64 ký tự; đổi mật khẩu phải nhập đúng mật khẩu hiện tại.
+
 ## Cấu trúc mã nguồn
 
 ```
 src/main/java/vn/edu/hust/bluemoon/
   cauhinh/   cấu hình bảo mật, đồng hồ hệ thống
   chung/     kiểm tra dữ liệu, lỗi nghiệp vụ, trang chung
-  cudan/     căn hộ, hộ, nhân khẩu, biến động, tạm trú, tạm vắng (E1)
-  thuphi/    khoản thu, đợt đóng góp, kỳ thu, số phải thu, lần nộp (E2, E3)
-  taikhoan/  tài khoản, vai trò, quyền, đăng nhập (E5)
+  cudan/     căn hộ, hộ, nhân khẩu, biến động, tạm trú, tạm vắng, tra cứu và xuất danh sách (E1)
+  thuphi/    khoản thu, đợt đóng góp, kỳ thu, số phải thu, lần nộp, đóng góp, xác nhận, công nợ, thống kê (E2, E3, E4)
+  taikhoan/  tài khoản, vai trò, quyền, đăng nhập, thông tin cá nhân (E5)
 src/main/resources/templates/   giao diện Thymeleaf
 src/test/java/...               test theo AC
 ```
 
 ## Quy ước làm việc
 
-- Mỗi task làm trên một nhánh riêng `sprint2/<mã-task>-<mô-tả-ngắn>`, mở Pull Request vào `main`; cần ít nhất một người review, CI phải xanh mới gộp.
+- Mỗi task làm trên một nhánh riêng `sprintN/<mã-task>-<mô-tả-ngắn>`, mở Pull Request vào `main`; cần ít nhất một người review, CI phải xanh mới gộp.
 - Commit message ghi mã User Story, ví dụ `US-004: kiểm tra ngày sinh không tồn tại`.
 - Definition of Done: code đã review, test của các AC chạy qua, giao diện kiểm tra trên trình duyệt, cập nhật trạng thái task trong Sprint Backlog.

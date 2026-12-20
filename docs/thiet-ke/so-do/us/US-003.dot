@@ -1,0 +1,50 @@
+digraph G { fontname="Arial"; fontsize=11; bgcolor="white"; pad=0.3; rankdir=LR; newrank=true;
+labelloc=t; fontsize=15; fontcolor="#1F3A5F"; label=<<b>US-003 · Tìm, sửa hộ</b><br/><font point-size="10">Cán bộ cư dân · Sprint 2 · 3 SP · Should</font><br/> >;
+nodesep=0.12; ranksep=0.7;
+node [fontname="Arial", fontsize=9.5, shape=box, style="rounded,filled", color="#1F3A5F", penwidth=1];
+edge [fontname="Arial", fontsize=8, color="#1F3A5F", arrowsize=0.6, fontcolor="#444444"];
+subgraph cluster_HoController { label="HoController"; style="rounded,dashed"; color="#6B7280"; fontcolor="#1F3A5F"; fontsize=10; margin=8;
+n_HoController_danhSach [label=<<b>danhSach()</b><br/><font point-size="7.5" color="#6B7280">cudan/HoController.java:30</font>>, fillcolor="#DCEBF5"];
+n_HoController_formSua [label=<<b>formSua()</b><br/><font point-size="7.5" color="#6B7280">cudan/HoController.java:64</font>>, fillcolor="#DCEBF5"];
+n_HoController_sua [label=<<b>sua()</b><br/><font point-size="7.5" color="#6B7280">cudan/HoController.java:76</font>>, fillcolor="#DCEBF5"];
+}
+subgraph cluster_HoRepository { label="HoRepository"; style="rounded,dashed"; color="#6B7280"; fontcolor="#1F3A5F"; fontsize=10; margin=8;
+n_HoRepository_findById [label=<<b>findById()</b><br/><font point-size="7.5" color="#6B7280">kế thừa JpaRepository</font>>, fillcolor="#EDE7F6"];
+n_HoRepository_findAllByOrderByMaHoAsc [label=<<b>findAllByOrderByMaHoAsc()</b><br/><font point-size="7.5" color="#6B7280">cudan/HoRepository.java:13</font>>, fillcolor="#EDE7F6"];
+n_HoRepository_timKiem [label=<<b>timKiem()</b><br/><font point-size="7.5" color="#6B7280">cudan/HoRepository.java:22</font>>, fillcolor="#EDE7F6"];
+}
+subgraph cluster_HoService { label="HoService"; style="rounded,dashed"; color="#6B7280"; fontcolor="#1F3A5F"; fontsize=10; margin=8;
+n_HoService_danhSach [label=<<b>danhSach()</b><br/><font point-size="7.5" color="#6B7280">cudan/HoService.java:26</font>>, fillcolor="#E3F1E6"];
+n_HoService_timKiem [label=<<b>timKiem()</b><br/><font point-size="7.5" color="#6B7280">cudan/HoService.java:32</font>>, fillcolor="#E3F1E6"];
+n_HoService_lay [label=<<b>lay()</b><br/><font point-size="7.5" color="#6B7280">cudan/HoService.java:39</font>>, fillcolor="#E3F1E6"];
+n_HoService_capNhat [label=<<b>capNhat()</b><br/><font point-size="7.5" color="#6B7280">cudan/HoService.java:64</font>>, fillcolor="#E3F1E6"];
+}
+subgraph cluster_KiemTra { label="KiemTra"; style="rounded,dashed"; color="#6B7280"; fontcolor="#1F3A5F"; fontsize=10; margin=8;
+n_KiemTra_chuanHoa [label=<<b>chuanHoa()</b><br/><font point-size="7.5" color="#6B7280">chung/KiemTra.java:41</font>>, fillcolor="#F3F4F6"];
+n_KiemTra_mauChua [label=<<b>mauChua()</b><br/><font point-size="7.5" color="#6B7280">chung/KiemTra.java:49</font>>, fillcolor="#F3F4F6"];
+}
+n_db_Ho [shape=cylinder, style=filled, fillcolor="#F4F8FB", label=<<b>ho</b><br/><font point-size="8">Ho</font>>];
+n_tpl_ho_danh_sach [shape=note, style=filled, fillcolor="#FFF4E0", label=<<b>ho/danh-sach.html</b>>];
+n_tpl_ho_danh_sach -> n_HoController_danhSach [dir=back, style=dotted, label="render"];
+n_tpl_ho_sua [shape=note, style=filled, fillcolor="#FFF4E0", label=<<b>ho/sua.html</b>>];
+n_tpl_ho_sua -> n_HoController_formSua [dir=back, style=dotted, label="render"];
+n_tpl_ho_sua -> n_HoController_sua [dir=back, style=dotted, label="render"];
+tests [shape=plain, label=<<table border="1" color="#BE185D" cellborder="0" cellpadding="3" bgcolor="#FDF2F8"><tr><td><b>Test</b></td></tr><tr><td align="left">CuDanTest.US003_TimSuaHo  <font color="#6B7280">(4 test)</font></td></tr><tr><td align="left">ThuPhiWebTest.US003_timHoKhongThayThiBao  <font color="#6B7280">(1 test)</font></td></tr><tr><td align="left">ThuPhiWebTest.US003_suaHoBoTrongThiBaoLoiCanhO  <font color="#6B7280">(1 test)</font></td></tr><tr><td align="left">HieuNangTest.NFR002_timHo  <font color="#6B7280">(1 test)</font></td></tr></table>>];
+{rank=same; tests; n_tpl_ho_danh_sach; n_tpl_ho_sua}
+{rank=same; n_KiemTra_chuanHoa; n_KiemTra_mauChua}
+{rank=same; n_db_Ho}
+n_HoController_danhSach -> n_HoService_timKiem [style=solid];
+n_HoController_formSua -> n_HoService_lay [style=solid];
+n_HoController_sua -> n_HoService_capNhat [style=solid];
+n_HoController_sua -> n_HoService_lay [style=solid];
+n_HoRepository_findAllByOrderByMaHoAsc -> n_db_Ho [style=solid];
+n_HoRepository_findById -> n_db_Ho [style=solid];
+n_HoRepository_timKiem -> n_db_Ho [style=solid];
+n_HoService_capNhat -> n_HoService_lay [style=solid];
+n_HoService_capNhat -> n_db_Ho [style=dashed, label="capNhat()"];
+n_HoService_danhSach -> n_HoRepository_findAllByOrderByMaHoAsc [style=solid];
+n_HoService_lay -> n_HoRepository_findById [style=solid];
+n_HoService_timKiem -> n_HoRepository_timKiem [style=solid];
+n_HoService_timKiem -> n_HoService_danhSach [style=solid];
+n_KiemTra_mauChua -> n_KiemTra_chuanHoa [style=solid];
+}

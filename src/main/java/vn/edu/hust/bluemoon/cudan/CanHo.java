@@ -23,6 +23,10 @@ public class CanHo {
     @Column(name = "ghi_chu", length = 255)
     private String ghiChu;
 
+    @Version
+    @Column(name = "phien_ban", nullable = false, columnDefinition = "bigint default 0")
+    private Long phienBan = 0L;
+
     protected CanHo() {
     }
 
@@ -38,6 +42,7 @@ public class CanHo {
     public Integer getTang() { return tang; }
     public BigDecimal getDienTich() { return dienTich; }
     public String getGhiChu() { return ghiChu; }
+    public Long getPhienBan() { return phienBan; }
 
     void capNhat(Integer tang, BigDecimal dienTich, String ghiChu) {
         this.tang = tang;

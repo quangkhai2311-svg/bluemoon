@@ -9,10 +9,10 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import org.springframework.dao.DataIntegrityViolationException;
-import org.springframework.security.core.Authentication;
-import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import vn.edu.hust.bluemoon.cauhinh.baomat.BoKiemTraQuyen;
+import vn.edu.hust.bluemoon.cauhinh.baomat.YeuCauQuyen;
 import vn.edu.hust.bluemoon.cauhinh.db.DbGateway;
 import vn.edu.hust.bluemoon.chung.KhongTimThayException;
 import vn.edu.hust.bluemoon.chung.KiemTra;
@@ -33,7 +33,6 @@ import vn.edu.hust.bluemoon.thuphi.entity.HinhThucThanhToan;
 import vn.edu.hust.bluemoon.thuphi.entity.TrangThaiGiaoDich;
 import vn.edu.hust.bluemoon.thuphi.repo.DongGopRepository;
 import vn.edu.hust.bluemoon.thuphi.repo.DotDongGopRepository;
-import vn.edu.hust.bluemoon.cauhinh.baomat.YeuCauQuyen;
 
 /**
  * US-012: ghi khoản đóng góp tự nguyện theo hộ và đợt. Đóng góp không có "số phải thu",
@@ -51,10 +50,11 @@ public class DongGopService {
     private final Clock clock;
     private final TaiKhoanCacheService taiKhoanCache;
     private final NhatKyKiemToanService nhatKyService;
+    private final BoKiemTraQuyen quyen;
 
     public DongGopService(DongGopRepository dongGopRepo, DotDongGopRepository dotRepo,
                           HoRepository hoRepo, DbGateway db, TaiKhoanCacheService taiKhoanCache,
-                          NhatKyKiemToanService nhatKyService, Clock clock) {
+                          NhatKyKiemToanService nhatKyService, BoKiemTraQuyen quyen, Clock clock) {
         this.dongGopRepo = dongGopRepo;
         this.dotRepo = dotRepo;
         this.hoRepo = hoRepo;
@@ -62,6 +62,7 @@ public class DongGopService {
         this.clock = clock;
         this.taiKhoanCache = taiKhoanCache;
         this.nhatKyService = nhatKyService;
+        this.quyen = quyen;
     }
 
     @Transactional(readOnly = true)
@@ -205,10 +206,7 @@ public class DongGopService {
             if (d.isDaHuy()) {
                 throw new NghiepVuException("chung", "Phiếu đóng góp này đã được hủy trước đó");
             }
-            Authentication auth = SecurityContextHolder.getContext().getAuthentication();
-            boolean laQuanTri = auth != null && auth.getAuthorities().stream()
-                    .anyMatch(a -> "perm:*:w".equals(a.getAuthority()));
-            if (!laQuanTri) {
+            if (!quyen.laQuanTri()) {
                 if (!Objects.equals(d.getNguoiThu(), nguoiHuy)) {
                     throw new NghiepVuException("chung", "Chỉ người lập phiếu hoặc Quản trị viên mới được hủy phiếu đóng góp này");
                 }

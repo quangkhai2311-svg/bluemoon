@@ -45,6 +45,19 @@ public class BoKiemTraQuyen {
         return true;
     }
 
+    /** Kiểm tra người dùng hiện tại có toàn quyền quản trị (*:rwe) hay không — dùng chung 1 cơ chế cache & hạn JWT. */
+    public boolean laQuanTri() {
+        return choPhep(QuyenChuoi.TOAN_QUYEN);
+    }
+
+    /** Trả về tên đăng nhập hiện tại trong phiên bảo mật (hoặc "system" nếu là tác vụ hệ thống). */
+    public String tenNguoiDungHienTai() {
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        return (auth != null && auth.isAuthenticated() && !(auth instanceof AnonymousAuthenticationToken) && auth.getName() != null)
+                ? auth.getName()
+                : "system";
+    }
+
     /** Được gọi bởi BaoVeTruyCapDbAspect: bỏ qua ngay O(1) nếu quyền đó đã được @PreAuthorize duyệt trước đó. */
     public boolean choPhepNhanh(Authentication auth, String yeuCau) {
         PhienQuyen phien = layPhien(auth);

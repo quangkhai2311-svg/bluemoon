@@ -10,11 +10,10 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.data.domain.Pageable;
-import org.springframework.security.core.Authentication;
-import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
+import vn.edu.hust.bluemoon.cauhinh.baomat.BoKiemTraQuyen;
 import vn.edu.hust.bluemoon.cauhinh.baomat.YeuCauQuyen;
 import vn.edu.hust.bluemoon.cauhinh.db.DbGateway;
 import vn.edu.hust.bluemoon.chung.BangEntity;
@@ -52,10 +51,12 @@ public class NopTienService {
     private final Clock clock;
     private final TaiKhoanCacheService taiKhoanCache;
     private final NhatKyKiemToanService nhatKyService;
+    private final BoKiemTraQuyen quyen;
 
     public NopTienService(KhoanPhaiThuRepository phaiThuRepo, LanNopRepository lanNopRepo,
                           DongGopService dongGopService, DbGateway db,
-                          TaiKhoanCacheService taiKhoanCache, NhatKyKiemToanService nhatKyService, Clock clock) {
+                          TaiKhoanCacheService taiKhoanCache, NhatKyKiemToanService nhatKyService,
+                          BoKiemTraQuyen quyen, Clock clock) {
         this.phaiThuRepo = phaiThuRepo;
         this.lanNopRepo = lanNopRepo;
         this.dongGopService = dongGopService;
@@ -63,6 +64,7 @@ public class NopTienService {
         this.clock = clock;
         this.taiKhoanCache = taiKhoanCache;
         this.nhatKyService = nhatKyService;
+        this.quyen = quyen;
     }
 
     public record ThuPhiCuaHo(List<PhaiThuDto> phaiThu, List<LanNopDto> lanNop, List<DongGopDto> dongGop) {}
@@ -264,19 +266,13 @@ public class NopTienService {
 
     /** Thủ quỹ thường chỉ được hủy/điều chỉnh phiếu do chính mình lập trong cùng ngày; Quản trị viên được xử lý ngoại lệ. */
     private void kiemTraQuyenSuaHuyPhieu(String nguoiLapPhieu, LocalDateTime thoiDiemLap, String nguoiThucHien) {
-        if (laQuanTri()) return;
+        if (quyen.laQuanTri()) return;
         if (!Objects.equals(nguoiLapPhieu, nguoiThucHien)) {
             throw new NghiepVuException("chung", "Chỉ người lập phiếu hoặc Quản trị viên mới được hủy/điều chỉnh phiếu này");
         }
         if (thoiDiemLap != null && !thoiDiemLap.toLocalDate().equals(LocalDate.now(clock))) {
             throw new NghiepVuException("chung", "Chỉ được hủy/điều chỉnh phiếu trong ngày lập; phiếu cũ cần Quản trị viên xử lý");
         }
-    }
-
-    private static boolean laQuanTri() {
-        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
-        return auth != null && auth.getAuthorities().stream()
-                .anyMatch(a -> "perm:*:w".equals(a.getAuthority()));
     }
 
     /** Ghi nhận một lần in giấy xác nhận để đánh dấu "BẢN SAO" từ lần in thứ 2 trở đi. */

@@ -20,10 +20,12 @@ public class VaiTroService {
 
     private final VaiTroRepository vaiTroRepo;
     private final DbGateway db;
+    private final NhatKyKiemToanService nhatKy;
 
-    public VaiTroService(VaiTroRepository vaiTroRepo, DbGateway db) {
+    public VaiTroService(VaiTroRepository vaiTroRepo, DbGateway db, NhatKyKiemToanService nhatKy) {
         this.vaiTroRepo = vaiTroRepo;
         this.db = db;
+        this.nhatKy = nhatKy;
     }
 
     @Transactional(readOnly = true)
@@ -45,12 +47,14 @@ public class VaiTroService {
         }
         kt.nemNeuCoLoi();
         String quyenChuan = QuyenChuoi.chuanHoaVaKiemTra(quyenChuoi);
-        return db.ghi(VaiTroEntity.class, () -> vaiTroRepo.save(new VaiTroEntity(ma.toUpperCase(), ten, quyenChuan, false)));
+        VaiTroEntity moi = db.ghi(VaiTroEntity.class, () -> vaiTroRepo.save(new VaiTroEntity(ma.toUpperCase(), ten, quyenChuan, false)));
+        nhatKy.ghi("TAO_VAI_TRO", moi.getMaVaiTro(), quyenChuan);
+        return moi;
     }
 
     @YeuCauQuyen(ghi = VaiTroEntity.class)
     public VaiTroEntity capNhat(Long id, String tenVaiTro, String quyenChuoi) {
-        VaiTroEntity vt = db.ghi(VaiTroEntity.class, () -> vaiTroRepo.khoaDeGhi(id))
+        VaiTroEntity vt = db.khoaDeGhi(VaiTroEntity.class, id)
                 .orElseThrow(() -> new KhongTimThayException("Không tìm thấy vai trò"));
         String ten = KiemTra.chuanHoa(tenVaiTro);
         new KiemTra()
@@ -63,6 +67,7 @@ public class VaiTroService {
                     "Vai trò quản trị tối cao (QUAN_TRI) luôn giữ toàn quyền *:rwe");
         }
         vt.capNhat(ten, quyenChuan);
+        nhatKy.ghi("SUA_VAI_TRO", vt.getMaVaiTro(), quyenChuan);
         return vt;
     }
 }

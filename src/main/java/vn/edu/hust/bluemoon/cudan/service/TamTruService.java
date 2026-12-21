@@ -48,7 +48,7 @@ public class TamTruService {
     @YeuCauQuyen(ghi = TamTruTamVang.class)
     public TamTruTamVang ghi(Long hoId, TamTruForm f, String nguoiGhi) {
         KiemTra kt = KiemTra.tu(f);
-        NhanKhau nk = f.getNhanKhauId() == null ? null : db.ghi(NhanKhau.class, () -> nhanKhauRepo.khoaDeGhi(f.getNhanKhauId()))
+        NhanKhau nk = f.getNhanKhauId() == null ? null : db.khoaDeGhi(NhanKhau.class, f.getNhanKhauId())
                 .filter(n -> n.getHo().getId().equals(hoId) && n.getTrangThai() == TrangThaiCuTru.DANG_O).orElse(null);
         if (!kt.coLoi("nhanKhauId")) kt.neu(nk == null, "nhanKhauId", "Nhân khẩu không còn ở trong hộ này");
         LocalDate tu = NgayThang.doc(f.getTuNgay());

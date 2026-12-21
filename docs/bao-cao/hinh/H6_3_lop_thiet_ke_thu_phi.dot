@@ -1,6 +1,6 @@
 digraph G { fontname="Arial"; fontsize=11; bgcolor="white"; pad=0.2; rankdir=TB; nodesep=0.4; ranksep=0.6; node [fontname="Arial", fontsize=10, color="#1F3A5F", penwidth=1.2]; edge [fontname="Arial", fontsize=9, color="#1F3A5F", arrowsize=0.7];
 NopTienDongGopApiController [shape=record, style=filled, fillcolor="#F4F8FB", label="{«RestController»\nNopTienDongGopApiController|- nopTienService\l- lanNopRepo, db: DbGateway\l- liveService\l|+ ghiNop(form, principal): KetQuaNopDto  «POST /api/nop-tien»\l+ thuPhiCuaHo(hoId): HoThuPhiDto\l+ xacNhanNopTien(id): GiayXacNhanDto\l}"];
-NopTienService [shape=record, style=filled, fillcolor="#F4F8FB", label="{«service»\nNopTienService|- phaiThuRepo, lanNopRepo\l- db: DbGateway\l- clock: Clock\l|+ ghi(f: NopTienForm, nguoiThu): KetQuaGhiNop\l  «@PreAuthorize khoan_phai_thu:w, lan_nop:w»\l}"];
+NopTienService [shape=record, style=filled, fillcolor="#F4F8FB", label="{«service»\nNopTienService|- phaiThuRepo, lanNopRepo\l- db: DbGateway\l- clock: Clock\l|+ ghi(f: NopTienForm, nguoiThu): KetQuaGhiNop\l  «@YeuCauQuyen ghi: KhoanPhaiThu, LanNop»\l}"];
 DbGateway [shape=record, style=filled, fillcolor="#F4F8FB", label="{«component»\nDbGateway| |+ doc(bang, lenh): T\l+ ghi(bang, lenh): T\l}"];
 NopTienForm [shape=record, style=filled, fillcolor="#F4F8FB", label="{NopTienForm|khoanPhaiThuId\lmaPhien: String (UUID do trình duyệt sinh)\lsoTien, nguoiNop, ghiChu\l| }"];
 KetQuaGhiNop [shape=record, style=filled, fillcolor="#F4F8FB", label="{«record»\nKetQuaGhiNop|lanNop: LanNop\lghiTrung: boolean\l| }"];

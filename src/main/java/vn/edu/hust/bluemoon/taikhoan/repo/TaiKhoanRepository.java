@@ -36,11 +36,6 @@ public interface TaiKhoanRepository extends JpaRepository<TaiKhoan, Long> {
             from TaiKhoan t left join VaiTroEntity v on v.maVaiTro = t.maVaiTro
             where lower(t.tenDangNhap) = lower(:tenDangNhap)""")
     Optional<TaiKhoanDto> layDtoTheoTenDangNhap(String tenDangNhap);
-
-    @Lock(LockModeType.PESSIMISTIC_WRITE)
-    @Query("select t from TaiKhoan t where t.id = :id")
-    Optional<TaiKhoan> khoaDeGhi(Long id);
-
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select t from TaiKhoan t where lower(t.tenDangNhap) = lower(:tenDangNhap)")
     Optional<TaiKhoan> khoaTheoTenDangNhap(String tenDangNhap);

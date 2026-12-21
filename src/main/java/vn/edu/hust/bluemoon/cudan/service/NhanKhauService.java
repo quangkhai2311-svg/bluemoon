@@ -100,7 +100,7 @@ public class NhanKhauService {
 
     @YeuCauQuyen(ghi = {NhanKhau.class, BienDong.class, TamTruTamVang.class})
     public NhanKhau chuyenDi(Long hoId, Long nhanKhauId, ChuyenDiForm f, String nguoiGhi) {
-        NhanKhau nk = db.ghi(NhanKhau.class, () -> nhanKhauRepo.khoaDeGhi(nhanKhauId))
+        NhanKhau nk = db.khoaDeGhi(NhanKhau.class, nhanKhauId)
                 .filter(x -> x.getHo().getId().equals(hoId))
                 .orElseThrow(() -> new KhongTimThayException("Không tìm thấy nhân khẩu trong hộ"));
         if (nk.getTrangThai() != TrangThaiCuTru.DANG_O) {

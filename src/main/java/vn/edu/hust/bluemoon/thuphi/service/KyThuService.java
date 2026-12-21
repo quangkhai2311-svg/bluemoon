@@ -14,6 +14,7 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Slice;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 import vn.edu.hust.bluemoon.cauhinh.baomat.YeuCauQuyen;
 import vn.edu.hust.bluemoon.cauhinh.db.DbGateway;
@@ -76,6 +77,13 @@ public class KyThuService {
     @Transactional(readOnly = true)
     public List<KyThu> dsKy(Long khoanThuId) {
         return db.doc(KyThu.class, () -> kyThuRepo.findByKhoanThuIdOrderByNamDescThangDesc(khoanThuId));
+    }
+
+    public record ChiTietKy(KyThu kyThu, Slice<PhaiThuDto> trangPhaiThu) {}
+
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+    public ChiTietKy chiTietKy(Long kyThuId, Pageable pageable) {
+        return new ChiTietKy(lay(kyThuId), dsPhaiThuDto(kyThuId, pageable));
     }
 
     @Transactional(readOnly = true)

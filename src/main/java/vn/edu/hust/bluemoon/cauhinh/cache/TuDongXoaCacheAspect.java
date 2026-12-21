@@ -10,6 +10,7 @@ import org.aspectj.lang.annotation.AfterReturning;
 import org.aspectj.lang.annotation.Aspect;
 import org.springframework.cache.Cache;
 import org.springframework.cache.CacheManager;
+import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
@@ -43,8 +44,18 @@ public class TuDongXoaCacheAspect {
         this.cacheManager = cacheManager;
     }
 
+    @EventListener
+    public void sauKhiKhoaVaGhi(DbGateway.DaCapNhat thayDoi) {
+        lenLichTheoThayDoi(thayDoi.bang(), Optional.of(thayDoi.dong()));
+    }
+
     @AfterReturning(pointcut = "execution(* vn.edu.hust.bluemoon.cauhinh.db.DbGateway.ghi(..)) && args(entityClass, ..)", returning = "ketQua")
     public void sauKhiGhi(Class<? extends ThucThe> entityClass, Object ketQua) {
+        lenLichTheoThayDoi(entityClass, ketQua);
+    }
+
+    @AfterReturning(pointcut = "execution(* vn.edu.hust.bluemoon.cauhinh.db.DbGateway.khoaDeGhi(..)) && args(entityClass, ..)", returning = "ketQua")
+    public void sauKhiKhoaDeGhi(Class<? extends ThucThe> entityClass, Object ketQua) {
         lenLichTheoThayDoi(entityClass, ketQua);
     }
 

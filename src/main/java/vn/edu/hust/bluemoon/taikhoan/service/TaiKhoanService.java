@@ -36,15 +36,17 @@ public class TaiKhoanService {
     private final VaiTroRepository vaiTroRepo;
     private final DbGateway db;
     private final PasswordEncoder encoder;
+    private final NhatKyKiemToanService nhatKy;
     private final String tenAdminGoc;
 
     public TaiKhoanService(TaiKhoanRepository taiKhoanRepo, VaiTroRepository vaiTroRepo,
-                           DbGateway db, PasswordEncoder encoder,
+                           DbGateway db, PasswordEncoder encoder, NhatKyKiemToanService nhatKy,
                            @Value("${bluemoon.quan-tri.ten-dang-nhap:admin}") String tenAdminGoc) {
         this.taiKhoanRepo = taiKhoanRepo;
         this.vaiTroRepo = vaiTroRepo;
         this.db = db;
         this.encoder = encoder;
+        this.nhatKy = nhatKy;
         this.tenAdminGoc = tenAdminGoc;
     }
 
@@ -113,7 +115,9 @@ public class TaiKhoanService {
         if (tk.getTenDangNhap().equalsIgnoreCase(nguoiThucHien) && !VaiTro.QUAN_TRI.name().equalsIgnoreCase(vt.getMaVaiTro())) {
             throw new NghiepVuException("vaiTro", "Không thể tự bỏ quyền quản trị của chính mình");
         }
+        String maVaiTroCu = tk.getMaVaiTro();
         tk.doiMaVaiTro(vt.getMaVaiTro());
+        nhatKy.ghi("DOI_VAI_TRO", tk.getTenDangNhap(), maVaiTroCu + " -> " + vt.getMaVaiTro());
     }
 
     @YeuCauQuyen(ghiXuat = TaiKhoan.class)
@@ -126,12 +130,14 @@ public class TaiKhoanService {
             throw new NghiepVuException("hoatDong", "Không thể tự khóa tài khoản đang dùng");
         }
         tk.datHoatDong(false);
+        nhatKy.ghi("KHOA_TAI_KHOAN", tk.getTenDangNhap(), "Khóa tài khoản");
     }
 
     @YeuCauQuyen(ghiXuat = TaiKhoan.class)
     public void moKhoa(Long id) {
         TaiKhoan tk = lay(id);
         tk.datHoatDong(true);
+        nhatKy.ghi("MO_KHOA_TAI_KHOAN", tk.getTenDangNhap(), "Mở khóa tài khoản");
     }
 
     static final String THONG_BAO_DO_DAI =
@@ -142,7 +148,7 @@ public class TaiKhoanService {
     }
 
     private TaiKhoan lay(Long id) {
-        return db.ghi(TaiKhoan.class, () -> taiKhoanRepo.khoaDeGhi(id))
+        return db.khoaDeGhi(TaiKhoan.class, id)
                 .orElseThrow(() -> new KhongTimThayException("Không tìm thấy tài khoản"));
     }
 }

@@ -6,6 +6,10 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.util.List;
+import java.util.UUID;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.slf4j.MDC;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -14,11 +18,15 @@ import org.springframework.web.filter.OncePerRequestFilter;
 import vn.edu.hust.bluemoon.taikhoan.service.TaiKhoanCacheService;
 
 /**
- * Xác thực Bearer JWT cho /api/** (hỗ trợ thêm query ?token=... cho SSE EventSource)
- * và luôn dọn sạch ThreadLocal của BoKiemTraQuyen trong finally sau MỌI HTTP request để tránh rò rỉ trên Tomcat pool.
+ * Xác thực Bearer JWT cho /api/** (hỗ trợ thêm query ?token=... cho SSE EventSource),
+ * gắn MDC (reqId, user) để truy vết log, cảnh báo slow request (> 500ms),
+ * và luôn dọn sạch ThreadLocal + MDC trong finally sau MỌI HTTP request để tránh rò rỉ trên Tomcat pool.
  */
 @Component
 public class JwtAuthFilter extends OncePerRequestFilter {
+
+    private static final Logger log = LoggerFactory.getLogger(JwtAuthFilter.class);
+    private static final long NGUONG_CHAM_MS = 500;
 
     private final JwtService jwtService;
     private final TaiKhoanCacheService taiKhoanCache;
@@ -31,8 +39,16 @@ public class JwtAuthFilter extends OncePerRequestFilter {
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
             throws ServletException, IOException {
+        String reqId = request.getHeader("X-Request-Id");
+        if (reqId == null || reqId.isBlank() || reqId.length() > 36) {
+            reqId = UUID.randomUUID().toString().substring(0, 8);
+        }
+        MDC.put("reqId", reqId);
+        response.setHeader("X-Request-Id", reqId);
+        long batDauNs = System.nanoTime();
+        String uri = request.getRequestURI();
         try {
-            if (request.getRequestURI().startsWith("/api/")
+            if (uri.startsWith("/api/")
                     && SecurityContextHolder.getContext().getAuthentication() == null) {
                 String token = layToken(request);
                 jwtService.xacThuc(token).ifPresent(info -> {
@@ -45,12 +61,18 @@ public class JwtAuthFilter extends OncePerRequestFilter {
                         var auth = new UsernamePasswordAuthenticationToken(tk.tenDangNhap(), null, authorities);
                         auth.setDetails(new BoKiemTraQuyen.ThongTinPhienJwt(info.hetHanGiay()));
                         SecurityContextHolder.getContext().setAuthentication(auth);
+                        MDC.put("user", tk.tenDangNhap());
                     }
                 });
             }
             chain.doFilter(request, response);
         } finally {
+            long thoiGianMs = (System.nanoTime() - batDauNs) / 1_000_000L;
+            if (thoiGianMs >= NGUONG_CHAM_MS && !"/api/live".equals(uri)) {
+                log.warn("Slow request: {} {} -> status={} ({} ms)", request.getMethod(), uri, response.getStatus(), thoiGianMs);
+            }
             BoKiemTraQuyen.donDepLuong();
+            MDC.clear();
         }
     }
 

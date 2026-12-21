@@ -5,8 +5,6 @@ import java.security.Principal;
 import java.time.LocalDateTime;
 import java.util.List;
 import org.springframework.http.HttpStatus;
-import org.springframework.transaction.annotation.Isolation;
-import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
 import vn.edu.hust.bluemoon.api.live.HanhDongLive;
 import vn.edu.hust.bluemoon.api.live.LiveService;
@@ -56,17 +54,11 @@ public class NopTienDongGopApiController {
     }
 
     @GetMapping("/nop-tien/ho/{hoId}")
-    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public HoThuPhiDto thuPhiCuaHo(
             @PathVariable Long hoId,
             @RequestParam(defaultValue = "false") boolean chiPhaiThu) {
-        List<PhaiThuDto> phaiThu = nopTienService.phaiThuDtoCuaHo(hoId);
-        if (chiPhaiThu) {
-            return new HoThuPhiDto(phaiThu, List.of(), List.of());
-        }
-        List<LanNopDto> lanNop = nopTienService.lanNopDtoCuaHo(hoId);
-        List<DongGopDto> dongGop = dongGopService.dongGopDtoCuaHo(hoId);
-        return new HoThuPhiDto(phaiThu, lanNop, dongGop);
+        var kq = nopTienService.thuPhiCuaHo(hoId, chiPhaiThu);
+        return new HoThuPhiDto(kq.phaiThu(), kq.lanNop(), kq.dongGop());
     }
 
     @PostMapping("/nop-tien")
@@ -89,13 +81,9 @@ public class NopTienDongGopApiController {
     }
 
     @GetMapping("/dong-gop/dot/{dotId}")
-    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public ChiTietDotDto chiTietDot(@PathVariable Long dotId) {
-        DotDongGop dot = dongGopService.layDot(dotId);
-        List<DongGopDto> ds = dongGopService.cuaDotDto(dotId);
-        // Tính tổng trực tiếp từ chính snapshot ds vừa đọc: 0 race condition, bớt 1 truy vấn DB
-        BigDecimal tong = ds.stream().map(DongGopDto::soTien).reduce(BigDecimal.ZERO, BigDecimal::add);
-        return new ChiTietDotDto(KhoanThuApiController.DotDto.tu(dot), tong, ds);
+        var ct = dongGopService.chiTietDot(dotId);
+        return new ChiTietDotDto(KhoanThuApiController.DotDto.tu(ct.dot()), ct.tong(), ct.ds());
     }
 
     @PostMapping("/dong-gop")

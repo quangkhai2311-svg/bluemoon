@@ -1,5 +1,8 @@
 package vn.edu.hust.bluemoon.api;
 
+import jakarta.persistence.LockTimeoutException;
+import jakarta.persistence.OptimisticLockException;
+import jakarta.persistence.PessimisticLockException;
 import jakarta.validation.ConstraintViolationException;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -85,7 +88,8 @@ public class ApiExceptionHandler {
     }
 
     @ExceptionHandler({PessimisticLockingFailureException.class, CannotAcquireLockException.class,
-            OptimisticLockingFailureException.class, QueryTimeoutException.class})
+            OptimisticLockingFailureException.class, QueryTimeoutException.class,
+            LockTimeoutException.class, OptimisticLockException.class, PessimisticLockException.class})
     public ResponseEntity<Map<String, Object>> xungDotKhoa(Exception e) {
         return ResponseEntity.status(HttpStatus.CONFLICT)
                 .body(Map.of("thongBao", "Dữ liệu đang được người khác xử lý, vui lòng thử lại sau giây lát"));

@@ -7,6 +7,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 import vn.edu.hust.bluemoon.cauhinh.db.DbGateway;
 import vn.edu.hust.bluemoon.chung.KhongTimThayException;
@@ -17,9 +18,11 @@ import vn.edu.hust.bluemoon.thuphi.dto.DotDongGopForm;
 import vn.edu.hust.bluemoon.thuphi.dto.KhoanThuForm;
 import vn.edu.hust.bluemoon.thuphi.entity.DotDongGop;
 import vn.edu.hust.bluemoon.thuphi.entity.KhoanThu;
+import vn.edu.hust.bluemoon.thuphi.entity.KyThu;
 import vn.edu.hust.bluemoon.thuphi.entity.LoaiKhoanThu;
 import vn.edu.hust.bluemoon.thuphi.repo.DotDongGopRepository;
 import vn.edu.hust.bluemoon.thuphi.repo.KhoanThuRepository;
+import vn.edu.hust.bluemoon.thuphi.repo.KyThuRepository;
 import vn.edu.hust.bluemoon.cauhinh.baomat.YeuCauQuyen;
 
 /** US-008: tạo khoản thu bắt buộc hoặc tự nguyện, mở đợt đóng góp tự nguyện. */
@@ -29,14 +32,29 @@ public class KhoanThuService {
 
     private final KhoanThuRepository khoanThuRepo;
     private final DotDongGopRepository dotRepo;
+    private final KyThuRepository kyThuRepo;
     private final DbGateway db;
     private final Clock clock;
 
-    public KhoanThuService(KhoanThuRepository khoanThuRepo, DotDongGopRepository dotRepo, DbGateway db, Clock clock) {
+    public KhoanThuService(KhoanThuRepository khoanThuRepo, DotDongGopRepository dotRepo,
+                           KyThuRepository kyThuRepo, DbGateway db, Clock clock) {
         this.khoanThuRepo = khoanThuRepo;
         this.dotRepo = dotRepo;
+        this.kyThuRepo = kyThuRepo;
         this.db = db;
         this.clock = clock;
+    }
+
+    public record ChiTietKhoanThu(KhoanThu khoanThu, List<KyThu> dsKy, List<DotDongGop> dsDot) {}
+
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+    public ChiTietKhoanThu chiTiet(Long id) {
+        KhoanThu k = lay(id);
+        List<KyThu> dsKy = k.isBatBuoc()
+                ? db.doc(KyThu.class, () -> kyThuRepo.findByKhoanThuIdOrderByNamDescThangDesc(id))
+                : List.of();
+        List<DotDongGop> dsDot = k.isBatBuoc() ? List.of() : dsDot(id);
+        return new ChiTietKhoanThu(k, dsKy, dsDot);
     }
 
     @Transactional(readOnly = true)
@@ -52,7 +70,7 @@ public class KhoanThuService {
 
     @YeuCauQuyen(ghi = KhoanThu.class)
     public KhoanThu layDeGhi(Long id) {
-        return db.ghi(KhoanThu.class, () -> khoanThuRepo.khoaDeGhi(id))
+        return db.khoaDeGhi(KhoanThu.class, id)
                 .orElseThrow(() -> new KhongTimThayException("Không tìm thấy khoản thu"));
     }
 

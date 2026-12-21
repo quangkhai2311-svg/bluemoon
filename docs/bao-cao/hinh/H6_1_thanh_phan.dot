@@ -4,16 +4,16 @@ br [label="Trình duyệt\nReact 19 SPA (12 trang, api.js gắn JWT)", shape=box
 ng [label="Nginx / Vite dev server\n(phục vụ tệp tĩnh, chuyển /api/** tới backend)"];
 subgraph cluster_app { label="bluemoon.jar (Spring Boot 4.1.1, Tomcat nhúng, cổng 8080)"; style=rounded; color="#6B7280"; fontcolor="#1F3A5F";
   sec [label="JwtAuthFilter + SecurityConfig\n(xác thực JWT, kiểm phiên bản tài khoản)"];
-  api [label="REST controller (gói api)\nJSON, @PreAuthorize(@quyen.choPhep)"];
+  api [label="REST controller (gói api)\nJSON, @YeuCauQuyen → KiemTraQuyenAspect"];
   svc [label="Service (cudan, thuphi, taikhoan)\nquy tắc nghiệp vụ, @Transactional"];
   gw [label="DbGateway\n(kiểm quyền bảng:r/w/e)"];
   aop [label="AOP: BaoVeTruyCapDbAspect,\nTuDongXoaCacheAspect"];
   rep [label="Repository (Spring Data JPA)\nDTO projection, khóa dòng"];
-  cache [label="Cache Caffeine (RAM)\nTAI_KHOAN_AUTH, TONG_QUAN"];
+  cache [label="Cache L1 Caffeine (RAM)\nTAI_KHOAN_AUTH, TONG_QUAN"];
   live [label="LiveService (SSE /api/live)"]; }
-db [label="CSDL quan hệ: H2 (tệp) hoặc MySQL 8\nlược đồ do Flyway V1–V3 tạo", shape=cylinder, style=filled, fillcolor="#DCEBF5"];
-redis [label="Redis (tùy chọn, nhiều máy chủ)\ncache + Pub/Sub", shape=cylinder, style="filled,dashed", fillcolor="white"];
-br -> ng [label="HTTP"]; ng -> sec [label="/api/** JSON\nAuthorization: Bearer"]; sec -> api; api -> svc; svc -> gw; api -> gw [style=dashed, label="đọc DTO"]; gw -> rep;
+db [label="CSDL quan hệ: H2 (tệp) hoặc MySQL 8\nlược đồ do Flyway V1–V4 tạo", shape=cylinder, style=filled, fillcolor="#DCEBF5"];
+redis [label="Redis (tùy chọn, nhiều máy chủ)\ncache L2 + Pub/Sub xóa L1, SSE", shape=cylinder, style="filled,dashed", fillcolor="white"];
+br -> ng [label="HTTP"]; ng -> sec [label="/api/** JSON\nAuthorization: Bearer"]; sec -> api; api -> svc; svc -> gw; gw -> rep;
 aop -> rep [style=dashed, label="@Before"]; aop -> gw [style=dashed, label="@AfterReturning"]; rep -> db [label="JDBC, SQL"];
 sec -> cache [style=dashed, constraint=false]; aop -> cache [style=dashed, label="xóa sau commit"]; api -> live [style=dashed]; live -> br [style=dashed, label="SSE (cập nhật trực tiếp)", constraint=false];
 cache -> redis [style=dotted, arrowhead=none]; live -> redis [style=dotted, arrowhead=none, constraint=false];

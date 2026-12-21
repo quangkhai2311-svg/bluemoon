@@ -20,11 +20,6 @@ public interface NhanKhauRepository extends JpaRepository<NhanKhau, Long> {
     Optional<NhanKhau> findByMaNhanKhauIgnoreCase(String maNhanKhau);
 
     boolean existsByMaNhanKhauIgnoreCase(String maNhanKhau);
-
-    @Lock(LockModeType.PESSIMISTIC_WRITE)
-    @Query("select n from NhanKhau n where n.id = :id")
-    Optional<NhanKhau> khoaDeGhi(Long id);
-
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select n from NhanKhau n where lower(n.maNhanKhau) = lower(:maNhanKhau)")
     Optional<NhanKhau> khoaTheoMa(String maNhanKhau);

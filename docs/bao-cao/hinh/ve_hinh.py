@@ -119,16 +119,16 @@ br [label="Trình duyệt\\nReact 19 SPA (12 trang, api.js gắn JWT)", shape=bo
 ng [label="Nginx / Vite dev server\\n(phục vụ tệp tĩnh, chuyển /api/** tới backend)"];
 subgraph cluster_app {{ label="bluemoon.jar (Spring Boot 4.1.1, Tomcat nhúng, cổng 8080)"; style=rounded; color="{GREY}"; fontcolor="{NAVY}";
   sec [label="JwtAuthFilter + SecurityConfig\\n(xác thực JWT, kiểm phiên bản tài khoản)"];
-  api [label="REST controller (gói api)\\nJSON, @PreAuthorize(@quyen.choPhep)"];
+  api [label="REST controller (gói api)\\nJSON, @YeuCauQuyen → KiemTraQuyenAspect"];
   svc [label="Service (cudan, thuphi, taikhoan)\\nquy tắc nghiệp vụ, @Transactional"];
   gw [label="DbGateway\\n(kiểm quyền bảng:r/w/e)"];
   aop [label="AOP: BaoVeTruyCapDbAspect,\\nTuDongXoaCacheAspect"];
   rep [label="Repository (Spring Data JPA)\\nDTO projection, khóa dòng"];
-  cache [label="Cache Caffeine (RAM)\\nTAI_KHOAN_AUTH, TONG_QUAN"];
+  cache [label="Cache L1 Caffeine (RAM)\\nTAI_KHOAN_AUTH, TONG_QUAN"];
   live [label="LiveService (SSE /api/live)"]; }}
-db [label="CSDL quan hệ: H2 (tệp) hoặc MySQL 8\\nlược đồ do Flyway V1–V3 tạo", shape=cylinder, style=filled, fillcolor="{LIGHT}"];
-redis [label="Redis (tùy chọn, nhiều máy chủ)\\ncache + Pub/Sub", shape=cylinder, style="filled,dashed", fillcolor="white"];
-br -> ng [label="HTTP"]; ng -> sec [label="/api/** JSON\\nAuthorization: Bearer"]; sec -> api; api -> svc; svc -> gw; api -> gw [style=dashed, label="đọc DTO"]; gw -> rep;
+db [label="CSDL quan hệ: H2 (tệp) hoặc MySQL 8\\nlược đồ do Flyway V1–V4 tạo", shape=cylinder, style=filled, fillcolor="{LIGHT}"];
+redis [label="Redis (tùy chọn, nhiều máy chủ)\\ncache L2 + Pub/Sub xóa L1, SSE", shape=cylinder, style="filled,dashed", fillcolor="white"];
+br -> ng [label="HTTP"]; ng -> sec [label="/api/** JSON\\nAuthorization: Bearer"]; sec -> api; api -> svc; svc -> gw; gw -> rep;
 aop -> rep [style=dashed, label="@Before"]; aop -> gw [style=dashed, label="@AfterReturning"]; rep -> db [label="JDBC, SQL"];
 sec -> cache [style=dashed, constraint=false]; aop -> cache [style=dashed, label="xóa sau commit"]; api -> live [style=dashed]; live -> br [style=dashed, label="SSE (cập nhật trực tiếp)", constraint=false];
 cache -> redis [style=dotted, arrowhead=none]; live -> redis [style=dotted, arrowhead=none, constraint=false];
@@ -137,13 +137,13 @@ cache -> redis [style=dotted, arrowhead=none]; live -> redis [style=dotted, arro
 # Hình 6.2: gói
 dot('H6_2_goi', f'''digraph G {{ {G} rankdir=TB; nodesep=0.5; ranksep=0.6; {N} {E} edge [style=dashed, label="«use»", fontsize=8];
 node [shape=tab, style=filled, fillcolor="{PALE}"];
-api [label="api\\n13 REST controller, ApiExceptionHandler,\\nLiveService (SSE)", fillcolor="{LIGHT}"];
-cauhinh [label="cauhinh\\nSecurityConfig, JwtService, JwtAuthFilter,\\nDbGateway, BoKiemTraQuyen, QuyenChuoi,\\nhai aspect AOP, CacheConfig"];
-taikhoan [label="taikhoan\\nTaiKhoan, VaiTroEntity, VaiTroService,\\nCaNhanService, TaiKhoanCacheService"];
-cudan [label="cudan\\nCanHo, Ho, NhanKhau,\\nTamTru, TraCuuService"]; thuphi [label="thuphi\\nKhoanThu, KyThu, LanNop, DongGop,\\nCongNoService, ThongKeService"];
-chung [label="chung\\nKiemTra, NghiepVuException,\\nSoTien, NgayThang, XuatExcel"]; demo [label="chung.DuLieuMau\\n(chỉ chạy ở hồ sơ demo)", fillcolor="#FDF3E1", color="{ACC}"];
-api -> cudan; api -> thuphi; api -> taikhoan; api -> cauhinh;
-cudan -> cauhinh [label="«use» DbGateway"]; thuphi -> cauhinh; taikhoan -> cauhinh; cauhinh -> taikhoan [label="«use» nạp tài khoản"];
+api [label="api (cudan, thuphi, taikhoan, live)\\n13 REST controller, ApiExceptionHandler,\\nLiveService (SSE)", fillcolor="{LIGHT}"];
+cauhinh [label="cauhinh\\ndb: DbGateway, BaoVeTruyCapDbAspect\\nbaomat: JWT, @YeuCauQuyen, KiemTraQuyenAspect\\ncache: CacheConfig, TuDongXoaCacheAspect"];
+taikhoan [label="taikhoan\\nentity → dto → repo → service\\nTaiKhoan, VaiTroEntity, CaNhanService"];
+cudan [label="cudan\\nentity → dto → repo → service\\nCanHo, Ho, NhanKhau, TraCuuService"]; thuphi [label="thuphi\\nentity → dto → repo → service\\nKhoanThu, KyThu, LanNop, NopTienService"];
+chung [label="chung (không phụ thuộc gói khác)\\nThucThe, BangEntity, KiemTra, PhanTrang,\\nSoTien, XuatExcel, rangbuoc"]; demo [label="khoitao.DuLieuMau\\n(chỉ chạy ở hồ sơ demo)", fillcolor="#FDF3E1", color="{ACC}"];
+api -> cudan; api -> thuphi; api -> taikhoan; api -> cauhinh [label="«use» @YeuCauQuyen"]; api -> chung;
+cudan -> cauhinh [label="«use» DbGateway"]; thuphi -> cauhinh; taikhoan -> cauhinh; cauhinh -> taikhoan [label="«use» entity, nạp tài khoản"]; cauhinh -> cudan [label="«use» entity cần xóa cache"]; cauhinh -> chung;
 thuphi -> cudan; thuphi -> chung; cudan -> chung; taikhoan -> chung;
 demo -> cudan [color="{ACC}"]; demo -> thuphi [color="{ACC}"]; demo -> taikhoan [color="{ACC}"];
 }}''')
@@ -156,7 +156,7 @@ def cls(n, attrs, ops, st=''):
     return f'{n} [shape=record, style=filled, fillcolor="{PALE}", label="{{{s}{n}|{a}|{o}}}"];'
 dot('H6_3_lop_thiet_ke_thu_phi', f'''digraph G {{ {G} rankdir=TB; nodesep=0.4; ranksep=0.6; {N} {E}
 {cls('NopTienDongGopApiController', ['- nopTienService', '- lanNopRepo, db: DbGateway', '- liveService'], ['+ ghiNop(form, principal): KetQuaNopDto  «POST /api/nop-tien»', '+ thuPhiCuaHo(hoId): HoThuPhiDto', '+ xacNhanNopTien(id): GiayXacNhanDto'], 'RestController')}
-{cls('NopTienService', ['- phaiThuRepo, lanNopRepo', '- db: DbGateway', '- clock: Clock'], ['+ ghi(f: NopTienForm, nguoiThu): KetQuaGhiNop', '  «@PreAuthorize khoan_phai_thu:w, lan_nop:w»'], 'service')}
+{cls('NopTienService', ['- phaiThuRepo, lanNopRepo', '- db: DbGateway', '- clock: Clock'], ['+ ghi(f: NopTienForm, nguoiThu): KetQuaGhiNop', '  «@YeuCauQuyen ghi: KhoanPhaiThu, LanNop»'], 'service')}
 {cls('DbGateway', [], ['+ doc(bang, lenh): T', '+ ghi(bang, lenh): T'], 'component')}
 {cls('NopTienForm', ['khoanPhaiThuId', 'maPhien: String (UUID do trình duyệt sinh)', 'soTien, nguoiNop, ghiChu'], [])}
 {cls('KetQuaGhiNop', ['lanNop: LanNop', 'ghiTrung: boolean'], [], 'record')}
@@ -178,13 +178,13 @@ T = {
  'ho': ['PK id', 'ma_ho UQ', 'FK can_ho_id UQ', 'nguoi_dai_dien', 'so_dien_thoai', 'ngay_lap', 'phien_ban'],
  'nhan_khau': ['PK id', 'ma_nhan_khau UQ', 'ho_ten', 'ngay_sinh', 'gioi_tinh', 'so_cccd', 'quan_he_chu_ho', 'FK ho_id', 'trang_thai'],
  'bien_dong': ['PK id', 'FK nhan_khau_id', 'FK ho_id', 'loai', 'ngay_hieu_luc', 'dia_diem', 'nguoi_ghi', 'thoi_diem_ghi'],
- 'tam_tru_tam_vang': ['PK id', 'FK nhan_khau_id', 'FK ho_id', 'loai', 'tu_ngay', 'den_ngay', 'dia_diem', 'ly_do', 'nguoi_ghi'],
+ 'tam_tru_tam_vang': ['PK id', 'FK nhan_khau_id', 'FK ho_id', 'loai', 'tu_ngay', 'den_ngay', 'ngay_dung', 'dia_diem', 'ly_do', 'nguoi_ghi'],
  'khoan_thu': ['PK id', 'ma_khoan_thu UQ', 'ten_khoan_thu', 'loai', 'cach_tinh', 'don_gia DECIMAL(15,2)', 'nguoi_tao', 'thoi_diem_tao'],
  'dot_dong_gop': ['PK id', 'FK khoan_thu_id', 'ten_dot', 'ngay_bat_dau', 'ngay_ket_thuc', 'nguoi_mo'],
  'ky_thu': ['PK id', 'FK khoan_thu_id', 'nam, thang  UQ(khoan_thu_id, nam, thang)', 'don_gia', 'cach_tinh', 'nguoi_lap', 'thoi_diem_lap'],
  'khoan_phai_thu': ['PK id', 'FK ky_thu_id', 'FK ho_id  UQ(ky_thu_id, ho_id)', 'dien_tich', 'so_phai_thu DECIMAL(15,0)', 'so_da_thu DECIMAL(15,0)', 'trang_thai', 'ly_do'],
- 'lan_nop': ['PK id', 'ma_phien UQ', 'FK khoan_phai_thu_id', 'so_tien DECIMAL(15,0)', 'nguoi_nop', 'nguoi_thu', 'thoi_diem IX', 'ghi_chu'],
- 'dong_gop': ['PK id', 'ma_phien UQ', 'FK dot_dong_gop_id', 'FK ho_id', 'so_tien DECIMAL(15,0)', 'nguoi_dong', 'nguoi_thu', 'thoi_diem IX', 'ghi_chu'],
+ 'lan_nop': ['PK id', 'ma_phien UQ', 'FK khoan_phai_thu_id', 'so_tien DECIMAL(15,0)', 'nguoi_nop', 'nguoi_thu', 'ten_nguoi_thu', 'chu_ho_luc_thu', 'thoi_diem IX', 'ghi_chu'],
+ 'dong_gop': ['PK id', 'ma_phien UQ', 'FK dot_dong_gop_id', 'FK ho_id', 'so_tien DECIMAL(15,0)', 'nguoi_dong', 'nguoi_thu', 'ten_nguoi_thu', 'chu_ho_luc_thu', 'thoi_diem IX', 'ghi_chu'],
  'tai_khoan': ['PK id', 'ten_dang_nhap UQ', 'mat_khau (BCrypt)', 'ho_ten', 'so_dien_thoai', 'vai_tro', 'hoat_dong', 'phien_ban'],
  'vai_tro': ['PK id', 'ma_vai_tro UQ', 'ten_vai_tro', 'quyen_chuoi (bang:r|w|e)', 'mac_dinh'],
 }

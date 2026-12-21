@@ -5,8 +5,6 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 import org.springframework.http.HttpStatus;
-import org.springframework.transaction.annotation.Isolation;
-import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
 import vn.edu.hust.bluemoon.api.live.HanhDongLive;
 import vn.edu.hust.bluemoon.api.live.LiveService;
@@ -49,12 +47,12 @@ public class HoApiController {
     }
 
     @GetMapping("/{id}")
-    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public ChiTietHoDto chiTiet(@PathVariable Long id) {
-        Ho ho = hoService.lay(id);
-        List<NhanKhauDto> dangO = nhanKhauService.dangO(id).stream().map(NhanKhauDto::tu).toList();
-        List<BienDongDto> lichSu = nhanKhauService.lichSu(id).stream().map(BienDongDto::tu).toList();
-        return new ChiTietHoDto(HoDto.tu(ho), dangO, lichSu);
+        HoService.ChiTietHo ct = hoService.chiTiet(id);
+        return new ChiTietHoDto(
+                HoDto.tu(ct.ho()),
+                ct.dangO().stream().map(NhanKhauDto::tu).toList(),
+                ct.lichSu().stream().map(BienDongDto::tu).toList());
     }
 
     @PostMapping

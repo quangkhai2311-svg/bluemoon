@@ -5,10 +5,7 @@ import java.security.Principal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
-import org.springframework.data.domain.Slice;
 import org.springframework.http.HttpStatus;
-import org.springframework.transaction.annotation.Isolation;
-import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
 import vn.edu.hust.bluemoon.api.live.HanhDongLive;
 import vn.edu.hust.bluemoon.api.live.LiveService;
@@ -56,12 +53,12 @@ public class KhoanThuApiController {
     }
 
     @GetMapping("/khoan-thu/{id}")
-    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public ChiTietKhoanThuDto chiTiet(@PathVariable Long id) {
-        KhoanThu k = khoanThuService.lay(id);
-        List<KyThuDto> dsKy = k.isBatBuoc() ? kyThuService.dsKy(id).stream().map(KyThuDto::tu).toList() : List.of();
-        List<DotDto> dsDot = k.isBatBuoc() ? List.of() : khoanThuService.dsDot(id).stream().map(DotDto::tu).toList();
-        return new ChiTietKhoanThuDto(KhoanThuDto.tu(k), dsKy, dsDot);
+        var ct = khoanThuService.chiTiet(id);
+        return new ChiTietKhoanThuDto(
+                KhoanThuDto.tu(ct.khoanThu()),
+                ct.dsKy().stream().map(KyThuDto::tu).toList(),
+                ct.dsDot().stream().map(DotDto::tu).toList());
     }
 
     @PostMapping("/khoan-thu/{id}/dot")
@@ -81,14 +78,12 @@ public class KhoanThuApiController {
     }
 
     @GetMapping("/ky-thu/{id}")
-    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public ChiTietKyThuDto chiTietKy(
             @PathVariable Long id,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "100") int size) {
-        KyThu ky = kyThuService.lay(id);
-        Slice<PhaiThuDto> slice = kyThuService.dsPhaiThuDto(id, PhanTrang.tao(page, size));
-        return new ChiTietKyThuDto(KyThuDto.tu(ky), slice.getContent(), slice.hasNext());
+        var ct = kyThuService.chiTietKy(id, PhanTrang.tao(page, size));
+        return new ChiTietKyThuDto(KyThuDto.tu(ct.kyThu()), ct.trangPhaiThu().getContent(), ct.trangPhaiThu().hasNext());
     }
 
     @PostMapping("/ky-thu/{id}/lap-lai")

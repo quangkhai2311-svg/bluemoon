@@ -10,9 +10,7 @@ import java.util.Objects;
 import java.util.Optional;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.transaction.support.TransactionTemplate;
 import vn.edu.hust.bluemoon.cauhinh.db.DbGateway;
 import vn.edu.hust.bluemoon.chung.KhongTimThayException;
 import vn.edu.hust.bluemoon.chung.KiemTra;
@@ -46,21 +44,15 @@ public class DongGopService {
     private final DbGateway db;
     private final Clock clock;
     private final TaiKhoanCacheService taiKhoanCache;
-    private final TransactionTemplate txGhi;
-    private final TransactionTemplate txDoc;
 
     public DongGopService(DongGopRepository dongGopRepo, DotDongGopRepository dotRepo,
-                          HoRepository hoRepo, DbGateway db, TaiKhoanCacheService taiKhoanCache, Clock clock,
-                          PlatformTransactionManager txManager) {
+                          HoRepository hoRepo, DbGateway db, TaiKhoanCacheService taiKhoanCache, Clock clock) {
         this.dongGopRepo = dongGopRepo;
         this.dotRepo = dotRepo;
         this.hoRepo = hoRepo;
         this.db = db;
         this.clock = clock;
         this.taiKhoanCache = taiKhoanCache;
-        this.txGhi = new TransactionTemplate(txManager);
-        this.txDoc = new TransactionTemplate(txManager);
-        this.txDoc.setReadOnly(true);
     }
 
     @Transactional(readOnly = true)
@@ -77,6 +69,18 @@ public class DongGopService {
     @Transactional(readOnly = true)
     public List<DongGopDto> dongGopDtoCuaHo(Long hoId) {
         return db.doc(DongGop.class, () -> dongGopRepo.cuaHoDto(hoId));
+    }
+
+    public record ChiTietDot(DotDongGop dot, BigDecimal tong, List<DongGopDto> ds) {}
+
+    public ChiTietDot chiTietDot(Long dotId) {
+        return db.docNguyenTu(() -> {
+            DotDongGop dot = layDot(dotId);
+            List<DongGopDto> ds = cuaDotDto(dotId);
+            // Tính tổng trực tiếp từ chính snapshot ds vừa đọc: 0 race condition, bớt 1 truy vấn DB
+            BigDecimal tong = ds.stream().map(DongGopDto::soTien).reduce(BigDecimal.ZERO, BigDecimal::add);
+            return new ChiTietDot(dot, tong, ds);
+        });
     }
 
     @Transactional(readOnly = true)
@@ -100,10 +104,10 @@ public class DongGopService {
     public KetQuaDongGop ghi(DongGopForm f, String nguoiThu) {
         String maPhien = KiemTra.chuanHoa(f.getMaPhien());
         try {
-            return txGhi.execute(status -> ghiTrongGiaoDich(f, maPhien, nguoiThu));
+            return db.ghiNguyenTu(() -> ghiTrongGiaoDich(f, maPhien, nguoiThu));
         } catch (DataIntegrityViolationException ex) {
             if (maPhien != null) {
-                KetQuaDongGop trung = txDoc.execute(status ->
+                KetQuaDongGop trung = db.docNguyenTu(() ->
                         db.doc(DongGop.class, () -> dongGopRepo.findByMaPhien(maPhien))
                                 .map(cu -> kiemTraPhien(cu, f, nguoiThu))
                                 .orElse(null));

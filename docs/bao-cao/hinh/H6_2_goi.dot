@@ -1,12 +1,12 @@
 digraph G { fontname="Arial"; fontsize=11; bgcolor="white"; pad=0.2; rankdir=TB; nodesep=0.5; ranksep=0.6; node [fontname="Arial", fontsize=10, color="#1F3A5F", penwidth=1.2]; edge [fontname="Arial", fontsize=9, color="#1F3A5F", arrowsize=0.7]; edge [style=dashed, label="«use»", fontsize=8];
 node [shape=tab, style=filled, fillcolor="#F4F8FB"];
-api [label="api\n13 REST controller, ApiExceptionHandler,\nLiveService (SSE)", fillcolor="#DCEBF5"];
-cauhinh [label="cauhinh\nSecurityConfig, JwtService, JwtAuthFilter,\nDbGateway, BoKiemTraQuyen, QuyenChuoi,\nhai aspect AOP, CacheConfig"];
-taikhoan [label="taikhoan\nTaiKhoan, VaiTroEntity, VaiTroService,\nCaNhanService, TaiKhoanCacheService"];
-cudan [label="cudan\nCanHo, Ho, NhanKhau,\nTamTru, TraCuuService"]; thuphi [label="thuphi\nKhoanThu, KyThu, LanNop, DongGop,\nCongNoService, ThongKeService"];
-chung [label="chung\nKiemTra, NghiepVuException,\nSoTien, NgayThang, XuatExcel"]; demo [label="chung.DuLieuMau\n(chỉ chạy ở hồ sơ demo)", fillcolor="#FDF3E1", color="#B7791F"];
-api -> cudan; api -> thuphi; api -> taikhoan; api -> cauhinh;
-cudan -> cauhinh [label="«use» DbGateway"]; thuphi -> cauhinh; taikhoan -> cauhinh; cauhinh -> taikhoan [label="«use» nạp tài khoản"];
+api [label="api (cudan, thuphi, taikhoan, live)\n13 REST controller, ApiExceptionHandler,\nLiveService (SSE)", fillcolor="#DCEBF5"];
+cauhinh [label="cauhinh\ndb: DbGateway, BaoVeTruyCapDbAspect\nbaomat: JWT, @YeuCauQuyen, KiemTraQuyenAspect\ncache: CacheConfig, TuDongXoaCacheAspect"];
+taikhoan [label="taikhoan\nentity → dto → repo → service\nTaiKhoan, VaiTroEntity, CaNhanService"];
+cudan [label="cudan\nentity → dto → repo → service\nCanHo, Ho, NhanKhau, TraCuuService"]; thuphi [label="thuphi\nentity → dto → repo → service\nKhoanThu, KyThu, LanNop, NopTienService"];
+chung [label="chung (không phụ thuộc gói khác)\nThucThe, BangEntity, KiemTra, PhanTrang,\nSoTien, XuatExcel, rangbuoc"]; demo [label="khoitao.DuLieuMau\n(chỉ chạy ở hồ sơ demo)", fillcolor="#FDF3E1", color="#B7791F"];
+api -> cudan; api -> thuphi; api -> taikhoan; api -> cauhinh [label="«use» @YeuCauQuyen"]; api -> chung;
+cudan -> cauhinh [label="«use» DbGateway"]; thuphi -> cauhinh; taikhoan -> cauhinh; cauhinh -> taikhoan [label="«use» entity, nạp tài khoản"]; cauhinh -> cudan [label="«use» entity cần xóa cache"]; cauhinh -> chung;
 thuphi -> cudan; thuphi -> chung; cudan -> chung; taikhoan -> chung;
 demo -> cudan [color="#B7791F"]; demo -> thuphi [color="#B7791F"]; demo -> taikhoan [color="#B7791F"];
 }

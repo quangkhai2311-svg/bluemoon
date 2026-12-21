@@ -1,7 +1,6 @@
 package vn.edu.hust.bluemoon.thuphi.repo;
 
 
-import jakarta.persistence.LockModeType;
 import java.math.BigDecimal;
 import java.util.Collection;
 import java.util.List;
@@ -10,7 +9,6 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Slice;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
-import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import vn.edu.hust.bluemoon.thuphi.dto.PhaiThuDto;
 import vn.edu.hust.bluemoon.thuphi.entity.KhoanPhaiThu;
@@ -53,11 +51,6 @@ public interface KhoanPhaiThuRepository extends JpaRepository<KhoanPhaiThu, Long
             where k.kyThu.nam = :nam and k.kyThu.thang = :thang and (:khoanThuId is null or k.kyThu.khoanThu.id = :khoanThuId)
               and k.trangThai = vn.edu.hust.bluemoon.thuphi.entity.TrangThaiPhaiThu.CHUA_LAP_DUOC""")
     long demChuaLapDuoc(int nam, int thang, Long khoanThuId);
-
-    @Lock(LockModeType.PESSIMISTIC_WRITE)
-    @Query("select k from KhoanPhaiThu k where k.id = :id")
-    Optional<KhoanPhaiThu> khoaDeGhi(Long id);
-
     @Query("""
             select new vn.edu.hust.bluemoon.thuphi.dto.PhaiThuDto(
                 k.id, ky.id, ky.nam, ky.thang, kt.maKhoanThu, kt.tenKhoanThu,

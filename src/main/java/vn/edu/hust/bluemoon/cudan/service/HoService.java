@@ -8,6 +8,7 @@ import java.util.Locale;
 import java.util.Objects;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 import vn.edu.hust.bluemoon.cauhinh.baomat.YeuCauQuyen;
 import vn.edu.hust.bluemoon.cauhinh.db.DbGateway;
@@ -16,10 +17,15 @@ import vn.edu.hust.bluemoon.chung.KiemTra;
 import vn.edu.hust.bluemoon.chung.NghiepVuException;
 import vn.edu.hust.bluemoon.cudan.dto.HoDto;
 import vn.edu.hust.bluemoon.cudan.dto.HoForm;
+import vn.edu.hust.bluemoon.cudan.entity.BienDong;
 import vn.edu.hust.bluemoon.cudan.entity.CanHo;
 import vn.edu.hust.bluemoon.cudan.entity.Ho;
+import vn.edu.hust.bluemoon.cudan.entity.NhanKhau;
+import vn.edu.hust.bluemoon.cudan.entity.TrangThaiCuTru;
+import vn.edu.hust.bluemoon.cudan.repo.BienDongRepository;
 import vn.edu.hust.bluemoon.cudan.repo.CanHoRepository;
 import vn.edu.hust.bluemoon.cudan.repo.HoRepository;
+import vn.edu.hust.bluemoon.cudan.repo.NhanKhauRepository;
 import vn.edu.hust.bluemoon.cauhinh.baomat.YeuCauQuyen;
 
 /** US-002: thêm hộ gắn với căn hộ và người đại diện. US-003: tìm, sửa hộ. */
@@ -29,14 +35,32 @@ public class HoService {
 
     private final HoRepository hoRepo;
     private final CanHoRepository canHoRepo;
+    private final NhanKhauRepository nhanKhauRepo;
+    private final BienDongRepository bienDongRepo;
     private final DbGateway db;
     private final Clock clock;
 
-    public HoService(HoRepository hoRepo, CanHoRepository canHoRepo, DbGateway db, Clock clock) {
+    public HoService(HoRepository hoRepo, CanHoRepository canHoRepo,
+                     NhanKhauRepository nhanKhauRepo, BienDongRepository bienDongRepo,
+                     DbGateway db, Clock clock) {
         this.hoRepo = hoRepo;
         this.canHoRepo = canHoRepo;
+        this.nhanKhauRepo = nhanKhauRepo;
+        this.bienDongRepo = bienDongRepo;
         this.db = db;
         this.clock = clock;
+    }
+
+    public record ChiTietHo(Ho ho, List<NhanKhau> dangO, List<BienDong> lichSu) {}
+
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+    public ChiTietHo chiTiet(Long id) {
+        Ho ho = lay(id);
+        List<NhanKhau> dangO = db.doc(NhanKhau.class,
+                () -> nhanKhauRepo.findByHoIdAndTrangThaiOrderByMaNhanKhauAsc(id, TrangThaiCuTru.DANG_O));
+        List<BienDong> lichSu = db.doc(BienDong.class,
+                () -> bienDongRepo.findByHoIdOrderByNgayHieuLucDescIdDesc(id));
+        return new ChiTietHo(ho, dangO, lichSu);
     }
 
     public enum KieuTim { CHUA, DUNG_MA, DAU_MA }

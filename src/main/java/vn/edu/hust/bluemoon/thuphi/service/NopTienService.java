@@ -9,6 +9,7 @@ import java.util.Objects;
 import java.util.Optional;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 import vn.edu.hust.bluemoon.cauhinh.baomat.YeuCauQuyen;
 import vn.edu.hust.bluemoon.cauhinh.db.DbGateway;
@@ -17,6 +18,7 @@ import vn.edu.hust.bluemoon.chung.KiemTra;
 import vn.edu.hust.bluemoon.chung.NghiepVuException;
 import vn.edu.hust.bluemoon.chung.SoTien;
 import vn.edu.hust.bluemoon.taikhoan.service.TaiKhoanCacheService;
+import vn.edu.hust.bluemoon.thuphi.dto.DongGopDto;
 import vn.edu.hust.bluemoon.thuphi.dto.KetQuaGhiNop;
 import vn.edu.hust.bluemoon.thuphi.dto.LanNopDto;
 import vn.edu.hust.bluemoon.thuphi.dto.NopTienForm;
@@ -37,17 +39,31 @@ public class NopTienService {
 
     private final KhoanPhaiThuRepository phaiThuRepo;
     private final LanNopRepository lanNopRepo;
+    private final DongGopService dongGopService;
     private final DbGateway db;
     private final Clock clock;
     private final TaiKhoanCacheService taiKhoanCache;
 
     public NopTienService(KhoanPhaiThuRepository phaiThuRepo, LanNopRepository lanNopRepo,
-                          DbGateway db, TaiKhoanCacheService taiKhoanCache, Clock clock) {
+                          DongGopService dongGopService, DbGateway db,
+                          TaiKhoanCacheService taiKhoanCache, Clock clock) {
         this.phaiThuRepo = phaiThuRepo;
         this.lanNopRepo = lanNopRepo;
+        this.dongGopService = dongGopService;
         this.db = db;
         this.clock = clock;
         this.taiKhoanCache = taiKhoanCache;
+    }
+
+    public record ThuPhiCuaHo(List<PhaiThuDto> phaiThu, List<LanNopDto> lanNop, List<DongGopDto> dongGop) {}
+
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+    public ThuPhiCuaHo thuPhiCuaHo(Long hoId, boolean chiPhaiThu) {
+        List<PhaiThuDto> phaiThu = phaiThuDtoCuaHo(hoId);
+        if (chiPhaiThu) {
+            return new ThuPhiCuaHo(phaiThu, List.of(), List.of());
+        }
+        return new ThuPhiCuaHo(phaiThu, lanNopDtoCuaHo(hoId), dongGopService.dongGopDtoCuaHo(hoId));
     }
 
     @Transactional(readOnly = true)
@@ -78,7 +94,7 @@ public class NopTienService {
         if (maPhien == null || maPhien.length() > 36) {
             throw new NghiepVuException("soTien", "Phiên ghi nộp không hợp lệ, hãy mở lại form ghi nộp");
         }
-        KhoanPhaiThu p = db.ghi(KhoanPhaiThu.class, () -> phaiThuRepo.khoaDeGhi(f.getKhoanPhaiThuId()))
+        KhoanPhaiThu p = db.khoaDeGhi(KhoanPhaiThu.class, f.getKhoanPhaiThuId())
                 .orElseThrow(() -> new KhongTimThayException("Không tìm thấy khoản phải thu"));
 
         // US-011 AC1: kiểm tra trước mọi quy tắc khác, để bấm lưu lại sau khi đã nộp đủ vẫn báo "đã lưu" chứ không báo lỗi

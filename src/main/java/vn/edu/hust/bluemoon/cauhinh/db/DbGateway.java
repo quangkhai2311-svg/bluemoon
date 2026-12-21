@@ -1,36 +1,132 @@
 package vn.edu.hust.bluemoon.cauhinh.db;
 
-import vn.edu.hust.bluemoon.chung.BangEntity;
-import vn.edu.hust.bluemoon.chung.ThucThe;
-
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.LockModeType;
+import java.sql.Connection;
+import java.util.Map;
+import java.util.Optional;
+import java.util.function.Function;
 import java.util.function.Supplier;
+import org.hibernate.LockMode;
+import org.hibernate.engine.spi.SessionImplementor;
+import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.AnonymousAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
-import vn.edu.hust.bluemoon.taikhoan.entity.TaiKhoan;
+import org.springframework.transaction.IllegalTransactionStateException;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
+import org.springframework.transaction.support.TransactionTemplate;
 import vn.edu.hust.bluemoon.cauhinh.baomat.BoKiemTraQuyen;
+import vn.edu.hust.bluemoon.chung.BangEntity;
+import vn.edu.hust.bluemoon.chung.ThucThe;
+import vn.edu.hust.bluemoon.taikhoan.entity.TaiKhoan;
 
 /**
- * Cổng truy cập CSDL thống nhất (Unified DB Gateway):
- * Mọi lệnh đọc/ghi từ tầng Service và API đều đi qua một định dạng duy nhất (Entity class, HanhDongDb, lambda).
- *
- * Lợi ích kiến trúc & mở rộng:
- * - Không cần đoán đọc/ghi qua tên hàm: mỗi lệnh khai báo tường minh Entity (@Table) và quyền r/w/e.
- * - Nguồn sự thật duy nhất: tên bảng tự lấy từ @Table(name = "...") qua BangEntity (cache vĩnh viễn O(1)).
- * - Điểm kiểm soát tập trung duy nhất để mở rộng Read Replica, Sharding, Audit Log, Metrics.
- * - Kiểm tra quyền 1 lần tại cổng (không lặp lại ở AOP) và luôn dọn ThreadLocal trong finally.
+ * Cổng truy cập CSDL, Giao dịch nguyên tử & Khóa tập trung (Unified DB + Lock Gateway):
+ * - Mọi lệnh đọc/ghi từ tầng Service đi qua định dạng thống nhất (Entity class, HanhDongDb, lambda).
+ * - Cung cấp sẵn khối nguyên tử ({@link #docNguyenTu}, {@link #ghiNguyenTu}), khóa dòng tập trung ({@link #khoaDeGhi},
+ *   {@link #khoaVaGhi}) và tùy chỉnh chính sách khóa ({@link KieuKhoa}) để tầng Service thuần logic nghiệp vụ.
+ * - Điểm kiểm soát tập trung duy nhất để mở rộng Read Replica, Distributed Lock, Audit Log, Metrics.
  */
 @Component
 public class DbGateway {
 
     private static final ThreadLocal<String> PHAM_VI_DA_DUYET = new ThreadLocal<>();
+    private static final Map<String, Object> TUY_CHON_KHOA = Map.of("jakarta.persistence.lock.timeout", 3000);
 
     private final BoKiemTraQuyen quyen;
+    private final EntityManager entityManager;
+    private final ApplicationEventPublisher events;
+    private final TransactionTemplate txDocNguyenTu;
+    private final TransactionTemplate txGhiNguyenTu;
 
-    public DbGateway(BoKiemTraQuyen quyen) {
+    public DbGateway(BoKiemTraQuyen quyen, EntityManager entityManager, PlatformTransactionManager txManager,
+                     ApplicationEventPublisher events) {
+        this.events = events;
         this.quyen = quyen;
+        this.entityManager = entityManager;
+        this.txDocNguyenTu = new TransactionTemplate(txManager);
+        this.txDocNguyenTu.setReadOnly(true);
+        this.txDocNguyenTu.setIsolationLevel(TransactionDefinition.ISOLATION_REPEATABLE_READ);
+        this.txGhiNguyenTu = new TransactionTemplate(txManager);
+    }
+
+    /** Chạy nhóm lệnh ĐỌC trong 1 MVCC snapshot duy nhất (REPEATABLE_READ, readOnly = true). */
+    public <T> T docNguyenTu(Supplier<T> lenh) {
+        // REQUIRED không tự nâng mức cô lập khi tham gia giao dịch có sẵn.
+        if (TransactionSynchronizationManager.isActualTransactionActive()) {
+            int isolation = entityManager.unwrap(org.hibernate.Session.class)
+                    .doReturningWork(Connection::getTransactionIsolation);
+            if (isolation < Connection.TRANSACTION_REPEATABLE_READ) {
+                throw new IllegalTransactionStateException("Giao dịch ngoài cần ít nhất REPEATABLE_READ");
+            }
+        }
+        return txDocNguyenTu.execute(status -> lenh.get());
+    }
+
+    /** Chạy nhóm lệnh GHI trong 1 giao dịch nguyên tử (rollback toàn bộ nếu có ngoại lệ). */
+    public <T> T ghiNguyenTu(Supplier<T> lenh) {
+        kiemTraGhi();
+        return txGhiNguyenTu.execute(status -> lenh.get());
+    }
+
+    /** Khóa bi quan cấp dòng (SELECT ... FOR UPDATE, timeout 3s) tập trung qua EntityManager + kiểm tra quyền ghi. */
+    public <T extends ThucThe> Optional<T> khoaDeGhi(Class<T> entityClass, Object id) {
+        kiemTraGhi();
+        return thucThi(entityClass, HanhDongDb.W, () -> timVaKhoa(entityClass, id));
+    }
+
+    private static void kiemTraGhi() {
+        if (TransactionSynchronizationManager.isCurrentTransactionReadOnly()) {
+            throw new IllegalTransactionStateException("Không thể ghi trong giao dịch chỉ đọc");
+        }
+    }
+
+    private <T extends ThucThe> Optional<T> timVaKhoa(Class<T> type, Object id) {
+        // Hibernate có thể chỉ nâng khóa, giữ nguyên dữ liệu cũ trong cache cấp 1.
+        // Tra cứu theo khóa chính để đường đọc lần đầu vẫn chỉ cần một SELECT FOR UPDATE.
+        var session = entityManager.unwrap(SessionImplementor.class);
+        var context = session.getPersistenceContext();
+        var persister = session.getFactory().getMappingMetamodel().getEntityDescriptor(type);
+        var entity = context.getEntity(session.generateEntityKey(id, persister));
+        if (entity != null) {
+            var entry = context.getEntry(entity);
+            if (entry != null && entry.getLockMode().lessThan(LockMode.PESSIMISTIC_WRITE)) {
+                var old = entry.getLoadedState();
+                // refresh sẽ làm mất thay đổi đang chờ ghi trên chính dòng này.
+                if (old == null || persister.findDirty(persister.getValues(entity), old, entity, session) != null) {
+                    throw new OptimisticLockingFailureException("Cần khóa dòng trước khi thay đổi dữ liệu");
+                }
+                entityManager.refresh(entity, LockModeType.PESSIMISTIC_WRITE, TUY_CHON_KHOA);
+                return Optional.of(type.cast(entity));
+            }
+        }
+        return Optional.ofNullable(entityManager.find(type, id, LockModeType.PESSIMISTIC_WRITE, TUY_CHON_KHOA));
+    }
+
+    public record DaCapNhat(Class<? extends ThucThe> bang, ThucThe dong) {}
+
+    /**
+     * Khối nguyên tử khóa + ghi tùy chỉnh chính sách khóa ({@link KieuKhoa}):
+     * mở giao dịch, nạp/khóa đúng dòng Entity theo khóa chính, ném ngoại lệ nếu không thấy, rồi thực thi nghiệp vụ.
+     */
+    public <T extends ThucThe, R> R khoaVaGhi(Class<T> entityClass, Object id, KieuKhoa kieuKhoa,
+                                              Supplier<RuntimeException> neuKhongThay, Function<T, R> lenh) {
+        return ghiNguyenTu(() -> {
+            Optional<T> banGhi = kieuKhoa == KieuKhoa.KHOA_DONG
+                    ? khoaDeGhi(entityClass, id)
+                    : thucThi(entityClass, HanhDongDb.W, () -> Optional.ofNullable(entityManager.find(entityClass, id)));
+            T thucThe = banGhi.orElseThrow(neuKhongThay);
+            R ketQua = lenh.apply(thucThe);
+            // Lời gọi nội bộ khoaDeGhi / thucThi không đi qua proxy AOP.
+            events.publishEvent(new DaCapNhat(entityClass, thucThe));
+            return ketQua;
+        });
     }
 
     public <T> T doc(Class<? extends ThucThe> entityClass, Supplier<T> lenh) {

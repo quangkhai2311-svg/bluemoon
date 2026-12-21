@@ -68,7 +68,7 @@ public class CanHoService {
      */
     @YeuCauQuyen(ghi = CanHo.class)
     public CanHo capNhat(Long id, CanHoForm f) {
-        CanHo c = db.ghi(CanHo.class, () -> canHoRepo.khoaDeGhi(id))
+        CanHo c = db.khoaDeGhi(CanHo.class, id)
                 .orElseThrow(() -> new KhongTimThayException("Không tìm thấy căn hộ"));
         if (f.getPhienBan() != null && !Objects.equals(c.getPhienBan(), f.getPhienBan())) {
             throw new NghiepVuException("chung", "Dữ liệu căn hộ đã được người khác cập nhật, hãy tải lại trang trước khi lưu");

@@ -44,6 +44,15 @@ public class KyThu implements ThucThe {
     @Column(name = "thoi_diem_lap", nullable = false)
     private LocalDateTime thoiDiemLap;
 
+    @Column(name = "da_chot", nullable = false)
+    private boolean daChot = false;
+
+    @Column(name = "nguoi_chot", length = 50)
+    private String nguoiChot;
+
+    @Column(name = "thoi_diem_chot")
+    private LocalDateTime thoiDiemChot;
+
     protected KyThu() {
     }
 
@@ -67,6 +76,21 @@ public class KyThu implements ThucThe {
     public LocalDate getHanNop() { return hanNop; }
     public String getNguoiLap() { return nguoiLap; }
     public LocalDateTime getThoiDiemLap() { return thoiDiemLap; }
+    public boolean isDaChot() { return daChot; }
+    public String getNguoiChot() { return nguoiChot; }
+    public LocalDateTime getThoiDiemChot() { return thoiDiemChot; }
+
+    public void chot(String nguoiChot, LocalDateTime luc) {
+        this.daChot = true;
+        this.nguoiChot = nguoiChot;
+        this.thoiDiemChot = luc;
+    }
+
+    public void moChot() {
+        this.daChot = false;
+        this.nguoiChot = null;
+        this.thoiDiemChot = null;
+    }
 
     public String getTenKy() { return "Tháng %02d/%d".formatted(thang, nam); }
 

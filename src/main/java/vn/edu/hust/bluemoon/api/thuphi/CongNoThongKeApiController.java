@@ -13,11 +13,13 @@ import org.springframework.web.bind.annotation.*;
 import vn.edu.hust.bluemoon.chung.PhanTrang;
 import vn.edu.hust.bluemoon.chung.XuatExcel;
 import vn.edu.hust.bluemoon.thuphi.dto.DongThongKe;
+import vn.edu.hust.bluemoon.thuphi.dto.PhaiThuDto;
 import vn.edu.hust.bluemoon.thuphi.dto.ThongBaoPhiDto;
 import vn.edu.hust.bluemoon.thuphi.service.CongNoService;
 import vn.edu.hust.bluemoon.thuphi.service.ThongKeService;
 import vn.edu.hust.bluemoon.cauhinh.baomat.YeuCauQuyen;
 import vn.edu.hust.bluemoon.thuphi.entity.DongGop;
+import vn.edu.hust.bluemoon.thuphi.entity.KhoanPhaiThu;
 import vn.edu.hust.bluemoon.thuphi.entity.LanNop;
 
 /**
@@ -53,6 +55,43 @@ public class CongNoThongKeApiController {
         int t = thang == null ? homNay.getMonthValue() : thang;
         int n = nam == null ? homNay.getYear() : nam;
         return congNoService.locConThieu(t, n, khoanThuId, chiQuaHan, PhanTrang.tao(page, size));
+    }
+
+    @GetMapping("/cong-no/xuat")
+    @YeuCauQuyen(xuat = KhoanPhaiThu.class)
+    public void xuatExcelCongNo(
+            @RequestParam(required = false) Integer thang,
+            @RequestParam(required = false) Integer nam,
+            @RequestParam(required = false) Long khoanThuId,
+            @RequestParam(defaultValue = "false") boolean chiQuaHan,
+            HttpServletResponse response) throws IOException {
+        LocalDate homNay = LocalDate.now(clock);
+        int t = thang == null ? homNay.getMonthValue() : thang;
+        int n = nam == null ? homNay.getYear() : nam;
+        String ten = "cong-no-" + n + "-" + String.format("%02d", t) + (chiQuaHan ? "-qua-han" : "") + ".xlsx";
+        response.setContentType(XuatExcel.KIEU_NOI_DUNG);
+        response.setHeader(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.attachment().filename(ten).build().toString());
+        List<String> cot = List.of("Mã hộ", "Chủ hộ", "Căn hộ", "Khoản thu", "Hạn nộp", "Tình trạng",
+                "Phải thu (đồng)", "Đã thu (đồng)", "Còn thiếu (đồng)");
+        XuatExcel.ghiStream(response.getOutputStream(), "Hộ còn thiếu", cot, writer -> {
+            int p = 0;
+            BigDecimal tongConThieu = BigDecimal.ZERO;
+            CongNoService.KetQuaCongNo kq;
+            do {
+                kq = congNoService.locConThieu(t, n, khoanThuId, chiQuaHan, PhanTrang.tao(p, PhanTrang.KICH_THUOC_LO));
+                for (PhaiThuDto d : kq.ds()) {
+                    boolean qh = d.hanNop() != null && d.hanNop().isBefore(homNay);
+                    writer.ghi(List.of(
+                            d.maHo(), d.nguoiDaiDien(), d.maCanHo(), d.tenKhoanThu(),
+                            d.hanNop() == null ? "" : d.hanNop().toString(),
+                            qh ? "Quá hạn" : "Trong hạn",
+                            d.soPhaiThu(), d.soDaThu(), d.soConThieu()));
+                    tongConThieu = tongConThieu.add(d.soConThieu());
+                }
+                p++;
+            } while (kq.coTrangSau());
+            writer.ghi(List.of("Tổng còn thiếu", "", "", "", "", "", "", "", tongConThieu));
+        });
     }
 
     @GetMapping("/thong-bao-phi/ho/{hoId}")

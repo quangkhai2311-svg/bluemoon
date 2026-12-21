@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { apiFetch, formatTien } from '../api.js';
+import { apiDownload, apiFetch, formatTien } from '../api.js';
 import { useTrangBaoCao } from '../PhanTrang.jsx';
 
 const EMPTY_KT = { maKhoanThu: '', tenKhoanThu: '', loai: 'BAT_BUOC', cachTinh: 'THEO_DIEN_TICH', donGia: '', ghiChu: '' };
@@ -12,6 +12,7 @@ export default function KhoanThuPage({ coQuyenSua, liveTick }) {
   const now = new Date();
   const [kyForm, setKyForm] = useState({ thang: now.getMonth() + 1, nam: now.getFullYear(), hanNop: '' });
   const [dotForm, setDotForm] = useState({ tenDot: '', ngayBatDau: '', ngayKetThuc: '' });
+  const [dotDetail, setDotDetail] = useState(null);
   const [msg, setMsg] = useState('');
   const [err, setErr] = useState('');
   const [fieldErr, setFieldErr] = useState({});
@@ -112,6 +113,50 @@ export default function KhoanThuPage({ coQuyenSua, liveTick }) {
       loadKy(kyId);
     } catch (e) {
       if (selection.current !== source) return;
+      setErr(e.message);
+    }
+  };
+
+  const chotKy = async (kyId) => {
+    setMsg('');
+    setErr('');
+    try {
+      const ky = await apiFetch(`/api/ky-thu/${kyId}/chot`, { method: 'POST' });
+      setMsg(`Đã chốt sổ kỳ tháng ${ky.thang}/${ky.nam} — khóa mọi thao tác ghi/hủy phiếu`);
+      if (selected) loadDetail(selected.khoanThu.id);
+    } catch (e) {
+      setErr(e.message);
+    }
+  };
+
+  const xemDot = async (dotId) => {
+    setErr('');
+    try {
+      setDotDetail(await apiFetch(`/api/dong-gop/dot/${dotId}`));
+    } catch (e) {
+      setErr(e.message);
+    }
+  };
+
+  const huyDongGop = async (dgId, dotId) => {
+    const lyDo = window.prompt('Nhập lý do hủy phiếu đóng góp:');
+    if (!lyDo || !lyDo.trim()) return;
+    setErr('');
+    setMsg('');
+    try {
+      await apiFetch(`/api/dong-gop/${dgId}/huy`, { method: 'POST', body: JSON.stringify({ lyDo }) });
+      setMsg(`Đã hủy phiếu đóng góp DG-${String(dgId).padStart(6, '0')}`);
+      await xemDot(dotId);
+    } catch (e) {
+      setErr(e.message);
+    }
+  };
+
+  const xuatDotExcel = async (dotId) => {
+    setErr('');
+    try {
+      await apiDownload(`/api/dong-gop/dot/${dotId}/xuat`, `dong-gop-dot-${dotId}.xlsx`);
+    } catch (e) {
       setErr(e.message);
     }
   };
@@ -270,13 +315,21 @@ export default function KhoanThuPage({ coQuyenSua, liveTick }) {
                 <tbody>
                   {selected.dsKy.map((ky) => (
                     <tr key={ky.id}>
-                      <td><strong>Tháng {ky.thang}/{ky.nam}</strong></td>
+                      <td>
+                        <strong>Tháng {ky.thang}/{ky.nam}</strong>
+                        {ky.daChot && <span className="badge off" style={{ marginLeft: 6 }}>Đã chốt sổ</span>}
+                      </td>
                       <td>{formatTien(ky.donGia)}</td>
                       <td>{ky.hanNop || '—'}</td>
                       <td>{ky.nguoiLap}</td>
-                      <td style={{ display: 'flex', gap: 6 }}>
+                      <td style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
                         <button className="secondary sm" onClick={() => loadKy(ky.id)}>Bảng phải thu</button>
-                        {coQuyenSua && <button className="sm" onClick={() => lapLai(ky.id)}>Lập lại</button>}
+                        {coQuyenSua && !ky.daChot && (
+                          <>
+                            <button className="sm" onClick={() => lapLai(ky.id)}>Lập lại</button>
+                            <button className="secondary sm" onClick={() => chotKy(ky.id)}>Chốt sổ</button>
+                          </>
+                        )}
                       </td>
                     </tr>
                   ))}
@@ -318,6 +371,7 @@ export default function KhoanThuPage({ coQuyenSua, liveTick }) {
                     <th>Tên đợt</th>
                     <th>Thời gian nhận</th>
                     <th>Người mở</th>
+                    <th>Thao tác</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -326,13 +380,55 @@ export default function KhoanThuPage({ coQuyenSua, liveTick }) {
                       <td><strong>{d.tenDot}</strong></td>
                       <td>{d.ngayBatDau} → {d.ngayKetThuc}</td>
                       <td>{d.nguoiMo}</td>
+                      <td style={{ display: 'flex', gap: 6 }}>
+                        <button className="secondary sm" onClick={() => xemDot(d.id)}>Danh sách đóng góp</button>
+                        <button className="secondary sm" onClick={() => xuatDotExcel(d.id)}>Xuất Excel</button>
+                      </td>
                     </tr>
                   ))}
                   {selected.dsDot.length === 0 && (
-                    <tr><td colSpan={3} style={{ color: '#64748b' }}>Chưa có đợt đóng góp nào.</td></tr>
+                    <tr><td colSpan={4} style={{ color: '#64748b' }}>Chưa có đợt đóng góp nào.</td></tr>
                   )}
                 </tbody>
               </table>
+
+              {dotDetail && (
+                <div style={{ marginTop: 16, paddingTop: 12, borderTop: '1px solid #e2e8f0' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+                    <h3>Đợt: {dotDetail.dot.tenDot} — Tổng hợp lệ: {formatTien(dotDetail.tong)}</h3>
+                    <button type="button" className="secondary sm" onClick={() => setDotDetail(null)}>Đóng</button>
+                  </div>
+                  <table>
+                    <thead>
+                      <tr><th>Thời điểm</th><th>Hộ</th><th>Số tiền</th><th>Hình thức</th><th>Trạng thái</th><th>Thao tác</th></tr>
+                    </thead>
+                    <tbody>
+                      {dotDetail.ds.map((dg) => {
+                        const daHuy = dg.trangThai === 'DA_HUY';
+                        return (
+                          <tr key={dg.id} style={daHuy ? { opacity: 0.65 } : undefined}>
+                            <td>{dg.thoiDiem}</td>
+                            <td><strong>{dg.maHo}</strong> ({dg.maCanHo})</td>
+                            <td style={daHuy ? { textDecoration: 'line-through' } : undefined}>{formatTien(dg.soTien)}</td>
+                            <td>{dg.tenHinhThuc}</td>
+                            <td>{daHuy ? <span className="badge off" title={dg.lyDoHuy}>Đã hủy</span> : <span className="badge ok">Hợp lệ</span>}</td>
+                            <td>
+                              {!daHuy && (
+                                <button type="button" className="secondary sm" onClick={() => huyDongGop(dg.id, dotDetail.dot.id)}>
+                                  Hủy
+                                </button>
+                              )}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                      {dotDetail.ds.length === 0 && (
+                        <tr><td colSpan={6} style={{ color: '#64748b' }}>Chưa có hộ nào đóng góp trong đợt này.</td></tr>
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              )}
             </>
           )}
         </div>

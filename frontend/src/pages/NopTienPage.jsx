@@ -54,6 +54,8 @@ export default function NopTienPage({ coQuyenGhi, liveTick, hoTick, dotTick }) {
   const [xacNhanMeta, setXacNhanMeta] = useState(null);
   const [huyTarget, setHuyTarget] = useState(null);
   const [lyDoHuy, setLyDoHuy] = useState('');
+  const [dcTarget, setDcTarget] = useState(null);
+  const [dcForm, setDcForm] = useState({ soTienMoi: '', hinhThuc: 'TIEN_MAT', lyDo: '' });
   const [msg, setMsg] = useState('');
   const [err, setErr] = useState('');
   const [fieldErr, setFieldErr] = useState({});
@@ -186,6 +188,28 @@ export default function NopTienPage({ coQuyenGhi, liveTick, hoTick, dotTick }) {
     }
   };
 
+  const xacNhanDieuChinh = async (e) => {
+    e.preventDefault();
+    if (!dcTarget || saving) return;
+    setSaving(true);
+    setErr('');
+    setMsg('');
+    try {
+      const moi = await apiFetch(`/api/nop-tien/${dcTarget.id}/dieu-chinh`, {
+        method: 'POST',
+        body: JSON.stringify(dcForm),
+      });
+      setMsg(`Đã điều chỉnh phiếu NT-${String(dcTarget.id).padStart(6, '0')} sang phiếu mới NT-${String(moi.id).padStart(6, '0')} (${formatTien(moi.soTien)})`);
+      setDcTarget(null);
+      setDcForm({ soTienMoi: '', hinhThuc: 'TIEN_MAT', lyDo: '' });
+      setRevision((v) => v + 1);
+    } catch (e2) {
+      setErr(e2.message);
+    } finally {
+      setSaving(false);
+    }
+  };
+
   return (
     <div>
       <div className="page-header">
@@ -236,6 +260,38 @@ export default function NopTienPage({ coQuyenGhi, liveTick, hoTick, dotTick }) {
             <div className="actions">
               <button type="submit" disabled={saving}>Xác nhận hủy phiếu</button>
               <button type="button" className="secondary" onClick={() => { setHuyTarget(null); setLyDoHuy(''); }}>Đóng</button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {dcTarget && (
+        <div className="card" style={{ border: '2px solid #d97706' }}>
+          <h2>Điều chỉnh phiếu thu {`NT-${String(dcTarget.id).padStart(6, '0')}`} — Hộ {dcTarget.maHo} (hiện tại: {formatTien(dcTarget.soTien)})</h2>
+          <p style={{ color: '#64748b', marginTop: 0 }}>
+            Hệ thống sẽ tự động hủy mềm phiếu cũ và sinh phiếu mới trong cùng 1 giao dịch nguyên tử, giữ nguyên nhật ký kiểm toán.
+          </p>
+          <form onSubmit={xacNhanDieuChinh}>
+            <div className="grid-2">
+              <div className="field">
+                <label>Số tiền mới (đồng) *</label>
+                <input value={dcForm.soTienMoi} onChange={(e) => setDcForm({ ...dcForm, soTienMoi: e.target.value })} required />
+              </div>
+              <div className="field">
+                <label>Hình thức thanh toán</label>
+                <select value={dcForm.hinhThuc} onChange={(e) => setDcForm({ ...dcForm, hinhThuc: e.target.value })}>
+                  <option value="TIEN_MAT">Tiền mặt</option>
+                  <option value="CHUYEN_KHOAN">Chuyển khoản</option>
+                </select>
+              </div>
+              <div className="field">
+                <label>Lý do điều chỉnh *</label>
+                <input value={dcForm.lyDo} onChange={(e) => setDcForm({ ...dcForm, lyDo: e.target.value })} placeholder="VD: Sửa số tiền theo biên lai thực tế" required />
+              </div>
+            </div>
+            <div className="actions">
+              <button type="submit" disabled={saving}>Xác nhận điều chỉnh</button>
+              <button type="button" className="secondary" onClick={() => setDcTarget(null)}>Đóng</button>
             </div>
           </form>
         </div>
@@ -418,9 +474,14 @@ export default function NopTienPage({ coQuyenGhi, liveTick, hoTick, dotTick }) {
                       Phiếu thu
                     </button>
                     {coQuyenGhi && !daHuy && (
-                      <button className="secondary sm" onClick={() => { setHuyTarget(l); setLyDoHuy(''); }}>
-                        Hủy
-                      </button>
+                      <>
+                        <button className="secondary sm" onClick={() => { setDcTarget(l); setDcForm({ soTienMoi: String(l.soTien), hinhThuc: l.hinhThuc || 'TIEN_MAT', lyDo: '' }); setHuyTarget(null); }}>
+                          Điều chỉnh
+                        </button>
+                        <button className="secondary sm" onClick={() => { setHuyTarget(l); setLyDoHuy(''); setDcTarget(null); }}>
+                          Hủy
+                        </button>
+                      </>
                     )}
                   </td>
                 </tr>

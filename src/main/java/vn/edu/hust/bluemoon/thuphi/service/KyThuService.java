@@ -27,6 +27,8 @@ import vn.edu.hust.bluemoon.chung.SoTien;
 import vn.edu.hust.bluemoon.cudan.entity.CanHo;
 import vn.edu.hust.bluemoon.cudan.entity.Ho;
 import vn.edu.hust.bluemoon.cudan.repo.HoRepository;
+import vn.edu.hust.bluemoon.taikhoan.entity.TaiKhoan;
+import vn.edu.hust.bluemoon.taikhoan.service.NhatKyKiemToanService;
 import vn.edu.hust.bluemoon.thuphi.dto.KetQuaLapKy;
 import vn.edu.hust.bluemoon.thuphi.dto.KyThuForm;
 import vn.edu.hust.bluemoon.thuphi.dto.PhaiThuDto;
@@ -53,18 +55,20 @@ public class KyThuService {
     private final HoRepository hoRepo;
     private static final int SO_HO_MOI_LO = PhanTrang.KICH_THUOC_LO;
     private final DbGateway db;
+    private final NhatKyKiemToanService nhatKyService;
     private final Clock clock;
 
     public KyThuService(KyThuRepository kyThuRepo, KhoanPhaiThuRepository phaiThuRepo,
                         KhoanPhaiThuBatchRepository phaiThuBatchRepo,
                         KhoanThuService khoanThuService, HoRepository hoRepo,
-                        DbGateway db, Clock clock) {
+                        DbGateway db, NhatKyKiemToanService nhatKyService, Clock clock) {
         this.kyThuRepo = kyThuRepo;
         this.phaiThuRepo = phaiThuRepo;
         this.phaiThuBatchRepo = phaiThuBatchRepo;
         this.khoanThuService = khoanThuService;
         this.hoRepo = hoRepo;
         this.db = db;
+        this.nhatKyService = nhatKyService;
         this.clock = clock;
     }
 
@@ -123,7 +127,12 @@ public class KyThuService {
 
         // Cả hai đường lập lại đều lấy khóa kỳ trước khi đọc danh sách phải thu.
         var daCo = db.ghi(KyThu.class, () -> kyThuRepo.findByKhoanThuIdAndNamAndThang(k.getId(), f.getNam(), f.getThang()));
-        if (daCo.isPresent()) return tinh(daCo.get(), false);
+        if (daCo.isPresent()) {
+            if (daCo.get().isDaChot()) {
+                throw new NghiepVuException("chung", "Kỳ thu " + daCo.get().getTenKy() + " đã chốt sổ, không thể lập lại");
+            }
+            return tinh(daCo.get(), false);
+        }
         KyThu ky = db.ghi(KyThu.class, () -> kyThuRepo.save(
                 new KyThu(k, f.getNam(), f.getThang(), hanNop, nguoiLap, LocalDateTime.now(clock))));
         return tinh(ky, true);
@@ -134,7 +143,38 @@ public class KyThuService {
     public KetQuaLapKy lapLai(Long kyThuId) {
         KyThu ky = db.ghi(KyThu.class, () -> kyThuRepo.khoaDeGhi(kyThuId))
                 .orElseThrow(() -> new KhongTimThayException("Không tìm thấy kỳ thu"));
+        if (ky.isDaChot()) {
+            throw new NghiepVuException("chung", "Kỳ thu " + ky.getTenKy() + " đã chốt sổ, không thể lập lại");
+        }
         return tinh(ky, false);
+    }
+
+    /** Chốt sổ kỳ thu: khóa mọi thao tác lập lại, ghi nộp, điều chỉnh hoặc hủy phiếu của kỳ này. */
+    @YeuCauQuyen(ghi = KyThu.class)
+    public KyThu chotKy(Long kyThuId, String nguoiChot) {
+        KyThu ky = db.khoaDeGhi(KyThu.class, kyThuId)
+                .orElseThrow(() -> new KhongTimThayException("Không tìm thấy kỳ thu"));
+        if (ky.isDaChot()) {
+            throw new NghiepVuException("chung", "Kỳ thu này đã được chốt sổ trước đó");
+        }
+        ky.chot(nguoiChot, LocalDateTime.now(clock));
+        nhatKyService.ghi("CHOT_KY_THU", ky.getKhoanThu().getMaKhoanThu() + "-" + ky.getThang() + "/" + ky.getNam(),
+                "Chốt sổ kỳ " + ky.getTen());
+        return ky;
+    }
+
+    /** Mở lại sổ kỳ thu (chỉ Quản trị viên mới có quyền mở khóa sổ kế toán). */
+    @YeuCauQuyen(ghi = {KyThu.class, TaiKhoan.class})
+    public KyThu moChotKy(Long kyThuId, String nguoiMo) {
+        KyThu ky = db.khoaDeGhi(KyThu.class, kyThuId)
+                .orElseThrow(() -> new KhongTimThayException("Không tìm thấy kỳ thu"));
+        if (!ky.isDaChot()) {
+            throw new NghiepVuException("chung", "Kỳ thu này chưa chốt sổ");
+        }
+        ky.moChot();
+        nhatKyService.ghi("MO_CHOT_KY_THU", ky.getKhoanThu().getMaKhoanThu() + "-" + ky.getThang() + "/" + ky.getNam(),
+                "Mở lại sổ kỳ " + ky.getTen() + " bởi " + nguoiMo);
+        return ky;
     }
 
     private KetQuaLapKy tinh(KyThu ky, boolean kyMoi) {

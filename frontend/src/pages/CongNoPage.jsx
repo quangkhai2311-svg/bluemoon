@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useTrangBaoCao } from '../PhanTrang.jsx';
-import { apiFetch, formatTien } from '../api.js';
+import { apiDownload, apiFetch, formatTien } from '../api.js';
 
 function pathFor(thang, nam, khoanThuId, chiQuaHan) {
   const params = new URLSearchParams({ thang, nam });
@@ -39,12 +39,25 @@ export default function CongNoPage({ liveTick, khoanThuTick }) {
     }
   };
 
+  const xuatExcel = async () => {
+    setErr('');
+    try {
+      const params = new URLSearchParams({ thang: data?.thang || thang, nam: data?.nam || nam });
+      if (khoanThuId) params.set('khoanThuId', khoanThuId);
+      if (chiQuaHan) params.set('chiQuaHan', 'true');
+      await apiDownload(`/api/cong-no/xuat?${params}`, `cong-no-${data?.nam || nam}-${data?.thang || thang}.xlsx`);
+    } catch (e) {
+      setErr(e.message);
+    }
+  };
+
   const homNayIso = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
 
   return (
     <div>
       <div className="page-header">
         <h1>Hộ còn thiếu theo kỳ (US-014)</h1>
+        <button type="button" onClick={xuatExcel}>Xuất Excel (.xlsx)</button>
       </div>
 
       {err && <div className="alert error">{err}</div>}

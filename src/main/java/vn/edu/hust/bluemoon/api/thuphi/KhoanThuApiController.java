@@ -93,6 +93,20 @@ public class KhoanThuApiController {
         return KetQuaLapKyDto.tu(kq);
     }
 
+    @PostMapping("/ky-thu/{id}/chot")
+    public KyThuDto chotKy(@PathVariable Long id, Principal p) {
+        KyThu ky = kyThuService.chotKy(id, p.getName());
+        liveService.phat(KyThu.class, HanhDongLive.SUA);
+        return KyThuDto.tu(ky);
+    }
+
+    @PostMapping("/ky-thu/{id}/mo-chot")
+    public KyThuDto moChotKy(@PathVariable Long id, Principal p) {
+        KyThu ky = kyThuService.moChotKy(id, p.getName());
+        liveService.phat(KyThu.class, HanhDongLive.SUA);
+        return KyThuDto.tu(ky);
+    }
+
     public record KhoanThuDto(Long id, String maKhoanThu, String tenKhoanThu, String loai, String tenLoai,
                               String cachTinh, String tenCachTinh, BigDecimal donGia, String ghiChu,
                               String nguoiTao, LocalDateTime thoiDiemTao) {
@@ -106,11 +120,13 @@ public class KhoanThuApiController {
     }
 
     public record KyThuDto(Long id, Long khoanThuId, String maKhoanThu, String tenKhoanThu, int nam, int thang,
-                           String cachTinh, BigDecimal donGia, LocalDate hanNop, String nguoiLap, LocalDateTime thoiDiemLap) {
+                           String cachTinh, BigDecimal donGia, LocalDate hanNop, String nguoiLap, LocalDateTime thoiDiemLap,
+                           boolean daChot, String nguoiChot, LocalDateTime thoiDiemChot) {
         static KyThuDto tu(KyThu ky) {
             return new KyThuDto(ky.getId(), ky.getKhoanThu().getId(), ky.getKhoanThu().getMaKhoanThu(),
                     ky.getKhoanThu().getTenKhoanThu(), ky.getNam(), ky.getThang(),
-                    ky.getCachTinh().name(), ky.getDonGia(), ky.getHanNop(), ky.getNguoiLap(), ky.getThoiDiemLap());
+                    ky.getCachTinh().name(), ky.getDonGia(), ky.getHanNop(), ky.getNguoiLap(), ky.getThoiDiemLap(),
+                    ky.isDaChot(), ky.getNguoiChot(), ky.getThoiDiemChot());
         }
     }
 

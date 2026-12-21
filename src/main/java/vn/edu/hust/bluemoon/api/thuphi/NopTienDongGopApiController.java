@@ -1,16 +1,23 @@
 package vn.edu.hust.bluemoon.api.thuphi;
 
+import jakarta.servlet.http.HttpServletResponse;
+import java.io.IOException;
 import java.math.BigDecimal;
 import java.security.Principal;
 import java.time.LocalDateTime;
 import java.util.List;
+import org.springframework.http.ContentDisposition;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 import vn.edu.hust.bluemoon.api.live.HanhDongLive;
 import vn.edu.hust.bluemoon.api.live.LiveService;
+import vn.edu.hust.bluemoon.cauhinh.baomat.YeuCauQuyen;
 import vn.edu.hust.bluemoon.chung.PhanTrang;
 import vn.edu.hust.bluemoon.chung.SoTien;
+import vn.edu.hust.bluemoon.chung.XuatExcel;
 import vn.edu.hust.bluemoon.taikhoan.service.TaiKhoanCacheService;
+import vn.edu.hust.bluemoon.thuphi.dto.DieuChinhGiaoDichForm;
 import vn.edu.hust.bluemoon.thuphi.dto.DongGopDto;
 import vn.edu.hust.bluemoon.thuphi.dto.DongGopForm;
 import vn.edu.hust.bluemoon.thuphi.dto.HuyGiaoDichForm;
@@ -83,6 +90,13 @@ public class NopTienDongGopApiController {
         return dto;
     }
 
+    @PostMapping("/nop-tien/{id}/dieu-chinh")
+    public LanNopDto dieuChinhLanNop(@PathVariable Long id, @RequestBody DieuChinhGiaoDichForm form, Principal p) {
+        LanNopDto dto = nopTienService.dieuChinh(id, form, p.getName());
+        liveService.phat(LanNop.class, HanhDongLive.SUA);
+        return dto;
+    }
+
     @GetMapping("/dong-gop/dot-dang-mo")
     public List<KhoanThuApiController.DotDto> dotDangMo() {
         return dongGopService.dotDangMo().stream().map(KhoanThuApiController.DotDto::tu).toList();
@@ -92,6 +106,32 @@ public class NopTienDongGopApiController {
     public ChiTietDotDto chiTietDot(@PathVariable Long dotId) {
         var ct = dongGopService.chiTietDot(dotId);
         return new ChiTietDotDto(KhoanThuApiController.DotDto.tu(ct.dot()), ct.tong(), ct.ds());
+    }
+
+    @GetMapping("/dong-gop/dot/{dotId}/xuat")
+    @YeuCauQuyen(xuat = DongGop.class)
+    public void xuatExcelDot(@PathVariable Long dotId, HttpServletResponse response) throws IOException {
+        var ct = dongGopService.chiTietDot(dotId);
+        String ten = "dong-gop-dot-" + dotId + ".xlsx";
+        response.setContentType(XuatExcel.KIEU_NOI_DUNG);
+        response.setHeader(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.attachment().filename(ten).build().toString());
+        List<String> cot = List.of("Mã GD", "Thời điểm", "Mã hộ", "Căn hộ", "Chủ hộ", "Người đóng",
+                "Hình thức", "Số tiền (đồng)", "Trạng thái", "Ghi chú / Lý do hủy");
+        XuatExcel.ghiStream(response.getOutputStream(), "Đóng góp tự nguyện", cot, writer -> {
+            for (DongGopDto d : ct.ds()) {
+                boolean daHuy = "DA_HUY".equals(d.trangThai());
+                writer.ghi(List.of(
+                        MaGiaoDich.dongGop(d.id()),
+                        d.thoiDiem() == null ? "" : d.thoiDiem().toString(),
+                        d.maHo(), d.maCanHo(), d.chuHo(),
+                        d.nguoiDong() == null ? "" : d.nguoiDong(),
+                        d.tenHinhThuc(),
+                        d.soTien(),
+                        daHuy ? "Đã hủy" : "Hợp lệ",
+                        daHuy ? (d.lyDoHuy() == null ? "" : d.lyDoHuy()) : (d.ghiChu() == null ? "" : d.ghiChu())));
+            }
+            writer.ghi(List.of("Tổng thực thu hợp lệ", "", "", "", "", "", "", ct.tong(), "", ""));
+        });
     }
 
     @PostMapping("/dong-gop")

@@ -22,6 +22,7 @@ import vn.edu.hust.bluemoon.cudan.service.HoService;
 import vn.edu.hust.bluemoon.cudan.service.NhanKhauService;
 import vn.edu.hust.bluemoon.cudan.service.TamTruService;
 import vn.edu.hust.bluemoon.taikhoan.service.NhatKyKiemToanService;
+import vn.edu.hust.bluemoon.thuphi.dto.DieuChinhGiaoDichForm;
 import vn.edu.hust.bluemoon.thuphi.dto.DongGopForm;
 import vn.edu.hust.bluemoon.thuphi.dto.DotDongGopForm;
 import vn.edu.hust.bluemoon.thuphi.dto.HuyGiaoDichForm;
@@ -207,5 +208,56 @@ class NghiepVuMoRongTest {
         assertThat(tamTruService.sapHetHan(7))
                 .extracting(t -> t.getNhanKhau().getMaNhanKhau())
                 .contains("NKMR1");
+    }
+
+    @Test
+    void dieuChinhPhieuThuVaChotSoKyThuKhoaMoiThaoTac() {
+        var ch = canHoService.tao(CuDanTest.canHo("MR105", "60"));
+        Ho ho = hoService.tao(CuDanTest.ho("HMR5", ch.getId(), "Phạm Văn Kế Toán"));
+        KhoanThu kt = khoanThuService.tao(ThuPhiTest.khoanThu("MR_KT", LoaiKhoanThu.BAT_BUOC, CachTinh.THEO_HO, "400.000"), "admin");
+        KyThu ky = kyThuService.lapKy(kt.getId(), kyForm(7, 2026, "2026-07-20"), "admin").kyThu();
+        KhoanPhaiThu pt = kyThuService.dsPhaiThu(ky.getId()).stream()
+                .filter(p -> p.getHo().getId().equals(ho.getId())).findFirst().orElseThrow();
+
+        NopTienForm f = new NopTienForm();
+        f.setKhoanPhaiThuId(pt.getId());
+        f.setMaPhien(UUID.randomUUID().toString());
+        f.setSoTien("150.000");
+        f.setHinhThuc("TIEN_MAT");
+        var phieuCu = nopTienService.ghi(f, "admin").lanNop();
+
+        // Điều chỉnh vượt phải thu -> bị từ chối
+        assertThatThrownBy(() -> nopTienService.dieuChinh(phieuCu.getId(), new DieuChinhGiaoDichForm("500.000", "Vượt"), "admin"))
+                .isInstanceOf(NghiepVuException.class);
+
+        // Điều chỉnh hợp lệ 150k -> 250k (hủy mềm phiếu cũ + sinh phiếu mới + cập nhật soDaThu = 250k)
+        var dc = new DieuChinhGiaoDichForm("250.000", "Sửa theo biên lai giấy");
+        dc.setHinhThuc("CHUYEN_KHOAN");
+        var phieuMoi = nopTienService.dieuChinh(phieuCu.getId(), dc, "admin");
+        assertThat(phieuMoi.soTien()).isEqualByComparingTo("250000");
+        assertThat(phieuMoi.hinhThuc()).isEqualTo("CHUYEN_KHOAN");
+        assertThat(nopTienService.layLanNopDto(phieuCu.getId()).trangThai()).isEqualTo("DA_HUY");
+        assertThat(kyThuService.layPhaiThu(pt.getId()).getSoDaThu()).isEqualByComparingTo("250000");
+
+        // Chốt sổ kỳ thu -> chặn lập lại, ghi thêm, điều chỉnh và hủy phiếu
+        var kyDaChot = kyThuService.chotKy(ky.getId(), "admin");
+        assertThat(kyDaChot.isDaChot()).isTrue();
+
+        assertThatThrownBy(() -> kyThuService.lapLai(ky.getId())).isInstanceOf(NghiepVuException.class);
+        assertThatThrownBy(() -> nopTienService.huy(phieuMoi.id(), new HuyGiaoDichForm("Thử hủy"), "admin"))
+                .isInstanceOf(NghiepVuException.class);
+        assertThatThrownBy(() -> nopTienService.dieuChinh(phieuMoi.id(), new DieuChinhGiaoDichForm("300.000", "Thử sửa"), "admin"))
+                .isInstanceOf(NghiepVuException.class);
+
+        NopTienForm f2 = new NopTienForm();
+        f2.setKhoanPhaiThuId(pt.getId());
+        f2.setMaPhien(UUID.randomUUID().toString());
+        f2.setSoTien("100.000");
+        assertThatThrownBy(() -> nopTienService.ghi(f2, "admin")).isInstanceOf(NghiepVuException.class);
+
+        // Quản trị viên mở chốt sổ -> ghi thêm lại hoạt động bình thường
+        kyThuService.moChotKy(ky.getId(), "admin");
+        assertThat(nopTienService.ghi(f2, "admin").lanNop().getSoTien()).isEqualByComparingTo("100000");
+        assertThat(kyThuService.layPhaiThu(pt.getId()).getSoDaThu()).isEqualByComparingTo("350000");
     }
 }

@@ -57,6 +57,7 @@ jobs:
           -Dspring.datasource.username=root
           -Dspring.datasource.password=root
           -Dbluemoon.redis.enabled=true
+          -Dbluemoon.jwt.secret=ci-test-jwt-secret-key-at-least-32-bytes-long
           -Dspring.data.redis.host=127.0.0.1
           -Dspring.data.redis.port=6379
 

@@ -131,4 +131,58 @@ describe('UI Regression Suite (CongNo, TaiKhoan, NopTien, ThongKe)', () => {
     await waitFor(() => expect(apiFetch).toHaveBeenCalledTimes(2));
     expect(apiFetch.mock.calls[1][0]).toBe(firstUrl);
   });
+
+  it('CongNoPage: bấm Thông báo phí hiển thị phiếu thông báo và có nút Xuất Excel', async () => {
+    apiFetch.mockImplementation(async (url) => {
+      if (url.startsWith('/api/khoan-thu')) return [];
+      if (url.startsWith('/api/cong-no')) {
+        return {
+          thang: 12, nam: 2026, soHo: 1, tongConThieu: 500000, coKy: true, soChuaLapDuoc: 0, coTrangSau: false,
+          soHoQuaHan: 1, tongQuaHan: 500000,
+          ds: [{
+            id: 1, hoId: 9, maHo: 'H009', nguoiDaiDien: 'Nguyễn Văn C', maCanHo: 'A901',
+            tenKhoanThu: 'Phí dịch vụ', hanNop: '2020-01-01', soPhaiThu: 500000, soDaThu: 0, soConThieu: 500000,
+          }],
+        };
+      }
+      if (url.startsWith('/api/thong-bao-phi/ho/9')) {
+        return {
+          hoId: 9, maHo: 'H009', maCanHo: 'A901', chuHo: 'Nguyễn Văn C', thang: 12, nam: 2026,
+          khoanBatBuoc: [], tongPhaiThu: 500000, tongDaThu: 0, tongConThieu: 500000,
+          tongConThieuBangChu: 'Năm trăm nghìn đồng', dotTuNguyen: [],
+        };
+      }
+      return [];
+    });
+
+    render(<CongNoPage liveTick={0} khoanThuTick={0} />);
+    await waitFor(() => expect(screen.getByText('H009')).toBeInTheDocument());
+    expect(screen.getByRole('button', { name: /Xuất Excel/i })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /Thông báo phí/i }));
+    await waitFor(() => {
+      expect(screen.getByText(/Phiếu thông báo phí kỳ 12\/2026/i)).toBeInTheDocument();
+      expect(screen.getByText(/Năm trăm nghìn đồng/i)).toBeInTheDocument();
+    });
+  });
+
+  it('NopTienPage: hiển thị nút Điều chỉnh & Hủy cho phiếu hợp lệ và ẩn với phiếu đã hủy', async () => {
+    apiFetch.mockImplementation(async (url) => {
+      if (url.startsWith('/api/nop-tien')) {
+        return [
+          { id: 1, maHo: 'H01', maCanHo: 'A1', tenKhoanThu: 'DV', thang: 12, nam: 2026, soTien: 100000, nguoiThu: 'admin', thoiDiem: '2026-12-20', tenHinhThuc: 'Tiền mặt', trangThai: 'HOP_LE' },
+          { id: 2, maHo: 'H02', maCanHo: 'A2', tenKhoanThu: 'DV', thang: 12, nam: 2026, soTien: 200000, nguoiThu: 'admin', thoiDiem: '2026-12-20', tenHinhThuc: 'Chuyển khoản', trangThai: 'DA_HUY', lyDoHuy: 'Gõ nhầm' },
+        ];
+      }
+      if (url.startsWith('/api/dong-gop/dot-dang-mo')) return [];
+      if (url.startsWith('/api/ho')) return [];
+      return [];
+    });
+
+    render(<NopTienPage coQuyenGhi={true} liveTick={0} hoTick={0} dotTick={0} />);
+    await waitFor(() => expect(screen.getByText('H01')).toBeInTheDocument());
+    expect(screen.getAllByRole('button', { name: /^Điều chỉnh$/i })).toHaveLength(1);
+    expect(screen.getAllByRole('button', { name: /^Hủy$/i })).toHaveLength(1);
+    expect(screen.getByText('Đã hủy')).toBeInTheDocument();
+  });
 });

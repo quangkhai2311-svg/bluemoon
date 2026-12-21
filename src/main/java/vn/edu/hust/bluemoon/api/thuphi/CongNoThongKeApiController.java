@@ -10,17 +10,18 @@ import java.util.List;
 import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpHeaders;
 import org.springframework.web.bind.annotation.*;
+import vn.edu.hust.bluemoon.cauhinh.baomat.YeuCauQuyen;
 import vn.edu.hust.bluemoon.chung.PhanTrang;
 import vn.edu.hust.bluemoon.chung.XuatExcel;
 import vn.edu.hust.bluemoon.thuphi.dto.DongThongKe;
 import vn.edu.hust.bluemoon.thuphi.dto.PhaiThuDto;
+import vn.edu.hust.bluemoon.thuphi.dto.ThangNam;
 import vn.edu.hust.bluemoon.thuphi.dto.ThongBaoPhiDto;
-import vn.edu.hust.bluemoon.thuphi.service.CongNoService;
-import vn.edu.hust.bluemoon.thuphi.service.ThongKeService;
-import vn.edu.hust.bluemoon.cauhinh.baomat.YeuCauQuyen;
 import vn.edu.hust.bluemoon.thuphi.entity.DongGop;
 import vn.edu.hust.bluemoon.thuphi.entity.KhoanPhaiThu;
 import vn.edu.hust.bluemoon.thuphi.entity.LanNop;
+import vn.edu.hust.bluemoon.thuphi.service.CongNoService;
+import vn.edu.hust.bluemoon.thuphi.service.ThongKeService;
 
 /**
  * US-014 (lọc hộ còn thiếu theo kỳ — ủy quyền trực tiếp cho CongNoService dùng CQRS PhaiThuDto)
@@ -51,10 +52,8 @@ public class CongNoThongKeApiController {
             @RequestParam(defaultValue = "false") boolean chiQuaHan,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "100") int size) {
-        LocalDate homNay = LocalDate.now(clock);
-        int t = thang == null ? homNay.getMonthValue() : thang;
-        int n = nam == null ? homNay.getYear() : nam;
-        return congNoService.locConThieu(t, n, khoanThuId, chiQuaHan, PhanTrang.tao(page, size));
+        ThangNam ky = ThangNam.tu(thang, nam, clock);
+        return congNoService.locConThieu(ky.thang(), ky.nam(), khoanThuId, chiQuaHan, PhanTrang.tao(page, size));
     }
 
     @GetMapping("/cong-no/xuat")
@@ -65,31 +64,19 @@ public class CongNoThongKeApiController {
             @RequestParam(required = false) Long khoanThuId,
             @RequestParam(defaultValue = "false") boolean chiQuaHan,
             HttpServletResponse response) throws IOException {
-        LocalDate homNay = LocalDate.now(clock);
-        int t = thang == null ? homNay.getMonthValue() : thang;
-        int n = nam == null ? homNay.getYear() : nam;
-        String ten = "cong-no-" + n + "-" + String.format("%02d", t) + (chiQuaHan ? "-qua-han" : "") + ".xlsx";
+        ThangNam ky = ThangNam.tu(thang, nam, clock);
+        String ten = "cong-no-" + ky.nam() + "-" + String.format("%02d", ky.thang()) + (chiQuaHan ? "-qua-han" : "") + ".xlsx";
         response.setContentType(XuatExcel.KIEU_NOI_DUNG);
         response.setHeader(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.attachment().filename(ten).build().toString());
         List<String> cot = List.of("Mã hộ", "Chủ hộ", "Căn hộ", "Khoản thu", "Hạn nộp", "Tình trạng",
                 "Phải thu (đồng)", "Đã thu (đồng)", "Còn thiếu (đồng)");
         XuatExcel.ghiStream(response.getOutputStream(), "Hộ còn thiếu", cot, writer -> {
-            int p = 0;
-            BigDecimal tongConThieu = BigDecimal.ZERO;
-            CongNoService.KetQuaCongNo kq;
-            do {
-                kq = congNoService.locConThieu(t, n, khoanThuId, chiQuaHan, PhanTrang.tao(p, PhanTrang.KICH_THUOC_LO));
-                for (PhaiThuDto d : kq.ds()) {
-                    boolean qh = d.hanNop() != null && d.hanNop().isBefore(homNay);
+            BigDecimal tongConThieu = congNoService.duyetCongNo(ky, khoanThuId, chiQuaHan, (d, quaHan) ->
                     writer.ghi(List.of(
                             d.maHo(), d.nguoiDaiDien(), d.maCanHo(), d.tenKhoanThu(),
                             d.hanNop() == null ? "" : d.hanNop().toString(),
-                            qh ? "Quá hạn" : "Trong hạn",
-                            d.soPhaiThu(), d.soDaThu(), d.soConThieu()));
-                    tongConThieu = tongConThieu.add(d.soConThieu());
-                }
-                p++;
-            } while (kq.coTrangSau());
+                            quaHan ? "Quá hạn" : "Trong hạn",
+                            d.soPhaiThu(), d.soDaThu(), d.soConThieu())));
             writer.ghi(List.of("Tổng còn thiếu", "", "", "", "", "", "", "", tongConThieu));
         });
     }
@@ -99,20 +86,15 @@ public class CongNoThongKeApiController {
             @PathVariable Long hoId,
             @RequestParam(required = false) Integer thang,
             @RequestParam(required = false) Integer nam) {
-        LocalDate homNay = LocalDate.now(clock);
-        int t = thang == null ? homNay.getMonthValue() : thang;
-        int n = nam == null ? homNay.getYear() : nam;
-        return congNoService.thongBaoPhi(hoId, t, n);
+        ThangNam ky = ThangNam.tu(thang, nam, clock);
+        return congNoService.thongBaoPhi(hoId, ky.thang(), ky.nam());
     }
 
     @GetMapping("/thong-ke")
     public ThongKeDto thongKe(
             @RequestParam(required = false) String tu,
             @RequestParam(required = false) String den) {
-        LocalDate homNay = LocalDate.now(clock);
-        String tuNgay = (tu == null || tu.isBlank()) ? homNay.withDayOfMonth(1).toString() : tu;
-        String denNgay = (den == null || den.isBlank()) ? homNay.toString() : den;
-        ThongKeService.KetQuaThongKe kq = thongKeService.thongKe(tuNgay, denNgay);
+        ThongKeService.KetQuaThongKe kq = thongKeService.thongKe(tu, den);
         return ThongKeDto.tu(kq);
     }
 
@@ -122,10 +104,7 @@ public class CongNoThongKeApiController {
             @RequestParam(required = false) String tu,
             @RequestParam(required = false) String den,
             HttpServletResponse response) throws IOException {
-        LocalDate homNay = LocalDate.now(clock);
-        String tuNgay = (tu == null || tu.isBlank()) ? homNay.withDayOfMonth(1).toString() : tu;
-        String denNgay = (den == null || den.isBlank()) ? homNay.toString() : den;
-        ThongKeService.KetQuaThongKe kq = thongKeService.thongKe(tuNgay, denNgay);
+        ThongKeService.KetQuaThongKe kq = thongKeService.thongKe(tu, den);
 
         String ten = "thong-ke-thuc-thu-" + kq.tu().format(DateTimeFormatter.BASIC_ISO_DATE)
                 + "-" + kq.den().format(DateTimeFormatter.BASIC_ISO_DATE) + ".xlsx";
@@ -137,12 +116,12 @@ public class CongNoThongKeApiController {
                 writer.ghi(List.of(d.loai().getTen(), d.maKhoanThu(), d.tenKhoanThu(), d.soGiaoDich(), d.tong()));
             }
             writer.ghi(List.of("Cộng phí bắt buộc", "", "",
-                    kq.batBuoc().stream().mapToLong(DongThongKe::soGiaoDich).sum(), kq.tongBatBuoc()));
+                    kq.soGiaoDichBatBuoc(), kq.tongBatBuoc()));
             for (DongThongKe d : kq.tuNguyen()) {
                 writer.ghi(List.of(d.loai().getTen(), d.maKhoanThu(), d.tenKhoanThu(), d.soGiaoDich(), d.tong()));
             }
             writer.ghi(List.of("Cộng đóng góp tự nguyện", "", "",
-                    kq.tuNguyen().stream().mapToLong(DongThongKe::soGiaoDich).sum(), kq.tongTuNguyen()));
+                    kq.soGiaoDichTuNguyen(), kq.tongTuNguyen()));
             writer.ghi(List.of("Tổng thực thu", "", "", kq.soGiaoDich(), kq.tongCong()));
         });
     }

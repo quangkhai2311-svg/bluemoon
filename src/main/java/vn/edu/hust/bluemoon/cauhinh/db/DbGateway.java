@@ -3,6 +3,7 @@ package vn.edu.hust.bluemoon.cauhinh.db;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.LockModeType;
 import java.sql.Connection;
+import java.time.LocalDateTime;
 import java.util.Map;
 import java.util.Optional;
 import java.util.function.Function;
@@ -24,6 +25,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 import vn.edu.hust.bluemoon.cauhinh.baomat.BoKiemTraQuyen;
 import vn.edu.hust.bluemoon.chung.BangEntity;
 import vn.edu.hust.bluemoon.chung.ThucThe;
+import vn.edu.hust.bluemoon.taikhoan.entity.NhatKyKiemToan;
 import vn.edu.hust.bluemoon.taikhoan.entity.TaiKhoan;
 
 /**
@@ -109,6 +111,15 @@ public class DbGateway {
         return Optional.ofNullable(entityManager.find(type, id, LockModeType.PESSIMISTIC_WRITE, TUY_CHON_KHOA));
     }
 
+    /** Chỉ thêm nhật ký của phiên hiện tại trong giao dịch nghiệp vụ. Không cấp quyền sửa bảng. */
+    public void ghiNhatKy(LocalDateTime luc, String hanhDong, String doiTuong, String chiTiet) {
+        kiemTraGhi();
+        if (!TransactionSynchronizationManager.isActualTransactionActive()) {
+            throw new IllegalTransactionStateException("Ghi nhật ký cần giao dịch nghiệp vụ");
+        }
+        entityManager.persist(new NhatKyKiemToan(luc, quyen.tenNguoiDungHienTai(), hanhDong, doiTuong, chiTiet));
+    }
+
     public record DaCapNhat(Class<? extends ThucThe> bang, ThucThe dong) {}
 
     /**
@@ -127,6 +138,14 @@ public class DbGateway {
             events.publishEvent(new DaCapNhat(entityClass, thucThe));
             return ketQua;
         });
+    }
+
+    /** Đọc nội bộ vẫn bó hẹp theo bảng và không mở phạm vi ghi. */
+    public <T> T docHeThong(Class<? extends ThucThe> bang, Supplier<T> lenh) {
+        if (!BaoVeTruyCapDbAspect.dangDocHeThong()) {
+            throw new AccessDeniedException("Đọc nội bộ yêu cầu @DocHeThong");
+        }
+        return trongPhamVi(BangEntity.tenBang(bang) + ":" + HanhDongDb.R.ma(), lenh);
     }
 
     public <T> T doc(Class<? extends ThucThe> entityClass, Supplier<T> lenh) {
@@ -148,48 +167,25 @@ public class DbGateway {
      * US-018: Chỉ cho phép đọc trên đúng bản ghi tài khoản của CHÍNH người đang đăng nhập (tự xác minh danh tính, chống IDOR).
      */
     public <T> T docCaNhan(String tenDangNhap, Supplier<T> lenh) {
-        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
-        if (auth == null || !auth.isAuthenticated() || auth instanceof AnonymousAuthenticationToken
-                || tenDangNhap == null || !auth.getName().equalsIgnoreCase(tenDangNhap)) {
-            throw new AccessDeniedException("DbGateway từ chối: chỉ được xem tài khoản của chính mình");
-        }
-        String truoc = PHAM_VI_DA_DUYET.get();
-        PHAM_VI_DA_DUYET.set(BangEntity.tenBang(TaiKhoan.class) + ":r");
-        try {
-            return lenh.get();
-        } finally {
-            if (truoc == null) {
-                PHAM_VI_DA_DUYET.remove();
-            } else {
-                PHAM_VI_DA_DUYET.set(truoc);
-            }
-        }
+        return caNhan(tenDangNhap, HanhDongDb.R, lenh);
     }
 
-    /**
-     * US-018: Chỉ cho phép ghi trên đúng bản ghi tài khoản của CHÍNH người đang đăng nhập (tự đổi mật khẩu / họ tên).
-     * Tự kiểm tra danh tính ngay tại cổng (chống IDOR), không tồn tại hàm bỏ qua quyền chung chung.
-     */
     public <T> T ghiCaNhan(String tenDangNhap, Supplier<T> lenh) {
+        kiemTraGhi();
+        return caNhan(tenDangNhap, HanhDongDb.W, lenh);
+    }
+
+    private <T> T caNhan(String tenDangNhap, HanhDongDb hanhDong, Supplier<T> lenh) {
         Authentication auth = SecurityContextHolder.getContext().getAuthentication();
         if (auth == null || !auth.isAuthenticated() || auth instanceof AnonymousAuthenticationToken
                 || tenDangNhap == null || !auth.getName().equalsIgnoreCase(tenDangNhap)) {
             throw new AccessDeniedException("DbGateway từ chối: chỉ được thao tác trên tài khoản của chính mình");
         }
-        String truoc = PHAM_VI_DA_DUYET.get();
-        PHAM_VI_DA_DUYET.set(BangEntity.tenBang(TaiKhoan.class) + ":w");
-        try {
-            return lenh.get();
-        } finally {
-            if (truoc == null) {
-                PHAM_VI_DA_DUYET.remove();
-            } else {
-                PHAM_VI_DA_DUYET.set(truoc);
-            }
-        }
+        return trongPhamVi(BangEntity.tenBang(TaiKhoan.class) + ":" + hanhDong.ma(), lenh);
     }
 
     public <T> T thucThi(Class<? extends ThucThe> entityClass, HanhDongDb hanhDong, Supplier<T> lenh) {
+        if (hanhDong == HanhDongDb.W) kiemTraGhi();
         String yeuCau = BangEntity.tenBang(entityClass) + ":" + hanhDong.ma();
         Authentication auth = SecurityContextHolder.getContext().getAuthentication();
         if (auth != null && auth.isAuthenticated() && !(auth instanceof AnonymousAuthenticationToken)) {
@@ -197,6 +193,10 @@ public class DbGateway {
                 throw new AccessDeniedException("DbGateway từ chối: thiếu quyền '" + yeuCau + "'");
             }
         }
+        return trongPhamVi(yeuCau, lenh);
+    }
+
+    private static <T> T trongPhamVi(String yeuCau, Supplier<T> lenh) {
         String truoc = PHAM_VI_DA_DUYET.get();
         PHAM_VI_DA_DUYET.set(yeuCau);
         try {
@@ -217,7 +217,7 @@ public class DbGateway {
     static boolean daDuyetCho(String bang, boolean laGhi) {
         String phamVi = PHAM_VI_DA_DUYET.get();
         if (phamVi == null) return false;
-        if (phamVi.equals(bang + ":w") || phamVi.equals(bang + ":e")) return true;
-        return !laGhi && phamVi.equals(bang + ":r");
+        if (phamVi.equals(bang + ":w")) return true;
+        return !laGhi && (phamVi.equals(bang + ":r") || phamVi.equals(bang + ":e"));
     }
 }

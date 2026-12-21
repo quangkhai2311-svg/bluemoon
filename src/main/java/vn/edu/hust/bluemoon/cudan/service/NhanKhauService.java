@@ -1,12 +1,12 @@
 package vn.edu.hust.bluemoon.cudan.service;
 
-
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import vn.edu.hust.bluemoon.cauhinh.baomat.YeuCauQuyen;
 import vn.edu.hust.bluemoon.cauhinh.db.DbGateway;
 import vn.edu.hust.bluemoon.chung.KhongTimThayException;
 import vn.edu.hust.bluemoon.chung.KiemTra;
@@ -20,41 +20,40 @@ import vn.edu.hust.bluemoon.cudan.entity.LoaiBienDong;
 import vn.edu.hust.bluemoon.cudan.entity.NhanKhau;
 import vn.edu.hust.bluemoon.cudan.entity.TamTruTamVang;
 import vn.edu.hust.bluemoon.cudan.entity.TrangThaiCuTru;
-import vn.edu.hust.bluemoon.cudan.repo.BienDongRepository;
-import vn.edu.hust.bluemoon.cudan.repo.NhanKhauRepository;
-import vn.edu.hust.bluemoon.cudan.repo.TamTruTamVangRepository;
-import vn.edu.hust.bluemoon.cauhinh.baomat.YeuCauQuyen;
+import vn.edu.hust.bluemoon.cudan.gateway.BienDongGateway;
+import vn.edu.hust.bluemoon.cudan.gateway.NhanKhauGateway;
+import vn.edu.hust.bluemoon.cudan.gateway.TamTruTamVangGateway;
 
 /** US-004: thêm nhân khẩu; US-005: ghi chuyển đến, chuyển đi và giữ lịch sử biến động. */
 @Service
 @Transactional
 public class NhanKhauService {
 
-    private final NhanKhauRepository nhanKhauRepo;
-    private final BienDongRepository bienDongRepo;
-    private final TamTruTamVangRepository tamTruRepo;
+    private final NhanKhauGateway nhanKhauGateway;
+    private final BienDongGateway bienDongGateway;
+    private final TamTruTamVangGateway tamTruGateway;
     private final HoService hoService;
     private final DbGateway db;
     private final Clock clock;
 
-    public NhanKhauService(NhanKhauRepository nhanKhauRepo, BienDongRepository bienDongRepo,
-                           HoService hoService, TamTruTamVangRepository tamTruRepo, DbGateway db, Clock clock) {
-        this.nhanKhauRepo = nhanKhauRepo;
-        this.bienDongRepo = bienDongRepo;
+    public NhanKhauService(NhanKhauGateway nhanKhauGateway, BienDongGateway bienDongGateway,
+                           HoService hoService, TamTruTamVangGateway tamTruGateway, DbGateway db, Clock clock) {
+        this.nhanKhauGateway = nhanKhauGateway;
+        this.bienDongGateway = bienDongGateway;
         this.hoService = hoService;
-        this.tamTruRepo = tamTruRepo;
+        this.tamTruGateway = tamTruGateway;
         this.db = db;
         this.clock = clock;
     }
 
     @Transactional(readOnly = true)
     public List<NhanKhau> dangO(Long hoId) {
-        return db.doc(NhanKhau.class, () -> nhanKhauRepo.findByHoIdAndTrangThaiOrderByMaNhanKhauAsc(hoId, TrangThaiCuTru.DANG_O));
+        return nhanKhauGateway.findByHoIdAndTrangThaiOrderByMaNhanKhauAsc(hoId, TrangThaiCuTru.DANG_O);
     }
 
     @Transactional(readOnly = true)
     public List<BienDong> lichSu(Long hoId) {
-        return db.doc(BienDong.class, () -> bienDongRepo.findByHoIdOrderByNgayHieuLucDescIdDesc(hoId));
+        return bienDongGateway.findByHoIdOrderByNgayHieuLucDescIdDesc(hoId);
     }
 
     @YeuCauQuyen(ghi = {NhanKhau.class, BienDong.class})
@@ -62,10 +61,10 @@ public class NhanKhauService {
         Ho ho = hoService.lay(hoId);
         KiemTra kt = KiemTra.tu(f);
         LocalDate ngaySinh = NgayThang.doc(f.getNgaySinh());
-        kt.neu(!kt.coLoi("maNhanKhau") && db.doc(NhanKhau.class, () -> nhanKhauRepo.existsByMaNhanKhauIgnoreCase(f.getMaNhanKhau().trim())),
+        kt.neu(!kt.coLoi("maNhanKhau") && nhanKhauGateway.existsByMaNhanKhauIgnoreCase(f.getMaNhanKhau().trim()),
                 "maNhanKhau", "Mã nhân khẩu đã tồn tại");
         kt.nemNeuCoLoi();
-        NhanKhau nk = db.ghi(NhanKhau.class, () -> nhanKhauRepo.save(moi(f, ngaySinh, ho)));
+        NhanKhau nk = nhanKhauGateway.save(moi(f, ngaySinh, ho));
         ghi(nk, ho, LoaiBienDong.THEM_MOI, LocalDate.now(clock), null, nguoiGhi);
         return nk;
     }
@@ -81,7 +80,7 @@ public class NhanKhauService {
         LocalDate ngaySinh = NgayThang.doc(f.getNgaySinh());
         LocalDate ngayDen = kiemTraNgayHieuLuc(kt, "ngayChuyenDen", f.getNgayChuyenDen());
         NhanKhau daCo = kt.coLoi("maNhanKhau") ? null
-                : db.ghi(NhanKhau.class, () -> nhanKhauRepo.khoaTheoMa(f.getMaNhanKhau().trim())).orElse(null);
+                : nhanKhauGateway.khoaTheoMa(f.getMaNhanKhau().trim()).orElse(null);
         kt.neu(daCo != null && daCo.getTrangThai() == TrangThaiCuTru.DANG_O, "maNhanKhau",
                 daCo == null ? "" : "Người này đang ở hộ " + daCo.getHo().getMaHo() + ", cần ghi chuyển đi trước");
         if (daCo != null && ngayDen != null) kiemTraThuTuNgay(kt, "ngayChuyenDen", daCo, ngayDen);
@@ -92,7 +91,7 @@ public class NhanKhauService {
             daCo.chuyenDen(ho, KiemTra.chuanHoa(f.getQuanHeChuHo()));
             nk = daCo;
         } else {
-            nk = db.ghi(NhanKhau.class, () -> nhanKhauRepo.save(moi(f, ngaySinh, ho)));
+            nk = nhanKhauGateway.save(moi(f, ngaySinh, ho));
         }
         ghi(nk, ho, LoaiBienDong.CHUYEN_DEN, ngayDen, KiemTra.chuanHoa(f.getNoiChuyenTu()), nguoiGhi);
         return nk;
@@ -112,13 +111,13 @@ public class NhanKhauService {
         kt.nemNeuCoLoi();
         nk.chuyenDi();
         ghi(nk, nk.getHo(), LoaiBienDong.CHUYEN_DI, ngayDi, KiemTra.chuanHoa(f.getNoiChuyenDen()), nguoiGhi);
-        db.ghi(TamTruTamVang.class, () -> tamTruRepo.dungKhiChuyenDi(nhanKhauId, hoId, ngayDi));
+        tamTruGateway.dungKhiChuyenDi(nhanKhauId, hoId, ngayDi);
         return nk;
     }
 
     /** Lịch sử phải đúng trình tự: biến động mới không được có ngày hiệu lực trước biến động gần nhất của người đó. */
     private void kiemTraThuTuNgay(KiemTra kt, String truong, NhanKhau nk, LocalDate ngay) {
-        db.doc(BienDong.class, () -> bienDongRepo.findFirstByNhanKhauIdOrderByNgayHieuLucDescIdDesc(nk.getId())).ifPresent(gan -> kt.neu(
+        bienDongGateway.findFirstByNhanKhauIdOrderByNgayHieuLucDescIdDesc(nk.getId()).ifPresent(gan -> kt.neu(
                 ngay.isBefore(gan.getNgayHieuLuc()), truong,
                 "Ngày phải từ " + gan.getNgayHieuLuc().format(NgayThang.HIEN_THI) + " trở đi (ngày " + gan.getLoai().getTen().toLowerCase() + " gần nhất)"));
     }
@@ -137,6 +136,6 @@ public class NhanKhauService {
     }
 
     private void ghi(NhanKhau nk, Ho ho, LoaiBienDong loai, LocalDate ngay, String diaDiem, String nguoiGhi) {
-        db.ghi(BienDong.class, () -> bienDongRepo.save(new BienDong(nk, ho, loai, ngay, diaDiem, nguoiGhi, LocalDateTime.now(clock))));
+        bienDongGateway.save(new BienDong(nk, ho, loai, ngay, diaDiem, nguoiGhi, LocalDateTime.now(clock)));
     }
 }

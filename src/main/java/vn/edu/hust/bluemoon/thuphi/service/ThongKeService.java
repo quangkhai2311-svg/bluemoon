@@ -1,13 +1,13 @@
 package vn.edu.hust.bluemoon.thuphi.service;
 
-
 import java.math.BigDecimal;
+import java.time.Clock;
 import java.time.LocalDate;
 import java.util.List;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
-import vn.edu.hust.bluemoon.cauhinh.db.DbGateway;
+import vn.edu.hust.bluemoon.cauhinh.baomat.YeuCauQuyen;
 import vn.edu.hust.bluemoon.chung.KiemTra;
 import vn.edu.hust.bluemoon.chung.NgayThang;
 import vn.edu.hust.bluemoon.thuphi.dto.DongThongKe;
@@ -15,9 +15,8 @@ import vn.edu.hust.bluemoon.thuphi.dto.TongHinhThuc;
 import vn.edu.hust.bluemoon.thuphi.entity.DongGop;
 import vn.edu.hust.bluemoon.thuphi.entity.HinhThucThanhToan;
 import vn.edu.hust.bluemoon.thuphi.entity.LanNop;
-import vn.edu.hust.bluemoon.thuphi.repo.DongGopRepository;
-import vn.edu.hust.bluemoon.thuphi.repo.LanNopRepository;
-import vn.edu.hust.bluemoon.cauhinh.baomat.YeuCauQuyen;
+import vn.edu.hust.bluemoon.thuphi.gateway.DongGopGateway;
+import vn.edu.hust.bluemoon.thuphi.gateway.LanNopGateway;
 
 /**
  * US-015: tổng thực thu theo khoản và khoảng thời gian, tính từ từng giao dịch đã ghi.
@@ -28,18 +27,21 @@ import vn.edu.hust.bluemoon.cauhinh.baomat.YeuCauQuyen;
 @YeuCauQuyen(doc = {LanNop.class, DongGop.class})
 public class ThongKeService {
 
-    private final LanNopRepository lanNopRepo;
-    private final DongGopRepository dongGopRepo;
-    private final DbGateway db;
+    private final Clock clock;
+    private final LanNopGateway lanNopGateway;
+    private final DongGopGateway dongGopGateway;
 
-    public ThongKeService(LanNopRepository lanNopRepo, DongGopRepository dongGopRepo, DbGateway db) {
-        this.lanNopRepo = lanNopRepo;
-        this.dongGopRepo = dongGopRepo;
-        this.db = db;
+    public ThongKeService(LanNopGateway lanNopGateway, DongGopGateway dongGopGateway, Clock clock) {
+        this.clock = clock;
+        this.lanNopGateway = lanNopGateway;
+        this.dongGopGateway = dongGopGateway;
     }
 
     /** AC1: tổng bằng tổng các giao dịch trong khoảng (tính cả ngày đầu, ngày cuối). AC2: giao dịch ngoài khoảng không cộng. */
     public KetQuaThongKe thongKe(String tuNgay, String denNgay) {
+        LocalDate nay = LocalDate.now(clock);
+        if (tuNgay == null || tuNgay.isBlank()) tuNgay = nay.withDayOfMonth(1).toString();
+        if (denNgay == null || denNgay.isBlank()) denNgay = nay.toString();
         LocalDate tu = NgayThang.doc(tuNgay);
         LocalDate den = NgayThang.doc(denNgay);
         KiemTra kt = new KiemTra().batBuoc("tuNgay", KiemTra.chuanHoa(tuNgay), "từ ngày")
@@ -50,10 +52,10 @@ public class ThongKeService {
         kt.nemNeuCoLoi();
         var tuDt = tu.atStartOfDay();
         var denDt = den.plusDays(1).atStartOfDay();
-        List<DongThongKe> batBuoc = db.doc(LanNop.class, () -> lanNopRepo.thongKe(tuDt, denDt));
-        List<DongThongKe> tuNguyen = db.doc(DongGop.class, () -> dongGopRepo.thongKe(tuDt, denDt));
-        List<TongHinhThuc> htLanNop = db.doc(LanNop.class, () -> lanNopRepo.thongKeHinhThuc(tuDt, denDt));
-        List<TongHinhThuc> htDongGop = db.doc(DongGop.class, () -> dongGopRepo.thongKeHinhThuc(tuDt, denDt));
+        List<DongThongKe> batBuoc = lanNopGateway.thongKe(tuDt, denDt);
+        List<DongThongKe> tuNguyen = dongGopGateway.thongKe(tuDt, denDt);
+        List<TongHinhThuc> htLanNop = lanNopGateway.thongKeHinhThuc(tuDt, denDt);
+        List<TongHinhThuc> htDongGop = dongGopGateway.thongKeHinhThuc(tuDt, denDt);
 
         BigDecimal tienMat = congHinhThuc(htLanNop, HinhThucThanhToan.TIEN_MAT)
                 .add(congHinhThuc(htDongGop, HinhThucThanhToan.TIEN_MAT));
@@ -87,9 +89,8 @@ public class ThongKeService {
 
         public BigDecimal tongCong() { return tongBatBuoc.add(tongTuNguyen); }
 
-        public long soGiaoDich() {
-            return batBuoc.stream().mapToLong(DongThongKe::soGiaoDich).sum()
-                    + tuNguyen.stream().mapToLong(DongThongKe::soGiaoDich).sum();
-        }
+        public long soGiaoDichBatBuoc() { return batBuoc.stream().mapToLong(DongThongKe::soGiaoDich).sum(); }
+        public long soGiaoDichTuNguyen() { return tuNguyen.stream().mapToLong(DongThongKe::soGiaoDich).sum(); }
+        public long soGiaoDich() { return soGiaoDichBatBuoc() + soGiaoDichTuNguyen(); }
     }
 }

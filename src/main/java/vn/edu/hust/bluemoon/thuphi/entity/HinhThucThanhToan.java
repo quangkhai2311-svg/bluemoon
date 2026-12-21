@@ -18,7 +18,7 @@ public enum HinhThucThanhToan {
     public static HinhThucThanhToan tuChuoi(String s) {
         if (s == null || s.isBlank()) return TIEN_MAT;
         try {
-            return HinhThucThanhToan.valueOf(s.trim().toUpperCase());
+            return HinhThucThanhToan.valueOf(s.trim().toUpperCase(java.util.Locale.ROOT));
         } catch (IllegalArgumentException e) {
             return null;
         }

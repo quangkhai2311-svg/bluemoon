@@ -1,12 +1,8 @@
 package vn.edu.hust.bluemoon;
 
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
-
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.List;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -20,15 +16,23 @@ import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.transaction.support.TransactionTemplate;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 import tools.jackson.databind.ObjectMapper;
 import vn.edu.hust.bluemoon.cauhinh.baomat.QuyenChuoi;
 import vn.edu.hust.bluemoon.cudan.entity.CanHo;
-import vn.edu.hust.bluemoon.cudan.repo.CanHoRepository;
 import vn.edu.hust.bluemoon.cudan.entity.Ho;
+import vn.edu.hust.bluemoon.cudan.repo.CanHoRepository;
 import vn.edu.hust.bluemoon.cudan.repo.HoRepository;
+import vn.edu.hust.bluemoon.taikhoan.service.NhatKyKiemToanService;
+import vn.edu.hust.bluemoon.thuphi.entity.KhoanPhaiThu;
+import vn.edu.hust.bluemoon.thuphi.repo.KhoanPhaiThuBatchRepository;
 
 /**
  * Kiểm thử RBAC động theo chuỗi <bang>:<r|w|e> và lớp chặn thời gian chạy (Runtime DB Guard) tự động ROLLBACK.
@@ -89,7 +93,8 @@ class RbacDongVaRollbackTest {
                         .header("Authorization", "Bearer " + adminToken)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"tenDangNhap\":\"qlch\",\"hoTen\":\"Cán bộ căn hộ\",\"matKhau\":\"matkhau123\",\"vaiTro\":\"QL_CAN_HO\"}"))
-                .andExpect(status().isCreated());
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.tenVaiTro").value("Quản lý căn hộ"));
         String qlToken = login("qlch", "matkhau123");
 
         // 3. Được POST /api/can-ho (201) và GET /api/ho (200), nhưng bị chặn 403 khi POST /api/ho
@@ -114,6 +119,12 @@ class RbacDongVaRollbackTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"maCanHo\":\"R102\",\"dienTich\":65}"))
                 .andExpect(status().isForbidden());
+        mvc.perform(get("/api/ca-nhan").header("Authorization", "Bearer " + qlToken))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.tenVaiTro").value("Chỉ xem căn hộ"));
+        mvc.perform(put("/api/ca-nhan/thong-tin").header("Authorization", "Bearer " + qlToken)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"hoTen\":\"Tên mới\"}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.tenVaiTro").value("Chỉ xem căn hộ"))
+                .andExpect(jsonPath("$.hoTen").value("Tên mới"));
     }
 
     @Test
@@ -142,8 +153,8 @@ class RbacDongVaRollbackTest {
         // Kiểm tra ngoài transaction: Bước 1 (can_ho RB001) đã bị ROLLBACK sạch, không có dòng nào trong DB!
         SecurityContextHolder.clearContext();
         vn.edu.hust.bluemoon.cauhinh.baomat.BoKiemTraQuyen.donDepLuong();
-        assertThat(canHoRepo.existsByMaCanHoIgnoreCase("RB001")).isFalse();
-        assertThat(hoRepo.count()).isZero();
+        assertThat(dbGateway.doc(CanHo.class, () -> canHoRepo.existsByMaCanHoIgnoreCase("RB001"))).isFalse();
+        assertThat(dbGateway.doc(Ho.class, () -> hoRepo.count())).isZero();
     }
 
     @Test
@@ -163,7 +174,7 @@ class RbacDongVaRollbackTest {
 
         SecurityContextHolder.clearContext();
         vn.edu.hust.bluemoon.cauhinh.baomat.BoKiemTraQuyen.donDepLuong();
-        assertThat(canHoRepo.existsByMaCanHoIgnoreCase("EXP01")).isFalse();
+        assertThat(dbGateway.doc(CanHo.class, () -> canHoRepo.existsByMaCanHoIgnoreCase("EXP01"))).isFalse();
     }
 
     @Test
@@ -207,8 +218,8 @@ class RbacDongVaRollbackTest {
 
         SecurityContextHolder.clearContext();
         vn.edu.hust.bluemoon.cauhinh.baomat.BoKiemTraQuyen.donDepLuong();
-        assertThat(canHoRepo.existsByMaCanHoIgnoreCase("GW001")).isFalse();
-        assertThat(hoRepo.count()).isZero();
+        assertThat(dbGateway.doc(CanHo.class, () -> canHoRepo.existsByMaCanHoIgnoreCase("GW001"))).isFalse();
+        assertThat(dbGateway.doc(Ho.class, () -> hoRepo.count())).isZero();
     }
 
     @Test
@@ -227,6 +238,62 @@ class RbacDongVaRollbackTest {
 
         SecurityContextHolder.clearContext();
         vn.edu.hust.bluemoon.cauhinh.baomat.BoKiemTraQuyen.donDepLuong();
-        assertThat(canHoRepo.existsByMaCanHoIgnoreCase("DOC_SAVE")).isFalse();
+        assertThat(dbGateway.doc(CanHo.class, () -> canHoRepo.existsByMaCanHoIgnoreCase("DOC_SAVE"))).isFalse();
+    }
+
+    @Autowired KhoanPhaiThuBatchRepository batch;
+    @Autowired NhatKyKiemToanService nhatKy;
+
+    @Test
+    @VoiQuyenQuanTri
+    void jdbcBatBuocDungBangVaQuyenGhi() {
+        assertThatThrownBy(() -> batch.ghiLo(List.of())).isInstanceOf(AccessDeniedException.class);
+        assertThatThrownBy(() -> dbGateway.doc(KhoanPhaiThu.class, () -> {
+            batch.ghiLo(List.of());
+            return true;
+        })).isInstanceOf(AccessDeniedException.class);
+        assertThatThrownBy(() -> dbGateway.ghi(Ho.class, () -> batch.ghiLo(List.of())))
+                .isInstanceOf(AccessDeniedException.class);
+        txTemplate.executeWithoutResult(tx -> dbGateway.ghi(KhoanPhaiThu.class, () -> batch.ghiLo(List.of())));
+    }
+
+    @Test
+    @WithMockUser(username = "thuquy", authorities = {"perm:lan_nop:w"})
+    void nhatKyChiThemTrongGiaoDichVaRollbackCungNghiepVu() {
+        String dem = "select count(*) from nhat_ky_kiem_toan where doi_tuong='ROLLBACK_TEST' and nguoi_thuc_hien='thuquy'";
+        txTemplate.executeWithoutResult(tx -> {
+            nhatKy.ghi("HUY_LAN_NOP", "ROLLBACK_TEST", "Ghi thử");
+            assertThat(jdbc.queryForObject(dem, Long.class)).isOne();
+            tx.setRollbackOnly();
+        });
+        assertThat(jdbc.queryForObject(dem, Long.class)).isZero();
+        assertThatThrownBy(() -> nhatKy.dsDto(org.springframework.data.domain.Pageable.unpaged()))
+                .isInstanceOf(AccessDeniedException.class);
+    }
+
+    @Test
+    void kiemTraDoDaiQuyenSauChuanHoa() throws Exception {
+        String token = "Bearer " + login("admin", "admin12345");
+        String hopLe = "a".repeat(998) + ":r";
+        String quaDai = "a".repeat(997) + ":*";
+        String body = "{\"maVaiTro\":\"VT_MAX\",\"tenVaiTro\":\"Vai trò\",\"quyenChuoi\":\"%s\"}";
+        mvc.perform(post("/api/vai-tro").header("Authorization", token)
+                        .contentType(MediaType.APPLICATION_JSON).content(body.formatted(quaDai)))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.loi.quyenChuoi").isNotEmpty());
+        var res = mvc.perform(post("/api/vai-tro").header("Authorization", token)
+                        .contentType(MediaType.APPLICATION_JSON).content(body.formatted(hopLe)))
+                .andExpect(status().isCreated()).andReturn();
+        long id = mapper.readTree(res.getResponse().getContentAsString()).get("id").asLong();
+        mvc.perform(put("/api/vai-tro/{id}", id).header("Authorization", token)
+                        .contentType(MediaType.APPLICATION_JSON).content(body.formatted(quaDai)))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.loi.quyenChuoi").isNotEmpty());
+    }
+
+    @Test
+    void khongCoPhienVanPhaiQuaCongVaKhongTuMoDocHeThong() {
+        SecurityContextHolder.clearContext();
+        assertThatThrownBy(() -> canHoRepo.count()).isInstanceOf(AccessDeniedException.class);
+        assertThatThrownBy(() -> dbGateway.docHeThong(CanHo.class, () -> canHoRepo.count()))
+                .isInstanceOf(AccessDeniedException.class);
     }
 }

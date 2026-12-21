@@ -4,6 +4,7 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 import vn.edu.hust.bluemoon.thuphi.entity.CachTinh;
+import vn.edu.hust.bluemoon.thuphi.entity.KhoanPhaiThu;
 import vn.edu.hust.bluemoon.thuphi.entity.TrangThaiPhaiThu;
 
 /** Phiếu thông báo phí theo kỳ gửi từng hộ (trước khi nộp): ghi rõ công thức, hạn nộp và tách mục tự nguyện. */
@@ -28,10 +29,9 @@ public record ThongBaoPhiDto(
             this(khoanPhaiThuId, maKhoanThu, tenKhoanThu,
                     cachTinh.name(), cachTinh.getTen(), donGia, dienTich,
                     hanNop,
-                    hanNop != null && homNay != null && hanNop.isBefore(homNay)
-                            && soPhaiThu != null && soPhaiThu.subtract(soDaThu).signum() > 0,
+                    KhoanPhaiThu.quaHan(hanNop, homNay, KhoanPhaiThu.conThieu(soPhaiThu, soDaThu)),
                     soPhaiThu, soDaThu,
-                    soPhaiThu == null ? null : soPhaiThu.subtract(soDaThu),
+                    KhoanPhaiThu.conThieu(soPhaiThu, soDaThu),
                     trangThai.name(), lyDoChuaLap);
         }
     }

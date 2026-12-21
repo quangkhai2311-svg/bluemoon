@@ -12,18 +12,18 @@ import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
+import vn.edu.hust.bluemoon.api.live.HanhDongLive;
+import vn.edu.hust.bluemoon.api.live.LiveService;
+import vn.edu.hust.bluemoon.cauhinh.baomat.YeuCauQuyen;
+import vn.edu.hust.bluemoon.chung.PhanTrang;
 import vn.edu.hust.bluemoon.chung.XuatExcel;
 import vn.edu.hust.bluemoon.cudan.dto.TamTruForm;
 import vn.edu.hust.bluemoon.cudan.dto.TraCuuNhanKhauDto;
 import vn.edu.hust.bluemoon.cudan.entity.LoaiCuTru;
+import vn.edu.hust.bluemoon.cudan.entity.NhanKhau;
 import vn.edu.hust.bluemoon.cudan.entity.TamTruTamVang;
 import vn.edu.hust.bluemoon.cudan.service.TamTruService;
 import vn.edu.hust.bluemoon.cudan.service.TraCuuService;
-import vn.edu.hust.bluemoon.api.live.LiveService;
-import vn.edu.hust.bluemoon.api.live.HanhDongLive;
-import vn.edu.hust.bluemoon.cauhinh.baomat.YeuCauQuyen;
-import vn.edu.hust.bluemoon.chung.PhanTrang;
-import vn.edu.hust.bluemoon.cudan.entity.NhanKhau;
 
 /**
  * US-006 (tạm trú, tạm vắng theo hộ) và US-007 (tra cứu nhân khẩu qua TraCuuService CQRS DTO,
@@ -32,6 +32,10 @@ import vn.edu.hust.bluemoon.cudan.entity.NhanKhau;
 @RestController
 @RequestMapping("/api")
 public class CuDanMoRongApiController {
+
+    /** Các cột hiển thị và xuất file, theo đúng thứ tự. */
+    private static final List<String> COT = List.of("Mã nhân khẩu", "Họ tên", "Ngày sinh", "Giới tính", "Quan hệ với chủ hộ",
+            "Mã hộ", "Căn hộ", "Loại cư trú", "Thời hạn", "Nơi thường trú / nơi đến");
 
     private static final int KICH_THUOC_LO_EXCEL = PhanTrang.KICH_THUOC_LO;
 
@@ -91,7 +95,7 @@ public class CuDanMoRongApiController {
         response.setHeader(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.attachment().filename(ten).build().toString());
 
         // Đọc từng lô 200 DTO bằng Keyset Pagination (n.id > sauId) và stream thẳng ra client (O(1) RAM)
-        XuatExcel.ghiStream(response.getOutputStream(), "Nhân khẩu", TraCuuService.COT, writer -> {
+        XuatExcel.ghiStream(response.getOutputStream(), "Nhân khẩu", COT, writer -> {
             Long sauId = null;
             List<TraCuuNhanKhauDto> lo;
             do {

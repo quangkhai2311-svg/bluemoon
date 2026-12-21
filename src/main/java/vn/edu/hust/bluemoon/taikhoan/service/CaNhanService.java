@@ -1,18 +1,16 @@
 package vn.edu.hust.bluemoon.taikhoan.service;
 
-
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import vn.edu.hust.bluemoon.cauhinh.db.DbGateway;
 import vn.edu.hust.bluemoon.chung.KhongTimThayException;
 import vn.edu.hust.bluemoon.chung.KiemTra;
 import vn.edu.hust.bluemoon.taikhoan.dto.DoiMatKhauForm;
 import vn.edu.hust.bluemoon.taikhoan.dto.TaiKhoanDto;
 import vn.edu.hust.bluemoon.taikhoan.dto.ThongTinCaNhanForm;
 import vn.edu.hust.bluemoon.taikhoan.entity.TaiKhoan;
-import vn.edu.hust.bluemoon.taikhoan.repo.TaiKhoanRepository;
+import vn.edu.hust.bluemoon.taikhoan.gateway.TaiKhoanGateway;
 
 /** US-018: người dùng tự đổi mật khẩu và sửa thông tin cá nhân của tài khoản đang đăng nhập. */
 @Service
@@ -20,19 +18,17 @@ import vn.edu.hust.bluemoon.taikhoan.repo.TaiKhoanRepository;
 @PreAuthorize("isAuthenticated()")
 public class CaNhanService {
 
-    private final TaiKhoanRepository taiKhoanRepo;
-    private final DbGateway db;
+    private final TaiKhoanGateway taiKhoanGateway;
     private final PasswordEncoder encoder;
 
-    public CaNhanService(TaiKhoanRepository taiKhoanRepo, DbGateway db, PasswordEncoder encoder) {
-        this.taiKhoanRepo = taiKhoanRepo;
-        this.db = db;
+    public CaNhanService(TaiKhoanGateway taiKhoanGateway, PasswordEncoder encoder) {
+        this.taiKhoanGateway = taiKhoanGateway;
         this.encoder = encoder;
     }
 
     @Transactional(readOnly = true)
     public TaiKhoanDto thongTinDto(String tenDangNhap) {
-        return db.docCaNhan(tenDangNhap, () -> taiKhoanRepo.layDtoTheoTenDangNhap(tenDangNhap))
+        return taiKhoanGateway.layDtoTheoTenDangNhap(tenDangNhap)
                 .orElseThrow(() -> new KhongTimThayException("Không tìm thấy tài khoản"));
     }
 
@@ -42,10 +38,7 @@ public class CaNhanService {
      */
     public void doiMatKhau(String tenDangNhap, DoiMatKhauForm f) {
         TaiKhoan tk = khoa(tenDangNhap);
-        KiemTra kt = new KiemTra()
-                .batBuoc("matKhauCu", f.getMatKhauCu(), "mật khẩu hiện tại")
-                .batBuoc("matKhauMoi", f.getMatKhauMoi(), "mật khẩu mới")
-                .batBuoc("nhapLai", f.getNhapLai(), "lại mật khẩu mới");
+        KiemTra kt = KiemTra.tu(f);
         if (!kt.coLoi("matKhauCu")) {
             kt.neu(!encoder.matches(f.getMatKhauCu(), tk.getMatKhau()), "matKhauCu", "Mật khẩu hiện tại không đúng");
         }
@@ -60,15 +53,15 @@ public class CaNhanService {
     }
 
     /** AC3: sửa họ tên, số điện thoại của chính mình. */
-    public TaiKhoan capNhatThongTin(String tenDangNhap, ThongTinCaNhanForm f) {
+    public TaiKhoanDto capNhatThongTin(String tenDangNhap, ThongTinCaNhanForm f) {
         TaiKhoan tk = khoa(tenDangNhap);
         KiemTra.tu(f).nemNeuCoLoi();
         tk.capNhatThongTin(KiemTra.chuanHoa(f.getHoTen()), KiemTra.chuanHoa(f.getSoDienThoai()));
-        return tk;
+        return thongTinDto(tenDangNhap);
     }
 
     private TaiKhoan khoa(String tenDangNhap) {
-        return db.ghiCaNhan(tenDangNhap, () -> taiKhoanRepo.khoaTheoTenDangNhap(tenDangNhap))
+        return taiKhoanGateway.khoaTheoTenDangNhap(tenDangNhap)
                 .orElseThrow(() -> new KhongTimThayException("Không tìm thấy tài khoản"));
     }
 }

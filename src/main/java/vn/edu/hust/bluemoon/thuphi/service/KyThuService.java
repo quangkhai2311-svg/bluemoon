@@ -1,6 +1,5 @@
 package vn.edu.hust.bluemoon.thuphi.service;
 
-
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.LocalDate;
@@ -26,19 +25,20 @@ import vn.edu.hust.bluemoon.chung.PhanTrang;
 import vn.edu.hust.bluemoon.chung.SoTien;
 import vn.edu.hust.bluemoon.cudan.entity.CanHo;
 import vn.edu.hust.bluemoon.cudan.entity.Ho;
-import vn.edu.hust.bluemoon.cudan.repo.HoRepository;
+import vn.edu.hust.bluemoon.cudan.gateway.HoGateway;
 import vn.edu.hust.bluemoon.taikhoan.entity.TaiKhoan;
 import vn.edu.hust.bluemoon.taikhoan.service.NhatKyKiemToanService;
 import vn.edu.hust.bluemoon.thuphi.dto.KetQuaLapKy;
 import vn.edu.hust.bluemoon.thuphi.dto.KyThuForm;
 import vn.edu.hust.bluemoon.thuphi.dto.PhaiThuDto;
+import vn.edu.hust.bluemoon.thuphi.dto.ThangNam;
 import vn.edu.hust.bluemoon.thuphi.entity.CachTinh;
 import vn.edu.hust.bluemoon.thuphi.entity.KhoanPhaiThu;
 import vn.edu.hust.bluemoon.thuphi.entity.KhoanThu;
 import vn.edu.hust.bluemoon.thuphi.entity.KyThu;
-import vn.edu.hust.bluemoon.thuphi.repo.KhoanPhaiThuBatchRepository;
-import vn.edu.hust.bluemoon.thuphi.repo.KhoanPhaiThuRepository;
-import vn.edu.hust.bluemoon.thuphi.repo.KyThuRepository;
+import vn.edu.hust.bluemoon.thuphi.gateway.KhoanPhaiThuBatchGateway;
+import vn.edu.hust.bluemoon.thuphi.gateway.KhoanPhaiThuGateway;
+import vn.edu.hust.bluemoon.thuphi.gateway.KyThuGateway;
 
 /**
  * US-009: lập kỳ thu và tính số phải thu từng hộ.
@@ -48,25 +48,25 @@ import vn.edu.hust.bluemoon.thuphi.repo.KyThuRepository;
 @Transactional
 public class KyThuService {
 
-    private final KyThuRepository kyThuRepo;
-    private final KhoanPhaiThuRepository phaiThuRepo;
-    private final KhoanPhaiThuBatchRepository phaiThuBatchRepo;
+    private final KyThuGateway kyThuGateway;
+    private final KhoanPhaiThuGateway phaiThuGateway;
+    private final KhoanPhaiThuBatchGateway phaiThuBatchGateway;
     private final KhoanThuService khoanThuService;
-    private final HoRepository hoRepo;
+    private final HoGateway hoGateway;
     private static final int SO_HO_MOI_LO = PhanTrang.KICH_THUOC_LO;
     private final DbGateway db;
     private final NhatKyKiemToanService nhatKyService;
     private final Clock clock;
 
-    public KyThuService(KyThuRepository kyThuRepo, KhoanPhaiThuRepository phaiThuRepo,
-                        KhoanPhaiThuBatchRepository phaiThuBatchRepo,
-                        KhoanThuService khoanThuService, HoRepository hoRepo,
+    public KyThuService(KyThuGateway kyThuGateway, KhoanPhaiThuGateway phaiThuGateway,
+                        KhoanPhaiThuBatchGateway phaiThuBatchGateway,
+                        KhoanThuService khoanThuService, HoGateway hoGateway,
                         DbGateway db, NhatKyKiemToanService nhatKyService, Clock clock) {
-        this.kyThuRepo = kyThuRepo;
-        this.phaiThuRepo = phaiThuRepo;
-        this.phaiThuBatchRepo = phaiThuBatchRepo;
+        this.kyThuGateway = kyThuGateway;
+        this.phaiThuGateway = phaiThuGateway;
+        this.phaiThuBatchGateway = phaiThuBatchGateway;
         this.khoanThuService = khoanThuService;
-        this.hoRepo = hoRepo;
+        this.hoGateway = hoGateway;
         this.db = db;
         this.nhatKyService = nhatKyService;
         this.clock = clock;
@@ -74,13 +74,13 @@ public class KyThuService {
 
     @Transactional(readOnly = true)
     public KyThu lay(Long id) {
-        return db.doc(KyThu.class, () -> kyThuRepo.findById(id))
+        return kyThuGateway.findById(id)
                 .orElseThrow(() -> new KhongTimThayException("Không tìm thấy kỳ thu"));
     }
 
     @Transactional(readOnly = true)
     public List<KyThu> dsKy(Long khoanThuId) {
-        return db.doc(KyThu.class, () -> kyThuRepo.findByKhoanThuIdOrderByNamDescThangDesc(khoanThuId));
+        return kyThuGateway.findByKhoanThuIdOrderByNamDescThangDesc(khoanThuId);
     }
 
     public record ChiTietKy(KyThu kyThu, Slice<PhaiThuDto> trangPhaiThu) {}
@@ -92,22 +92,22 @@ public class KyThuService {
 
     @Transactional(readOnly = true)
     public Slice<PhaiThuDto> dsPhaiThuDto(Long kyThuId, Pageable pageable) {
-        return db.doc(KhoanPhaiThu.class, () -> phaiThuRepo.dsDtoTheoKy(kyThuId, pageable));
+        return phaiThuGateway.dsDtoTheoKy(kyThuId, pageable);
     }
 
     @Transactional(readOnly = true)
     public List<KhoanPhaiThu> dsPhaiThu(Long kyThuId) {
-        return db.doc(KhoanPhaiThu.class, () -> phaiThuRepo.findByKyThuIdOrderByHoMaHoAsc(kyThuId));
+        return phaiThuGateway.findByKyThuIdOrderByHoMaHoAsc(kyThuId);
     }
 
     @Transactional(readOnly = true)
     public List<KhoanPhaiThu> phaiThuCuaHo(Long hoId) {
-        return db.doc(KhoanPhaiThu.class, () -> phaiThuRepo.cuaHo(hoId));
+        return phaiThuGateway.cuaHo(hoId);
     }
 
     @Transactional(readOnly = true)
     public KhoanPhaiThu layPhaiThu(Long id) {
-        return db.doc(KhoanPhaiThu.class, () -> phaiThuRepo.findById(id))
+        return phaiThuGateway.findById(id)
                 .orElseThrow(() -> new KhongTimThayException("Không tìm thấy khoản phải thu"));
     }
 
@@ -116,32 +116,27 @@ public class KyThuService {
         // khóa dòng khoản thu để hai yêu cầu lập cùng kỳ đến cùng lúc xếp hàng, tránh đụng UNIQUE uk_ky_thu
         KhoanThu k = khoanThuService.layDeGhi(khoanThuId);
         LocalDate hanNop = NgayThang.doc(f.getHanNop());
-        KiemTra kt = new KiemTra()
+        ThangNam.kiemTra(KiemTra.tu(f), f.getThang(), f.getNam())
                 .neu(!k.isBatBuoc(), "thang", "Khoản tự nguyện không lập kỳ; hãy mở đợt đóng góp")
-                .batBuoc("thang", f.getThang(), "tháng")
-                .batBuoc("nam", f.getNam(), "năm");
-        if (!kt.coLoi("thang")) kt.neu(f.getThang() < 1 || f.getThang() > 12, "thang", "Tháng phải từ 1 đến 12");
-        if (!kt.coLoi("nam")) kt.neu(f.getNam() < 2000 || f.getNam() > 2100, "nam", "Năm không hợp lệ");
-        kt.neu(KiemTra.chuanHoa(f.getHanNop()) != null && hanNop == null, "hanNop", "Ngày không tồn tại");
-        kt.nemNeuCoLoi();
+                .nemNeuCoLoi();
 
         // Cả hai đường lập lại đều lấy khóa kỳ trước khi đọc danh sách phải thu.
-        var daCo = db.ghi(KyThu.class, () -> kyThuRepo.findByKhoanThuIdAndNamAndThang(k.getId(), f.getNam(), f.getThang()));
+        var daCo = kyThuGateway.findByKhoanThuIdAndNamAndThang(k.getId(), f.getNam(), f.getThang());
         if (daCo.isPresent()) {
             if (daCo.get().isDaChot()) {
                 throw new NghiepVuException("chung", "Kỳ thu " + daCo.get().getTenKy() + " đã chốt sổ, không thể lập lại");
             }
             return tinh(daCo.get(), false);
         }
-        KyThu ky = db.ghi(KyThu.class, () -> kyThuRepo.save(
-                new KyThu(k, f.getNam(), f.getThang(), hanNop, nguoiLap, LocalDateTime.now(clock))));
+        KyThu ky = kyThuGateway.save(
+                new KyThu(k, f.getNam(), f.getThang(), hanNop, nguoiLap, LocalDateTime.now(clock)));
         return tinh(ky, true);
     }
 
     /** Bổ sung hộ mới vào kỳ, tính lại các hộ trước đó chưa lập được; hộ đã lập giữ nguyên. */
     @YeuCauQuyen(ghi = KhoanPhaiThu.class, ghiXuat = KyThu.class)
     public KetQuaLapKy lapLai(Long kyThuId) {
-        KyThu ky = db.ghi(KyThu.class, () -> kyThuRepo.khoaDeGhi(kyThuId))
+        KyThu ky = kyThuGateway.khoaDeGhi(kyThuId)
                 .orElseThrow(() -> new KhongTimThayException("Không tìm thấy kỳ thu"));
         if (ky.isDaChot()) {
             throw new NghiepVuException("chung", "Kỳ thu " + ky.getTenKy() + " đã chốt sổ, không thể lập lại");
@@ -181,26 +176,23 @@ public class KyThuService {
         Long kyId = ky.getId();
         CachTinh cachTinh = ky.getCachTinh();
         BigDecimal donGia = ky.getDonGia();
-        // Đẩy KyThu vừa tạo xuống DB trước khi xử lý theo lô và dọn Persistence Context
-        db.ghi(KyThu.class, kyThuRepo::flush);
 
         int lapMoi = 0, chuaLapDuoc = 0, giuNguyen = 0;
         long sauId = 0;
         while (true) {
             long moc = sauId;
-            List<Ho> dsHo = db.doc(Ho.class, () -> hoRepo.findByIdGreaterThanOrderByIdAsc(
-                    moc, PageRequest.of(0, SO_HO_MOI_LO)));
+            List<Ho> dsHo = hoGateway.findByIdGreaterThanOrderByIdAsc(
+                    moc, PageRequest.of(0, SO_HO_MOI_LO));
             if (dsHo.isEmpty()) break;
 
             Map<Long, KhoanPhaiThu> daCoLo = Map.of();
             if (!kyMoi) {
                 List<Long> hoIds = dsHo.stream().map(Ho::getId).toList();
-                daCoLo = db.doc(KhoanPhaiThu.class, () -> phaiThuRepo.findByKyThuIdAndHoIdIn(kyId, hoIds))
+                daCoLo = phaiThuGateway.findByKyThuIdAndHoIdIn(kyId, hoIds)
                         .stream().collect(Collectors.toMap(p -> p.getHo().getId(), Function.identity()));
             }
-            KyThu kyRef = phaiThuBatchRepo.thamChieuKyThu(kyId);
 
-            List<Object[]> moi = new ArrayList<>(dsHo.size());
+            List<KhoanPhaiThu> moi = new ArrayList<>(dsHo.size());
             for (Ho ho : dsHo) {
                 KhoanPhaiThu p = daCoLo.get(ho.getId());
                 if (p != null && p.isDaLap()) {
@@ -208,24 +200,17 @@ public class KyThuService {
                     continue;
                 }
                 boolean them = p == null;
-                if (them) p = new KhoanPhaiThu(kyRef, ho);
+                if (them) p = new KhoanPhaiThu(ky, ho);
                 if (tinhMotHo(p, cachTinh, donGia, ho.getCanHo())) lapMoi++;
                 else chuaLapDuoc++;
-                if (them) {
-                    moi.add(new Object[]{kyId, ho.getId(), p.getDienTich(), p.getSoPhaiThu(),
-                            p.getTrangThai().name(), p.getLyDo()});
-                }
+                if (them) moi.add(p);
             }
-            if (!moi.isEmpty()) {
-                db.ghi(KhoanPhaiThu.class, () -> phaiThuBatchRepo.themLo(moi));
-            }
+            phaiThuBatchGateway.ghiLo(moi);
             sauId = dsHo.getLast().getId();
-            db.ghi(KhoanPhaiThu.class, phaiThuRepo::flush);
-            phaiThuBatchRepo.donBoNhoPhien();
             if (dsHo.size() < SO_HO_MOI_LO) break;
         }
 
-        KyThu kyKetQua = db.doc(KyThu.class, () -> kyThuRepo.findById(kyId)).orElse(ky);
+        KyThu kyKetQua = kyThuGateway.findById(kyId).orElse(ky);
         return new KetQuaLapKy(kyKetQua, kyMoi, lapMoi, chuaLapDuoc, giuNguyen);
     }
 

@@ -1,7 +1,7 @@
 package vn.edu.hust.bluemoon.taikhoan.service;
 
-
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.Pageable;
@@ -14,14 +14,14 @@ import vn.edu.hust.bluemoon.cauhinh.db.DocHeThong;
 import vn.edu.hust.bluemoon.chung.KhongTimThayException;
 import vn.edu.hust.bluemoon.chung.KiemTra;
 import vn.edu.hust.bluemoon.chung.NghiepVuException;
+import vn.edu.hust.bluemoon.taikhoan.dto.DangKyRequest;
 import vn.edu.hust.bluemoon.taikhoan.dto.TaiKhoanDto;
 import vn.edu.hust.bluemoon.taikhoan.dto.TaiKhoanForm;
 import vn.edu.hust.bluemoon.taikhoan.entity.TaiKhoan;
 import vn.edu.hust.bluemoon.taikhoan.entity.VaiTro;
 import vn.edu.hust.bluemoon.taikhoan.entity.VaiTroEntity;
-import vn.edu.hust.bluemoon.taikhoan.repo.TaiKhoanRepository;
-import vn.edu.hust.bluemoon.taikhoan.repo.VaiTroRepository;
-import vn.edu.hust.bluemoon.cauhinh.baomat.YeuCauQuyen;
+import vn.edu.hust.bluemoon.taikhoan.gateway.TaiKhoanGateway;
+import vn.edu.hust.bluemoon.taikhoan.gateway.VaiTroGateway;
 
 /** US-017: quản trị viên đăng ký tài khoản, gán vai trò động, khóa và mở khóa. */
 @Service
@@ -32,18 +32,18 @@ public class TaiKhoanService {
     /** BCrypt chỉ dùng 72 byte đầu; giới hạn 64 ký tự để mật khẩu dài không bị cắt ngầm. */
     static final int DO_DAI_MAT_KHAU_TOI_DA = 64;
 
-    private final TaiKhoanRepository taiKhoanRepo;
-    private final VaiTroRepository vaiTroRepo;
+    private final TaiKhoanGateway taiKhoanGateway;
+    private final VaiTroGateway vaiTroGateway;
     private final DbGateway db;
     private final PasswordEncoder encoder;
     private final NhatKyKiemToanService nhatKy;
     private final String tenAdminGoc;
 
-    public TaiKhoanService(TaiKhoanRepository taiKhoanRepo, VaiTroRepository vaiTroRepo,
+    public TaiKhoanService(TaiKhoanGateway taiKhoanGateway, VaiTroGateway vaiTroGateway,
                            DbGateway db, PasswordEncoder encoder, NhatKyKiemToanService nhatKy,
                            @Value("${bluemoon.quan-tri.ten-dang-nhap:admin}") String tenAdminGoc) {
-        this.taiKhoanRepo = taiKhoanRepo;
-        this.vaiTroRepo = vaiTroRepo;
+        this.taiKhoanGateway = taiKhoanGateway;
+        this.vaiTroGateway = vaiTroGateway;
         this.db = db;
         this.encoder = encoder;
         this.nhatKy = nhatKy;
@@ -52,7 +52,7 @@ public class TaiKhoanService {
 
     @Transactional(readOnly = true)
     public List<TaiKhoanDto> dsDto(Pageable pageable) {
-        return db.doc(TaiKhoan.class, () -> taiKhoanRepo.dsDto(pageable));
+        return taiKhoanGateway.dsDto(pageable);
     }
 
     /** US-016: xác thực đăng nhập (tên đăng nhập + mật khẩu + trạng thái hoạt động). */
@@ -60,7 +60,7 @@ public class TaiKhoanService {
     @Transactional(readOnly = true)
     public Optional<TaiKhoan> xacThucDangNhap(String tenDangNhap, String matKhau) {
         if (tenDangNhap == null || matKhau == null) return Optional.empty();
-        TaiKhoan tk = taiKhoanRepo.findByTenDangNhapIgnoreCase(tenDangNhap.trim()).orElse(null);
+        TaiKhoan tk = taiKhoanGateway.findByTenDangNhapIgnoreCaseHeThong(tenDangNhap.trim()).orElse(null);
         if (tk == null || !tk.isHoatDong() || !encoder.matches(matKhau, tk.getMatKhau())) {
             return Optional.empty();
         }
@@ -69,37 +69,42 @@ public class TaiKhoanService {
 
     @YeuCauQuyen(ghi = TaiKhoan.class)
     public TaiKhoan dangKy(TaiKhoanForm f) {
-        return dangKyVoiMaVaiTro(f.getTenDangNhap(), f.getHoTen(), f.getMatKhau(),
-                f.getVaiTro() == null ? null : f.getVaiTro().name());
+        return tao(new DangKyRequest(f.getTenDangNhap(), f.getHoTen(), f.getMatKhau(),
+                f.getVaiTro() == null ? null : f.getVaiTro().name())).taiKhoan();
     }
 
     @YeuCauQuyen(ghi = TaiKhoan.class)
-    public TaiKhoan dangKyVoiMaVaiTro(String tenDangNhap, String hoTen, String matKhau, String maVaiTro) {
-        String ten = KiemTra.chuanHoa(tenDangNhap);
-        String hoTenChuan = KiemTra.chuanHoa(hoTen);
-        String maVt = KiemTra.chuanHoa(maVaiTro);
-        KiemTra kt = new KiemTra()
-                .batBuoc("tenDangNhap", ten, "tên đăng nhập")
-                .batBuoc("hoTen", hoTenChuan, "họ tên")
-                .toiDa(TaiKhoan.class, "hoTen", hoTenChuan, "Họ tên")
-                .batBuoc("matKhau", matKhau, "mật khẩu")
-                .batBuoc("vaiTro", maVt, "vai trò");
+    public TaiKhoanDto dangKyVoiMaVaiTro(DangKyRequest f) {
+        KetQuaDangKy kq = tao(f);
+        TaiKhoan tk = kq.taiKhoan();
+        return new TaiKhoanDto(tk.getId(), tk.getTenDangNhap(), tk.getHoTen(), tk.getMaVaiTro(),
+                kq.tenVaiTro(), tk.isHoatDong(), tk.getSoDienThoai());
+    }
+
+    private record KetQuaDangKy(TaiKhoan taiKhoan, String tenVaiTro) {}
+
+    private KetQuaDangKy tao(DangKyRequest f) {
+        String ten = KiemTra.chuanHoa(f.tenDangNhap());
+        String hoTenChuan = KiemTra.chuanHoa(f.hoTen());
+        String matKhau = f.matKhau();
+        String maVt = KiemTra.chuanHoa(f.vaiTro());
+        KiemTra kt = KiemTra.tu(f);
         if (!kt.coLoi("tenDangNhap")) {
-            kt.neu(!ten.matches("[A-Za-z0-9._-]{3,50}"), "tenDangNhap", "Tên đăng nhập 3–50 ký tự, chỉ gồm chữ không dấu, số, dấu . _ -")
-              .neu(db.doc(TaiKhoan.class, () -> taiKhoanRepo.existsByTenDangNhapIgnoreCase(ten)), "tenDangNhap", "Tên đăng nhập đã tồn tại");
+            kt.neu(!ten.matches("[A-Za-z0-9._-]{3,}"), "tenDangNhap", "Tên đăng nhập tối thiểu 3 ký tự, chỉ gồm chữ không dấu, số, dấu . _ -")
+              .neu(taiKhoanGateway.existsByTenDangNhapIgnoreCase(ten), "tenDangNhap", "Tên đăng nhập đã tồn tại");
         }
         if (!kt.coLoi("matKhau")) {
             kt.neu(!doDaiHopLe(matKhau), "matKhau", THONG_BAO_DO_DAI);
         }
         VaiTroEntity vt = null;
         if (!kt.coLoi("vaiTro")) {
-            vt = db.doc(VaiTroEntity.class, () -> vaiTroRepo.findByMaVaiTroIgnoreCase(maVt)).orElse(null);
+            vt = vaiTroGateway.findByMaVaiTroIgnoreCase(maVt).orElse(null);
             kt.neu(vt == null, "vaiTro", "Vai trò không tồn tại");
         }
         kt.nemNeuCoLoi();
-        String maVaiTroChuan = vt.getMaVaiTro();
-        return db.ghi(TaiKhoan.class, () -> taiKhoanRepo.save(
-                new TaiKhoan(ten.toLowerCase(), encoder.encode(matKhau), hoTen.trim(), maVaiTroChuan)));
+        TaiKhoan tk = taiKhoanGateway.save(
+                new TaiKhoan(ten.toLowerCase(Locale.ROOT), encoder.encode(matKhau), hoTenChuan, vt.getMaVaiTro()));
+        return new KetQuaDangKy(tk, vt.getTenVaiTro());
     }
 
     @YeuCauQuyen(ghiXuat = TaiKhoan.class)
@@ -107,7 +112,7 @@ public class TaiKhoanService {
         TaiKhoan tk = lay(id);
         String maVt = KiemTra.chuanHoa(maVaiTro);
         if (maVt == null) throw new NghiepVuException("vaiTro", "Chưa chọn vai trò");
-        VaiTroEntity vt = db.doc(VaiTroEntity.class, () -> vaiTroRepo.findByMaVaiTroIgnoreCase(maVt))
+        VaiTroEntity vt = vaiTroGateway.findByMaVaiTroIgnoreCase(maVt)
                 .orElseThrow(() -> new NghiepVuException("vaiTro", "Vai trò không tồn tại"));
         if (tk.getTenDangNhap().equalsIgnoreCase(tenAdminGoc) && !VaiTro.QUAN_TRI.name().equalsIgnoreCase(vt.getMaVaiTro())) {
             throw new NghiepVuException("vaiTro", "Tài khoản quản trị tối cao luôn giữ vai trò QUAN_TRI (*:rwe)");

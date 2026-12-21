@@ -2,6 +2,7 @@ package vn.edu.hust.bluemoon.thuphi.dto;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import vn.edu.hust.bluemoon.thuphi.entity.KhoanPhaiThu;
 import vn.edu.hust.bluemoon.thuphi.entity.TrangThaiPhaiThu;
 
 /** CQRS Read DTO cho bảng khoan_phai_thu — đọc thẳng từ SQL, không nạp JPA Entity vào Hibernate Session. */
@@ -17,7 +18,7 @@ public record PhaiThuDto(
                       TrangThaiPhaiThu trangThai, String lyDoChuaLap) {
         this(id, kyThuId, nam, thang, hanNop, maKhoanThu, tenKhoanThu, hoId, maHo, maCanHo, nguoiDaiDien,
                 dienTich, soPhaiThu, soDaThu,
-                soPhaiThu == null ? null : soPhaiThu.subtract(soDaThu),
+                KhoanPhaiThu.conThieu(soPhaiThu, soDaThu),
                 trangThai.name(), lyDoChuaLap);
     }
 }

@@ -5,6 +5,9 @@ Tài liệu ghi lại các quy tắc kỹ thuật cốt lõi được rút ra tr
 ---
 
 ## 1. Truy cập CSDL, Phân quyền & Chống đi lách
+- Chỉ các lớp trong `gateway/` của từng domain được gọi Repository. Controller nhận request và định dạng response. Service điều phối giao dịch và nghiệp vụ, gọi gateway theo kiểu dữ liệu, không phụ thuộc trực tiếp JPA, JDBC hay HTTP.
+- Các truy vấn hạ tầng được gọi trong phạm vi `@DocHeThong`. Repository JDBC phải khai báo `@BangJdbc` để kiểm tra đúng bảng và quyền ghi. `DbGateway.ghiNhatKy` chỉ thêm một bản ghi gắn với phiên và giao dịch hiện tại.
+- `KienTrucTest` dùng `jdeps` trong JDK để rà chiều phụ thuộc khi chạy test.
 - **Mọi lệnh truy cập DB nghiệp vụ phải đi qua `DbGateway`** (`db.doc`, `db.ghi`, `db.thucThi`, `db.docCaNhan`, `db.ghiCaNhan`) đúng Entity (`CanHo.class`, `Ho.class`, … — tự lấy tên bảng từ `@Table(name = "...")` qua `BangEntity`, không lặp enum/map thủ công) và đúng mức đọc/ghi (`HanhDongDb`).
 - **Khai báo phân quyền an toàn lúc biên dịch bằng `@YeuCauQuyen`** (`@YeuCauQuyen(ghi = CanHo.class)`, `@YeuCauQuyen(xuat = {LanNop.class, DongGop.class})`, …) — không viết chuỗi `"can_ho:w"` rời rạc trong `@PreAuthorize`.
 - **Luôn tạo backup snapshot trước khi sửa code lớn** (tag `backup/<mô-tả>-<timestamp>` chụp toàn bộ trạng thái hiện tại trước khi thay đổi).
@@ -31,11 +34,11 @@ Tài liệu ghi lại các quy tắc kỹ thuật cốt lõi được rút ra tr
 - **Idempotency (`maPhien`) luôn phải khớp ngữ cảnh:** Khi tìm thấy `maPhien` đã lưu, bắt buộc đối chiếu khớp đầy đủ (`khoanPhaiThuId` / `dotId` + `hoId`, `soTien`, người nộp, ghi chú, người thu). Khớp mới trả `ghiTrung = true`; lệch trả **`409 Conflict`**.
 - **Chứng từ tài chính phải bất biến (Snapshot):** Mọi thông tin in trên biên lai (`chuHo`, `tenNguoiThu`, `soTien`, `donGia`, `dienTich`) phải chụp cứng tại thời điểm phát sinh — không `JOIN` sống về bảng danh mục có thể bị sửa sau này.
 - **Tranh chấp DB không được lọt ra 500:** Khóa bi quan (`@Lock(PESSIMISTIC_WRITE)`) kèm `lock.timeout = 3000ms` và `@Version phienBan`; mọi xung đột khóa hoặc trùng `UNIQUE` đồng thời (`SQLState 23505` / MySQL `1062`) phải trả **`409 Conflict`**.
-- **Không khóa rộng 1 dòng nóng không cần thiết:** Khi ràng buộc `UNIQUE(ma_phien)` đã đủ chống ghi trùng (như `DongGopService.ghi`), dùng `TransactionTemplate` + bắt `DataIntegrityViolationException` thay vì khóa cả dòng cha `dot_dong_gop`.
+- **Không khóa rộng 1 dòng nóng không cần thiết:** Khi ràng buộc `UNIQUE(ma_phien)` đã đủ chống ghi trùng (như `DongGopService.ghi`), dùng `DbGateway.ghiNguyenTu` + bắt `DataIntegrityViolationException` thay vì khóa cả dòng cha `dot_dong_gop`.
 
 ## 5. Validation, Xử lý lỗi & Dữ liệu lịch sử
 - **1 nguồn chuẩn duy nhất (Single Source of Truth):**
-  - Mọi cột `VARCHAR(N)` / `DECIMAL(p,s)` trong Flyway phải có annotation `@ToiDaTrim(max = N)` / `@Digits` / `@SoDienThoaiHopLe` / `@NgayHopLe` trên **100% các Form/Request DTO** và gọi `KiemTra.tu(form, ...)` — không viết tay rải rác, không chừa bất kỳ form nào.
+  - Mọi cột `VARCHAR(N)` / `DECIMAL(p,s)` trong Flyway phải có annotation `@ToiDaTrim(entity = ..., field = ...)` / `@Digits` / `@SoDienThoaiHopLe` / `@NgayHopLe` trên **100% các Form/Request DTO** và gọi `KiemTra.tu(form, ...)` — không viết tay rải rác, không chừa bất kỳ form nào.
   - Biên cho phép lúc **ghi** phải $\le$ biên mà các hàm **đọc/in** (`SoTien.bangChu`) xử lý được.
   - Luôn tái sử dụng helper có sẵn (`MaGiaoDich`, `KiemTra`), không tự nối chuỗi lại.
 - **`@RestControllerAdvice` toàn cục (không giới hạn `basePackages`):** Đảm bảo cả lỗi 404/405 ở tầng routing lẫn 400/409/500 đều trả JSON chuẩn `{"thongBao": ...}`.
@@ -54,11 +57,11 @@ Giữ tên package chuẩn Java (không gắn tiền tố số). Khi đọc ho�
    - `cauhinh/db/`: `BangEntity`, `HanhDongDb`, `DbGateway`, `DocHeThong`, `BaoVeTruyCapDbAspect`.
    - `cauhinh/baomat/`: `SecurityConfig`, `JwtService`, `JwtAuthFilter`, `BoKiemTraQuyen`, `QuyenChuoi`.
    - `cauhinh/cache/`: `CacheConfig`, `RedisCacheConfig`, `TuDongXoaCacheAspect`.
-3. **`taikhoan/`** & **`cudan/`**: Các domain lõi (cùng bậc, mỗi domain gồm `entity/` → `dto/` → `repo/` → `service/`).
-4. **`thuphi/`**: Domain nghiệp vụ thu phí (phụ thuộc vào `cudan` và `taikhoan`, gồm `entity/` → `dto/` → `repo/` → `service/`).
+3. **`taikhoan/`** & **`cudan/`**: Các domain lõi (cùng bậc, mỗi domain gồm `entity/` → `dto/` → `repo/` → `gateway/` → `service/`).
+4. **`thuphi/`**: Domain nghiệp vụ thu phí (phụ thuộc vào `cudan` và `taikhoan`, gồm `entity/` → `dto/` → `repo/` → `gateway/` → `service/`).
 5. **`api/`**: REST Controllers chia theo mảng (`ApiExceptionHandler`, `HeThongApiController`, `TongQuanCacheService` ở gốc):
    - `api/cudan/`, `api/thuphi/`, `api/taikhoan/`, `api/live/` (SSE + Redis Pub/Sub).
 6. **`khoitao/`**: `DuLieuMau` (seed dữ liệu mẫu lúc khởi động, nằm ở tầng ngoài cùng để không tạo vòng lặp với `chung/`).
 
-Trong mỗi domain (`cudan/`, `taikhoan/`, `thuphi/`), 4 tầng con phụ thuộc **1 chiều**:
-`entity/` → `dto/` → `repo/` → `service/` (không để wildcard import dư kéo ngược chiều).
+Trong mỗi domain (`cudan/`, `taikhoan/`, `thuphi/`), 5 tầng con phụ thuộc **1 chiều**:
+`entity/` → `dto/` → `repo/` → `gateway/` → `service/` (không để wildcard import dư kéo ngược chiều).

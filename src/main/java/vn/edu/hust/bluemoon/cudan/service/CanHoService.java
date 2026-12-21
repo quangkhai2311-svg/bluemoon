@@ -1,7 +1,5 @@
 package vn.edu.hust.bluemoon.cudan.service;
 
-
-import java.math.BigDecimal;
 import java.util.List;
 import java.util.Objects;
 import org.springframework.data.domain.Pageable;
@@ -15,41 +13,40 @@ import vn.edu.hust.bluemoon.chung.NghiepVuException;
 import vn.edu.hust.bluemoon.cudan.dto.CanHoDto;
 import vn.edu.hust.bluemoon.cudan.dto.CanHoForm;
 import vn.edu.hust.bluemoon.cudan.entity.CanHo;
-import vn.edu.hust.bluemoon.cudan.repo.CanHoRepository;
-import vn.edu.hust.bluemoon.cauhinh.baomat.YeuCauQuyen;
+import vn.edu.hust.bluemoon.cudan.gateway.CanHoGateway;
 
 /** US-001: danh mục căn hộ kèm diện tích. */
 @Service
 @Transactional
 public class CanHoService {
 
-    private final CanHoRepository canHoRepo;
+    private final CanHoGateway canHoGateway;
     private final DbGateway db;
 
-    public CanHoService(CanHoRepository canHoRepo, DbGateway db) {
-        this.canHoRepo = canHoRepo;
+    public CanHoService(CanHoGateway canHoGateway, DbGateway db) {
+        this.canHoGateway = canHoGateway;
         this.db = db;
     }
 
     @Transactional(readOnly = true)
     public List<CanHoDto> dsDto(Pageable pageable) {
-        return db.doc(CanHo.class, () -> canHoRepo.dsDto(pageable));
+        return canHoGateway.dsDto(pageable);
     }
 
     @Transactional(readOnly = true)
     public CanHoDto layDto(Long id) {
-        return db.doc(CanHo.class, () -> canHoRepo.layDto(id))
+        return canHoGateway.layDto(id)
                 .orElseThrow(() -> new KhongTimThayException("Không tìm thấy căn hộ"));
     }
 
     @Transactional(readOnly = true)
     public List<CanHo> danhSach() {
-        return db.doc(CanHo.class, canHoRepo::findAllByOrderByMaCanHoAsc);
+        return canHoGateway.findAllByOrderByMaCanHoAsc();
     }
 
     @Transactional(readOnly = true)
     public CanHo lay(Long id) {
-        return db.doc(CanHo.class, () -> canHoRepo.findById(id))
+        return canHoGateway.findById(id)
                 .orElseThrow(() -> new KhongTimThayException("Không tìm thấy căn hộ"));
     }
 
@@ -57,9 +54,9 @@ public class CanHoService {
     public CanHo tao(CanHoForm f) {
         String ma = KiemTra.chuanHoa(f.getMaCanHo());
         KiemTra kt = KiemTra.tu(f, KiemTra.TaoMoi.class);
-        if (!kt.coLoi("maCanHo")) kt.neu(db.doc(CanHo.class, () -> canHoRepo.existsByMaCanHoIgnoreCase(ma)), "maCanHo", "Mã căn hộ đã tồn tại");
+        if (!kt.coLoi("maCanHo")) kt.neu(canHoGateway.existsByMaCanHoIgnoreCase(ma), "maCanHo", "Mã căn hộ đã tồn tại");
         kt.nemNeuCoLoi();
-        return db.ghi(CanHo.class, () -> canHoRepo.save(new CanHo(ma.toUpperCase(), f.getTang(), f.getDienTich(), KiemTra.chuanHoa(f.getGhiChu()))));
+        return canHoGateway.save(new CanHo(ma.toUpperCase(), f.getTang(), f.getDienTich(), KiemTra.chuanHoa(f.getGhiChu())));
     }
 
     /**

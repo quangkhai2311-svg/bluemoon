@@ -11,6 +11,7 @@ import vn.edu.hust.bluemoon.api.live.HanhDongLive;
 import vn.edu.hust.bluemoon.api.live.LiveService;
 import vn.edu.hust.bluemoon.chung.PhanTrang;
 import vn.edu.hust.bluemoon.thuphi.dto.DotDongGopForm;
+import vn.edu.hust.bluemoon.thuphi.dto.DotDto;
 import vn.edu.hust.bluemoon.thuphi.dto.KetQuaLapKy;
 import vn.edu.hust.bluemoon.thuphi.dto.KhoanThuForm;
 import vn.edu.hust.bluemoon.thuphi.dto.KyThuForm;
@@ -127,14 +128,6 @@ public class KhoanThuApiController {
                     ky.getKhoanThu().getTenKhoanThu(), ky.getNam(), ky.getThang(),
                     ky.getCachTinh().name(), ky.getDonGia(), ky.getHanNop(), ky.getNguoiLap(), ky.getThoiDiemLap(),
                     ky.isDaChot(), ky.getNguoiChot(), ky.getThoiDiemChot());
-        }
-    }
-
-    public record DotDto(Long id, Long khoanThuId, String maKhoanThu, String tenKhoanThu, String tenDot,
-                         LocalDate ngayBatDau, LocalDate ngayKetThuc, String nguoiMo) {
-        static DotDto tu(DotDongGop d) {
-            return new DotDto(d.getId(), d.getKhoanThu().getId(), d.getKhoanThu().getMaKhoanThu(),
-                    d.getKhoanThu().getTenKhoanThu(), d.getTenDot(), d.getNgayBatDau(), d.getNgayKetThuc(), d.getNguoiMo());
         }
     }
 

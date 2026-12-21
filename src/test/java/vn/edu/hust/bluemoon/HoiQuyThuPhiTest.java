@@ -27,7 +27,7 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import vn.edu.hust.bluemoon.thuphi.dto.DongGopForm;
 import vn.edu.hust.bluemoon.thuphi.dto.DotDongGopForm;
-import vn.edu.hust.bluemoon.thuphi.dto.MaGiaoDich;
+import vn.edu.hust.bluemoon.chung.MaGiaoDich;
 import vn.edu.hust.bluemoon.thuphi.dto.NopTienForm;
 import vn.edu.hust.bluemoon.thuphi.entity.CachTinh;
 import vn.edu.hust.bluemoon.thuphi.entity.LoaiKhoanThu;
@@ -122,6 +122,11 @@ class HoiQuyThuPhiTest {
         long phieu = gui("/nop-tien", f, 201).get("lanNop").get("id").asLong();
         f.setSoTien("100000");
         assertThat(gui("/nop-tien", f, 201).get("ghiTrung").asBoolean()).isTrue();
+        f.setHinhThuc("KHONG_HOP_LE");
+        assertThat(gui("/nop-tien", f, 400).get("loi").has("hinhThuc")).isTrue();
+        f.setHinhThuc("CHUYEN_KHOAN");
+        gui("/nop-tien", f, 409);
+        f.setHinhThuc("TIEN_MAT");
         f.setSoTien("200000");
         gui("/nop-tien", f, 409);
         f.setSoTien("100000");
@@ -175,6 +180,11 @@ class HoiQuyThuPhiTest {
         f.setSoTien("90000");
         long phieu = gui("/dong-gop", f, 201).get("dongGop").get("id").asLong();
         assertThat(gui("/dong-gop", f, 201).get("ghiTrung").asBoolean()).isTrue();
+        f.setHinhThuc("KHONG_HOP_LE");
+        assertThat(gui("/dong-gop", f, 400).get("loi").has("hinhThuc")).isTrue();
+        f.setHinhThuc("CHUYEN_KHOAN");
+        gui("/dong-gop", f, 409);
+        f.setHinhThuc("TIEN_MAT");
         f.setHoId(2L);
         gui("/dong-gop", f, 409);
         f.setHoId(1L);
@@ -185,5 +195,25 @@ class HoiQuyThuPhiTest {
         var xn = gui("/xac-nhan/dong-gop/" + phieu, null, 200);
         assertThat(xn.get("chuHo").asText()).isEqualTo("Chủ hộ 1");
         assertThat(xn.get("maGiaoDich").asText()).isEqualTo(MaGiaoDich.dongGop(phieu));
+    }
+
+    @Test
+    void xuatCongNoQuaNhieuLoKhongMatKhoanCungHo() throws Exception {
+        taoHo(201);
+        var thang = ThuPhiTest.thang(12, 2026);
+        gui(taoPhi("7000"), thang, 201);
+        for (String ma : List.of("PHI2", "PHI3")) {
+            var phi = ThuPhiTest.khoanThu(ma, LoaiKhoanThu.BAT_BUOC, CachTinh.THEO_HO, "20000");
+            long id = gui("/khoan-thu", phi, 201).get("id").asLong();
+            gui("/khoan-thu/" + id + "/ky", thang, 201);
+        }
+        var file = mvc.perform(get("/api/cong-no/xuat?thang=12&nam=2026").header("Authorization", bearer))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsByteArray();
+        var dong = DocExcel.doc(file);
+        assertThat(dong).hasSize(605);
+        for (int i = 0; i < 603; i++) {
+            assertThat(dong.get(i + 1).getFirst()).isEqualTo("H%04d".formatted(i / 3 + 1));
+        }
+        assertThat(new java.math.BigDecimal(dong.getLast().get(8))).isEqualByComparingTo("120600000");
     }
 }

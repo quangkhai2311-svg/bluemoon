@@ -1,6 +1,5 @@
 package vn.edu.hust.bluemoon.thuphi.service;
 
-
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.LocalDate;
@@ -9,6 +8,7 @@ import java.util.List;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
+import vn.edu.hust.bluemoon.cauhinh.baomat.YeuCauQuyen;
 import vn.edu.hust.bluemoon.cauhinh.db.DbGateway;
 import vn.edu.hust.bluemoon.chung.KhongTimThayException;
 import vn.edu.hust.bluemoon.chung.KiemTra;
@@ -20,27 +20,26 @@ import vn.edu.hust.bluemoon.thuphi.entity.DotDongGop;
 import vn.edu.hust.bluemoon.thuphi.entity.KhoanThu;
 import vn.edu.hust.bluemoon.thuphi.entity.KyThu;
 import vn.edu.hust.bluemoon.thuphi.entity.LoaiKhoanThu;
-import vn.edu.hust.bluemoon.thuphi.repo.DotDongGopRepository;
-import vn.edu.hust.bluemoon.thuphi.repo.KhoanThuRepository;
-import vn.edu.hust.bluemoon.thuphi.repo.KyThuRepository;
-import vn.edu.hust.bluemoon.cauhinh.baomat.YeuCauQuyen;
+import vn.edu.hust.bluemoon.thuphi.gateway.DotDongGopGateway;
+import vn.edu.hust.bluemoon.thuphi.gateway.KhoanThuGateway;
+import vn.edu.hust.bluemoon.thuphi.gateway.KyThuGateway;
 
 /** US-008: tạo khoản thu bắt buộc hoặc tự nguyện, mở đợt đóng góp tự nguyện. */
 @Service
 @Transactional
 public class KhoanThuService {
 
-    private final KhoanThuRepository khoanThuRepo;
-    private final DotDongGopRepository dotRepo;
-    private final KyThuRepository kyThuRepo;
+    private final KhoanThuGateway khoanThuGateway;
+    private final DotDongGopGateway dotGateway;
+    private final KyThuGateway kyThuGateway;
     private final DbGateway db;
     private final Clock clock;
 
-    public KhoanThuService(KhoanThuRepository khoanThuRepo, DotDongGopRepository dotRepo,
-                           KyThuRepository kyThuRepo, DbGateway db, Clock clock) {
-        this.khoanThuRepo = khoanThuRepo;
-        this.dotRepo = dotRepo;
-        this.kyThuRepo = kyThuRepo;
+    public KhoanThuService(KhoanThuGateway khoanThuGateway, DotDongGopGateway dotGateway,
+                           KyThuGateway kyThuGateway, DbGateway db, Clock clock) {
+        this.khoanThuGateway = khoanThuGateway;
+        this.dotGateway = dotGateway;
+        this.kyThuGateway = kyThuGateway;
         this.db = db;
         this.clock = clock;
     }
@@ -51,7 +50,7 @@ public class KhoanThuService {
     public ChiTietKhoanThu chiTiet(Long id) {
         KhoanThu k = lay(id);
         List<KyThu> dsKy = k.isBatBuoc()
-                ? db.doc(KyThu.class, () -> kyThuRepo.findByKhoanThuIdOrderByNamDescThangDesc(id))
+                ? kyThuGateway.findByKhoanThuIdOrderByNamDescThangDesc(id)
                 : List.of();
         List<DotDongGop> dsDot = k.isBatBuoc() ? List.of() : dsDot(id);
         return new ChiTietKhoanThu(k, dsKy, dsDot);
@@ -59,12 +58,12 @@ public class KhoanThuService {
 
     @Transactional(readOnly = true)
     public List<KhoanThu> danhSach() {
-        return db.doc(KhoanThu.class, khoanThuRepo::findAllByOrderByLoaiAscMaKhoanThuAsc);
+        return khoanThuGateway.findAllByOrderByLoaiAscMaKhoanThuAsc();
     }
 
     @Transactional(readOnly = true)
     public KhoanThu lay(Long id) {
-        return db.doc(KhoanThu.class, () -> khoanThuRepo.findById(id))
+        return khoanThuGateway.findById(id)
                 .orElseThrow(() -> new KhongTimThayException("Không tìm thấy khoản thu"));
     }
 
@@ -76,7 +75,7 @@ public class KhoanThuService {
 
     @Transactional(readOnly = true)
     public List<DotDongGop> dsDot(Long khoanThuId) {
-        return db.doc(DotDongGop.class, () -> dotRepo.findByKhoanThuIdOrderByNgayBatDauDescIdDesc(khoanThuId));
+        return dotGateway.findByKhoanThuIdOrderByNgayBatDauDescIdDesc(khoanThuId);
     }
 
     @YeuCauQuyen(ghi = KhoanThu.class)
@@ -89,7 +88,7 @@ public class KhoanThuService {
 
         KiemTra kt = KiemTra.tu(f);
         if (!kt.coLoi("maKhoanThu")) {
-            kt.neu(db.doc(KhoanThu.class, () -> khoanThuRepo.existsByMaKhoanThuIgnoreCase(ma)), "maKhoanThu", "Mã khoản thu đã tồn tại");
+            kt.neu(khoanThuGateway.existsByMaKhoanThuIgnoreCase(ma), "maKhoanThu", "Mã khoản thu đã tồn tại");
         }
         kt.decimal("donGia", donGia, SoTien.TOI_DA, 0, "Đơn giá");
         if (batBuoc) {
@@ -101,8 +100,8 @@ public class KhoanThuService {
               .neu(batBuoc && donGia != null && donGia.signum() == 0, "donGia", "Đơn giá khoản bắt buộc phải lớn hơn 0");
         }
         kt.nemNeuCoLoi();
-        return db.ghi(KhoanThu.class, () -> khoanThuRepo.save(new KhoanThu(ma.toUpperCase(), ten, f.getLoai(), batBuoc ? f.getCachTinh() : null,
-                donGia, KiemTra.chuanHoa(f.getGhiChu()), nguoiTao, LocalDateTime.now(clock))));
+        return khoanThuGateway.save(new KhoanThu(ma.toUpperCase(), ten, f.getLoai(), batBuoc ? f.getCachTinh() : null,
+                donGia, KiemTra.chuanHoa(f.getGhiChu()), nguoiTao, LocalDateTime.now(clock)));
     }
 
     /** US-008 AC4: chỉ khoản tự nguyện mới mở đợt; ngày kết thúc không trước ngày bắt đầu. */
@@ -116,6 +115,6 @@ public class KhoanThuService {
                 .neu(k.isBatBuoc(), "tenDot", "Khoản bắt buộc thu theo kỳ, không mở đợt đóng góp");
         if (bd != null && kt2 != null) kt.neu(kt2.isBefore(bd), "ngayKetThuc", "Ngày kết thúc phải từ ngày bắt đầu trở đi");
         kt.nemNeuCoLoi();
-        return db.ghi(DotDongGop.class, () -> dotRepo.save(new DotDongGop(k, ten, bd, kt2, nguoiMo)));
+        return dotGateway.save(new DotDongGop(k, ten, bd, kt2, nguoiMo));
     }
 }

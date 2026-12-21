@@ -1,10 +1,9 @@
 package vn.edu.hust.bluemoon.thuphi.entity;
 
-
 import jakarta.persistence.*;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
-import vn.edu.hust.bluemoon.thuphi.dto.MaGiaoDich;
+import vn.edu.hust.bluemoon.chung.MaGiaoDich;
 import vn.edu.hust.bluemoon.chung.ThucThe;
 
 /**

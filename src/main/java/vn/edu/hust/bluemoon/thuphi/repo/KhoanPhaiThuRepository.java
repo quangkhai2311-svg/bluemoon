@@ -1,7 +1,5 @@
 package vn.edu.hust.bluemoon.thuphi.repo;
 
-
-import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.Collection;
 import java.util.List;
@@ -12,6 +10,7 @@ import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import vn.edu.hust.bluemoon.thuphi.dto.PhaiThuDto;
+import vn.edu.hust.bluemoon.thuphi.dto.TongHopConThieu;
 import vn.edu.hust.bluemoon.thuphi.entity.KhoanPhaiThu;
 import vn.edu.hust.bluemoon.thuphi.entity.TrangThaiPhaiThu;
 
@@ -70,37 +69,38 @@ public interface KhoanPhaiThuRepository extends JpaRepository<KhoanPhaiThu, Long
             where h.id = :hoId order by ky.nam desc, ky.thang desc, kt.maKhoanThu""")
     List<PhaiThuDto> dsDtoCuaHo(Long hoId);
 
-    @Query("""
+    String LOC_CON_THIEU = """
+            where ky.nam = :nam and ky.thang = :thang and (:khoanThuId is null or kt.id = :khoanThuId)
+              and (:hanTruoc is null or ky.hanNop < :hanTruoc)
+              and k.trangThai = vn.edu.hust.bluemoon.thuphi.entity.TrangThaiPhaiThu.DA_LAP
+              and k.soDaThu < k.soPhaiThu
+            """;
+    String DS_CON_THIEU = """
             select new vn.edu.hust.bluemoon.thuphi.dto.PhaiThuDto(
                 k.id, ky.id, ky.nam, ky.thang, ky.hanNop, kt.maKhoanThu, kt.tenKhoanThu,
                 h.id, h.maHo, c.maCanHo, h.nguoiDaiDien,
                 k.dienTich, k.soPhaiThu, k.soDaThu, k.trangThai, k.lyDo)
             from KhoanPhaiThu k join k.ho h join h.canHo c join k.kyThu ky join ky.khoanThu kt
-            where ky.nam = :nam and ky.thang = :thang and (:khoanThuId is null or kt.id = :khoanThuId)
-              and (:hanTruoc is null or ky.hanNop < :hanTruoc)
-              and k.trangThai = vn.edu.hust.bluemoon.thuphi.entity.TrangThaiPhaiThu.DA_LAP and k.soDaThu < k.soPhaiThu
-            order by h.maHo, kt.maKhoanThu""")
+            """ + LOC_CON_THIEU;
+    String THU_TU = " order by h.maHo, kt.maKhoanThu";
+
+    @Query(DS_CON_THIEU + THU_TU)
     List<PhaiThuDto> conThieuDto(int nam, int thang, Long khoanThuId, LocalDate hanTruoc);
 
-    @Query("""
-            select new vn.edu.hust.bluemoon.thuphi.dto.PhaiThuDto(
-                k.id, ky.id, ky.nam, ky.thang, ky.hanNop, kt.maKhoanThu, kt.tenKhoanThu,
-                h.id, h.maHo, c.maCanHo, h.nguoiDaiDien,
-                k.dienTich, k.soPhaiThu, k.soDaThu, k.trangThai, k.lyDo)
-            from KhoanPhaiThu k join k.ho h join h.canHo c join k.kyThu ky join ky.khoanThu kt
-            where ky.nam = :nam and ky.thang = :thang and (:khoanThuId is null or kt.id = :khoanThuId)
-              and (:hanTruoc is null or ky.hanNop < :hanTruoc)
-              and k.trangThai = vn.edu.hust.bluemoon.thuphi.entity.TrangThaiPhaiThu.DA_LAP and k.soDaThu < k.soPhaiThu
-            order by h.maHo, kt.maKhoanThu""")
+    @Query(DS_CON_THIEU + THU_TU)
     Slice<PhaiThuDto> conThieuDto(int nam, int thang, Long khoanThuId, LocalDate hanTruoc, Pageable pageable);
 
+    @Query(DS_CON_THIEU + """
+            and (:maHo is null or h.maHo > :maHo or (h.maHo = :maHo and kt.maKhoanThu > :maKhoan))
+            """ + THU_TU)
+    List<PhaiThuDto> loConThieu(int nam, int thang, Long khoanThuId, LocalDate hanTruoc,
+                                String maHo, String maKhoan, Pageable pageable);
+
     @Query("""
-            select new vn.edu.hust.bluemoon.thuphi.repo.KhoanPhaiThuRepository$TongHopConThieu(
+            select new vn.edu.hust.bluemoon.thuphi.dto.TongHopConThieu(
                 count(distinct k.ho.id), coalesce(sum(k.soPhaiThu - k.soDaThu), 0))
-            from KhoanPhaiThu k
-            where k.kyThu.nam = :nam and k.kyThu.thang = :thang and (:khoanThuId is null or k.kyThu.khoanThu.id = :khoanThuId)
-              and (:hanTruoc is null or k.kyThu.hanNop < :hanTruoc)
-              and k.trangThai = vn.edu.hust.bluemoon.thuphi.entity.TrangThaiPhaiThu.DA_LAP and k.soDaThu < k.soPhaiThu""")
+            from KhoanPhaiThu k join k.kyThu ky join ky.khoanThu kt
+            """ + LOC_CON_THIEU)
     TongHopConThieu tongHopConThieu(int nam, int thang, Long khoanThuId, LocalDate hanTruoc);
 
     @Query("""
@@ -109,5 +109,4 @@ public interface KhoanPhaiThuRepository extends JpaRepository<KhoanPhaiThu, Long
             order by kt.maKhoanThu""")
     List<KhoanPhaiThu> cuaHoTrongKy(Long hoId, int nam, int thang);
 
-    record TongHopConThieu(long soHo, BigDecimal tongConThieu) {}
 }

@@ -1,10 +1,9 @@
 package vn.edu.hust.bluemoon.thuphi.entity;
 
-
 import jakarta.persistence.*;
 import java.math.BigDecimal;
-import vn.edu.hust.bluemoon.cudan.entity.Ho;
 import vn.edu.hust.bluemoon.chung.ThucThe;
+import vn.edu.hust.bluemoon.cudan.entity.Ho;
 
 /**
  * Số một hộ phải nộp trong một kỳ. Mỗi hộ chỉ có một dòng trong mỗi kỳ (US-009 AC2).
@@ -69,7 +68,15 @@ public class KhoanPhaiThu implements ThucThe {
 
     /** Null khi chưa lập được. */
     public BigDecimal getSoConThieu() {
-        return soPhaiThu == null ? null : soPhaiThu.subtract(soDaThu);
+        return conThieu(soPhaiThu, soDaThu);
+    }
+
+    public static BigDecimal conThieu(BigDecimal phaiThu, BigDecimal daThu) {
+        return phaiThu == null ? null : phaiThu.subtract(daThu);
+    }
+
+    public static boolean quaHan(java.time.LocalDate han, java.time.LocalDate nay, BigDecimal conThieu) {
+        return han != null && nay != null && han.isBefore(nay) && conThieu != null && conThieu.signum() > 0;
     }
 
     public boolean isDaNopDu() {

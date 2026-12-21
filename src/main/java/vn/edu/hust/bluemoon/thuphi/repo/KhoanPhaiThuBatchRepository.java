@@ -4,13 +4,15 @@ import jakarta.persistence.EntityManager;
 import java.util.List;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
-import vn.edu.hust.bluemoon.thuphi.entity.KyThu;
+import vn.edu.hust.bluemoon.cauhinh.db.BangJdbc;
+import vn.edu.hust.bluemoon.thuphi.entity.KhoanPhaiThu;
 
 /**
  * Thao tác ghi lô tốc độ cao và quản lý Persistence Context cho bảng {@code khoan_phai_thu},
  * tách khỏi {@code KyThuService} để tầng Service chỉ chứa logic nghiệp vụ thuần túy.
  */
 @Repository
+@BangJdbc(KhoanPhaiThu.class)
 public class KhoanPhaiThuBatchRepository {
 
     private static final String SQL_THEM_LO = """
@@ -27,17 +29,16 @@ public class KhoanPhaiThuBatchRepository {
         this.entityManager = entityManager;
     }
 
-    public KyThu thamChieuKyThu(Long kyThuId) {
-        return entityManager.getReference(KyThu.class, kyThuId);
-    }
-
-    public void themLo(List<Object[]> dsDong) {
-        if (!dsDong.isEmpty()) {
-            jdbc.batchUpdate(SQL_THEM_LO, dsDong);
+    /** Đồng bộ các dòng cũ trước INSERT JDBC. Kỳ chỉ cần khóa chính, kể cả sau clear(). */
+    public void ghiLo(List<KhoanPhaiThu> moi) {
+        entityManager.flush();
+        if (!moi.isEmpty()) {
+            List<Object[]> dong = moi.stream().map(p -> new Object[]{
+                    p.getKyThu().getId(), p.getHo().getId(), p.getDienTich(), p.getSoPhaiThu(),
+                    p.getTrangThai().name(), p.getLyDo()
+            }).toList();
+            jdbc.batchUpdate(SQL_THEM_LO, dong);
         }
-    }
-
-    public void donBoNhoPhien() {
         entityManager.clear();
     }
 }

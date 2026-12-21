@@ -4,7 +4,6 @@ import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.math.BigDecimal;
 import java.security.Principal;
-import java.time.LocalDateTime;
 import java.util.List;
 import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpHeaders;
@@ -13,23 +12,25 @@ import org.springframework.web.bind.annotation.*;
 import vn.edu.hust.bluemoon.api.live.HanhDongLive;
 import vn.edu.hust.bluemoon.api.live.LiveService;
 import vn.edu.hust.bluemoon.cauhinh.baomat.YeuCauQuyen;
+import vn.edu.hust.bluemoon.chung.MaGiaoDich;
 import vn.edu.hust.bluemoon.chung.PhanTrang;
-import vn.edu.hust.bluemoon.chung.SoTien;
 import vn.edu.hust.bluemoon.chung.XuatExcel;
-import vn.edu.hust.bluemoon.taikhoan.service.TaiKhoanCacheService;
 import vn.edu.hust.bluemoon.thuphi.dto.DieuChinhGiaoDichForm;
 import vn.edu.hust.bluemoon.thuphi.dto.DongGopDto;
 import vn.edu.hust.bluemoon.thuphi.dto.DongGopForm;
+import vn.edu.hust.bluemoon.thuphi.dto.DotDto;
 import vn.edu.hust.bluemoon.thuphi.dto.HuyGiaoDichForm;
 import vn.edu.hust.bluemoon.thuphi.dto.KetQuaDongGop;
 import vn.edu.hust.bluemoon.thuphi.dto.KetQuaGhiNop;
 import vn.edu.hust.bluemoon.thuphi.dto.LanNopDto;
-import vn.edu.hust.bluemoon.thuphi.dto.MaGiaoDich;
 import vn.edu.hust.bluemoon.thuphi.dto.NopTienForm;
 import vn.edu.hust.bluemoon.thuphi.dto.PhaiThuDto;
 import vn.edu.hust.bluemoon.thuphi.entity.DongGop;
-import vn.edu.hust.bluemoon.thuphi.entity.DotDongGop;
 import vn.edu.hust.bluemoon.thuphi.entity.LanNop;
+import vn.edu.hust.bluemoon.thuphi.entity.TrangThaiGiaoDich;
+import vn.edu.hust.bluemoon.thuphi.service.ChungTuService;
+import vn.edu.hust.bluemoon.thuphi.service.ChungTuService.GiayXacNhanDto;
+import vn.edu.hust.bluemoon.thuphi.service.ChungTuService.KetQuaInDto;
 import vn.edu.hust.bluemoon.thuphi.service.DongGopService;
 import vn.edu.hust.bluemoon.thuphi.service.NopTienService;
 
@@ -43,14 +44,14 @@ public class NopTienDongGopApiController {
 
     private final NopTienService nopTienService;
     private final DongGopService dongGopService;
-    private final TaiKhoanCacheService taiKhoanCache;
+    private final ChungTuService chungTuService;
     private final LiveService liveService;
 
     public NopTienDongGopApiController(NopTienService nopTienService, DongGopService dongGopService,
-                                       TaiKhoanCacheService taiKhoanCache, LiveService liveService) {
+                                       ChungTuService chungTuService, LiveService liveService) {
         this.nopTienService = nopTienService;
         this.dongGopService = dongGopService;
-        this.taiKhoanCache = taiKhoanCache;
+        this.chungTuService = chungTuService;
         this.liveService = liveService;
     }
 
@@ -98,14 +99,14 @@ public class NopTienDongGopApiController {
     }
 
     @GetMapping("/dong-gop/dot-dang-mo")
-    public List<KhoanThuApiController.DotDto> dotDangMo() {
-        return dongGopService.dotDangMo().stream().map(KhoanThuApiController.DotDto::tu).toList();
+    public List<DotDto> dotDangMo() {
+        return dongGopService.dotDangMo().stream().map(DotDto::tu).toList();
     }
 
     @GetMapping("/dong-gop/dot/{dotId}")
     public ChiTietDotDto chiTietDot(@PathVariable Long dotId) {
         var ct = dongGopService.chiTietDot(dotId);
-        return new ChiTietDotDto(KhoanThuApiController.DotDto.tu(ct.dot()), ct.tong(), ct.ds());
+        return new ChiTietDotDto(DotDto.tu(ct.dot()), ct.tong(), ct.ds());
     }
 
     @GetMapping("/dong-gop/dot/{dotId}/xuat")
@@ -119,7 +120,7 @@ public class NopTienDongGopApiController {
                 "Hình thức", "Số tiền (đồng)", "Trạng thái", "Ghi chú / Lý do hủy");
         XuatExcel.ghiStream(response.getOutputStream(), "Đóng góp tự nguyện", cot, writer -> {
             for (DongGopDto d : ct.ds()) {
-                boolean daHuy = "DA_HUY".equals(d.trangThai());
+                TrangThaiGiaoDich trangThai = TrangThaiGiaoDich.valueOf(d.trangThai());
                 writer.ghi(List.of(
                         MaGiaoDich.dongGop(d.id()),
                         d.thoiDiem() == null ? "" : d.thoiDiem().toString(),
@@ -127,8 +128,8 @@ public class NopTienDongGopApiController {
                         d.nguoiDong() == null ? "" : d.nguoiDong(),
                         d.tenHinhThuc(),
                         d.soTien(),
-                        daHuy ? "Đã hủy" : "Hợp lệ",
-                        daHuy ? (d.lyDoHuy() == null ? "" : d.lyDoHuy()) : (d.ghiChu() == null ? "" : d.ghiChu())));
+                        trangThai.getTen(),
+                        trangThai == TrangThaiGiaoDich.DA_HUY ? (d.lyDoHuy() == null ? "" : d.lyDoHuy()) : (d.ghiChu() == null ? "" : d.ghiChu())));
             }
             writer.ghi(List.of("Tổng thực thu hợp lệ", "", "", "", "", "", "", ct.tong(), "", ""));
         });
@@ -152,58 +153,30 @@ public class NopTienDongGopApiController {
 
     @GetMapping("/xac-nhan/nop-tien/{id}")
     public GiayXacNhanDto xacNhanNopTien(@PathVariable Long id) {
-        LanNopDto l = nopTienService.layLanNopDto(id);
-        return new GiayXacNhanDto(
-                MaGiaoDich.phieuThu(l.id()), MaGiaoDich.nopTien(l.id()), "PHI_BAT_BUOC",
-                l.maHo(), l.maCanHo(), l.chuHo(),
-                l.tenKhoanThu() + " (Kỳ " + l.thang() + "/" + l.nam() + ")",
-                l.soTien(), SoTien.bangChuTrenPhieu(l.soTien()), l.nguoiNop(),
-                tenNguoiThu(l.tenNguoiThu(), l.nguoiThu()), l.thoiDiem(), l.ghiChu(),
-                l.hinhThuc(), l.tenHinhThuc(), l.trangThai(), l.lyDoHuy(), l.soLanIn(), l.soLanIn() > 1);
+        return chungTuService.xacNhanNopTien(id);
     }
 
     @PostMapping("/xac-nhan/nop-tien/{id}/in")
     public KetQuaInDto inXacNhanNopTien(@PathVariable Long id) {
-        int soLanIn = nopTienService.danhDauDaIn(id);
-        return new KetQuaInDto(soLanIn, soLanIn > 1);
+        return chungTuService.inXacNhanNopTien(id);
     }
 
     @GetMapping("/xac-nhan/dong-gop/{id}")
     public GiayXacNhanDto xacNhanDongGop(@PathVariable Long id) {
-        DongGopDto d = dongGopService.layDongGopDto(id);
-        return new GiayXacNhanDto(
-                MaGiaoDich.phieuDongGop(d.id()), MaGiaoDich.dongGop(d.id()), "DONG_GOP_TU_NGUYEN",
-                d.maHo(), d.maCanHo(), d.chuHo(),
-                d.tenKhoanThu() + " — " + d.tenDot(),
-                d.soTien(), SoTien.bangChuTrenPhieu(d.soTien()), d.nguoiDong(),
-                tenNguoiThu(d.tenNguoiThu(), d.nguoiThu()), d.thoiDiem(), d.ghiChu(),
-                d.hinhThuc(), d.tenHinhThuc(), d.trangThai(), d.lyDoHuy(), d.soLanIn(), d.soLanIn() > 1);
+        return chungTuService.xacNhanDongGop(id);
     }
 
     @PostMapping("/xac-nhan/dong-gop/{id}/in")
     public KetQuaInDto inXacNhanDongGop(@PathVariable Long id) {
-        int soLanIn = dongGopService.danhDauDaIn(id);
-        return new KetQuaInDto(soLanIn, soLanIn > 1);
-    }
-
-    private String tenNguoiThu(String tenDaLuu, String tenDangNhap) {
-        if (tenDaLuu != null) return tenDaLuu;
-        return taiKhoanCache.lay(tenDangNhap).map(TaiKhoanCacheService.ThongTinXacThuc::hoTen).orElse(tenDangNhap);
+        return chungTuService.inXacNhanDongGop(id);
     }
 
     public record HoThuPhiDto(List<PhaiThuDto> phaiThu, List<LanNopDto> lanNop, List<DongGopDto> dongGop) {}
 
     public record KetQuaNopDto(LanNopDto lanNop, boolean ghiTrung) {}
 
-    public record ChiTietDotDto(KhoanThuApiController.DotDto dot, BigDecimal tong, List<DongGopDto> ds) {}
+    public record ChiTietDotDto(DotDto dot, BigDecimal tong, List<DongGopDto> ds) {}
 
     public record KetQuaDongGopDto(DongGopDto dongGop, boolean ghiTrung) {}
 
-    public record KetQuaInDto(int soLanIn, boolean laBanSao) {}
-
-    public record GiayXacNhanDto(String maPhieu, String maGiaoDich, String loai, String maHo, String maCanHo,
-                                 String chuHo, String noiDung, BigDecimal soTien, String soTienBangChu, String nguoiNop,
-                                 String nguoiThu, LocalDateTime thoiDiem, String ghiChu,
-                                 String hinhThuc, String tenHinhThuc, String trangThai, String lyDoHuy,
-                                 int soLanIn, boolean laBanSao) {}
 }

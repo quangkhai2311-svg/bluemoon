@@ -5,6 +5,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 import vn.edu.hust.bluemoon.api.live.HanhDongLive;
 import vn.edu.hust.bluemoon.api.live.LiveService;
+import vn.edu.hust.bluemoon.taikhoan.dto.VaiTroRequest;
 import vn.edu.hust.bluemoon.taikhoan.entity.VaiTroEntity;
 import vn.edu.hust.bluemoon.taikhoan.service.VaiTroService;
 
@@ -40,8 +41,6 @@ public class VaiTroApiController {
         liveService.phat(VaiTroEntity.class, HanhDongLive.SUA);
         return VaiTroDto.tu(vt);
     }
-
-    public record VaiTroRequest(String maVaiTro, String tenVaiTro, String quyenChuoi) {}
 
     public record VaiTroDto(Long id, String maVaiTro, String tenVaiTro, String quyenChuoi, boolean macDinh) {
         static VaiTroDto tu(VaiTroEntity v) {

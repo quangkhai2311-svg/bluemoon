@@ -1,10 +1,12 @@
 package vn.edu.hust.bluemoon.thuphi.dto;
 
+import vn.edu.hust.bluemoon.chung.rangbuoc.NgayHopLe;
 
 public class KyThuForm {
 
     private Integer thang;
     private Integer nam;
+    @NgayHopLe
     private String hanNop;
 
     public Integer getThang() { return thang; }

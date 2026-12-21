@@ -2,6 +2,7 @@ package vn.edu.hust.bluemoon.taikhoan.entity;
 
 import jakarta.persistence.*;
 import java.time.LocalDateTime;
+import vn.edu.hust.bluemoon.chung.BangEntity;
 import vn.edu.hust.bluemoon.chung.ThucThe;
 
 /** Bản ghi nhật ký kiểm toán bất biến (append-only, không có setter). */
@@ -29,6 +30,15 @@ public class NhatKyKiemToan implements ThucThe {
     private String chiTiet;
 
     protected NhatKyKiemToan() {}
+
+    public NhatKyKiemToan(LocalDateTime luc, String nguoi, String hanhDong, String doiTuong, String chiTiet) {
+        this.thoiDiem = luc;
+        this.nguoiThucHien = nguoi;
+        this.hanhDong = hanhDong;
+        this.doiTuong = doiTuong;
+        int max = BangEntity.doDaiCot(NhatKyKiemToan.class, "chiTiet");
+        this.chiTiet = chiTiet != null && chiTiet.length() > max ? chiTiet.substring(0, max) : chiTiet;
+    }
 
     public Long getId() { return id; }
     public LocalDateTime getThoiDiem() { return thoiDiem; }

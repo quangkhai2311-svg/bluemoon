@@ -9,6 +9,8 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import vn.edu.hust.bluemoon.cauhinh.db.DbGateway;
@@ -127,6 +129,9 @@ public class DongGopService {
     }
 
     private KetQuaDongGop kiemTraPhien(DongGop cu, DongGopForm f, String nguoiThu) {
+        if (cu.isDaHuy()) {
+            throw new NghiepVuException("chung", "Phiên đóng góp này đã bị hủy trước đó, hãy mở form mới để ghi lại");
+        }
         BigDecimal soTien = SoTien.doc(KiemTra.chuanHoa(f.getSoTien()));
         HinhThucThanhToan hinhThuc = HinhThucThanhToan.tuChuoi(f.getHinhThuc());
         if (!cu.getDot().getId().equals(f.getDotId()) || !cu.getHo().getId().equals(f.getHoId())
@@ -199,6 +204,17 @@ public class DongGopService {
                     .orElseThrow(() -> new KhongTimThayException("Không tìm thấy lần đóng góp"));
             if (d.isDaHuy()) {
                 throw new NghiepVuException("chung", "Phiếu đóng góp này đã được hủy trước đó");
+            }
+            Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+            boolean laQuanTri = auth != null && auth.getAuthorities().stream()
+                    .anyMatch(a -> "perm:*:w".equals(a.getAuthority()));
+            if (!laQuanTri) {
+                if (!Objects.equals(d.getNguoiThu(), nguoiHuy)) {
+                    throw new NghiepVuException("chung", "Chỉ người lập phiếu hoặc Quản trị viên mới được hủy phiếu đóng góp này");
+                }
+                if (d.getThoiDiem() != null && !d.getThoiDiem().toLocalDate().equals(LocalDate.now(clock))) {
+                    throw new NghiepVuException("chung", "Chỉ được hủy phiếu đóng góp trong ngày lập; phiếu cũ cần Quản trị viên xử lý");
+                }
             }
             d.huy(lyDo, nguoiHuy, LocalDateTime.now(clock));
             nhatKyService.ghi("HUY_DONG_GOP", d.getMaGiaoDich(),

@@ -176,7 +176,13 @@ class NghiepVuMoRongApiTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.daChot").value(false));
 
-        // 8. Sau khi mở chốt, hủy phiếu thành công; Thủ quỹ bị chặn xem /api/nhat-ky (403)
+        // 8. Sau khi mở chốt: Thủ quỹ khác (thuquy2) KHÔNG được hủy phiếu của thuquy (400), còn thuquy hoặc Quản trị viên hủy được
+        UserRequestPostProcessor thuQuyKhac = user("thuquy2").authorities(
+                () -> "perm:ho:r", () -> "perm:khoan_phai_thu:r", () -> "perm:khoan_phai_thu:w",
+                () -> "perm:lan_nop:r", () -> "perm:lan_nop:w");
+        mvc.perform(post("/api/nop-tien/" + lanMoiId + "/huy").with(thuQuyKhac)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"lyDo\":\"Hủy hộ người khác\"}"))
+                .andExpect(status().isBadRequest());
         mvc.perform(post("/api/nop-tien/" + lanMoiId + "/huy").with(thuQuy())
                         .contentType(MediaType.APPLICATION_JSON).content("{\"lyDo\":\"Hủy hợp lệ\"}"))
                 .andExpect(status().isOk())

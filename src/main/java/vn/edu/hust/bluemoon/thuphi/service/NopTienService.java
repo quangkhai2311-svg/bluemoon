@@ -3,17 +3,21 @@ package vn.edu.hust.bluemoon.thuphi.service;
 
 import java.math.BigDecimal;
 import java.time.Clock;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.data.domain.Pageable;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 import vn.edu.hust.bluemoon.cauhinh.baomat.YeuCauQuyen;
 import vn.edu.hust.bluemoon.cauhinh.db.DbGateway;
+import vn.edu.hust.bluemoon.chung.BangEntity;
 import vn.edu.hust.bluemoon.chung.KhongTimThayException;
 import vn.edu.hust.bluemoon.chung.KiemTra;
 import vn.edu.hust.bluemoon.chung.NghiepVuException;
@@ -116,6 +120,9 @@ public class NopTienService {
         HinhThucThanhToan hinhThuc = HinhThucThanhToan.tuChuoi(f.getHinhThuc());
         if (daLuu.isPresent()) {
             LanNop cu = daLuu.get();
+            if (cu.isDaHuy()) {
+                throw new NghiepVuException("chung", "Phiên giao dịch này đã bị hủy trước đó, hãy mở form mới để thu lại");
+            }
             if (!cu.getKhoanPhaiThu().getId().equals(p.getId())
                     || soTien == null || cu.getSoTien().compareTo(soTien) != 0
                     || !Objects.equals(cu.getNguoiNop(), nguoiNop)
@@ -173,6 +180,7 @@ public class NopTienService {
         if (lan.isDaHuy()) {
             throw new NghiepVuException("chung", "Phiếu thu này đã được hủy trước đó");
         }
+        kiemTraQuyenSuaHuyPhieu(lan.getNguoiThu(), lan.getThoiDiem(), nguoiHuy);
         p.huyGhiNhan(lan.getSoTien());
         lan.huy(lyDo, nguoiHuy, LocalDateTime.now(clock));
         nhatKyService.ghi("HUY_LAN_NOP", lan.getMaGiaoDich(),
@@ -217,10 +225,22 @@ public class NopTienService {
         if (cu.isDaHuy()) {
             throw new NghiepVuException("chung", "Phiếu thu đã hủy không thể điều chỉnh");
         }
+        kiemTraQuyenSuaHuyPhieu(cu.getNguoiThu(), cu.getThoiDiem(), nguoiSua);
         HinhThucThanhToan ht = hinhThucMoi != null ? hinhThucMoi : cu.getHinhThuc();
         if (cu.getSoTien().compareTo(soTienMoi) == 0 && cu.getHinhThuc() == ht) {
             throw new NghiepVuException("soTienMoi", "Số tiền mới và hình thức thanh toán giống hệt phiếu cũ");
         }
+
+        // Kiểm tra độ dài sau khi ghép tiền tố theo SSOT BangEntity (tuyệt đối không cắt cụt âm thầm)
+        String tienToLyDo = "Điều chỉnh sang " + SoTien.hienThi(soTienMoi) + " đ: ";
+        String tienToGhiChu = "Điều chỉnh từ " + cu.getMaGiaoDich() + ": ";
+        int maxLyDo = Math.min(
+                BangEntity.doDaiCot(LanNop.class, "lyDoHuy") - tienToLyDo.length(),
+                BangEntity.doDaiCot(LanNop.class, "ghiChu") - tienToGhiChu.length());
+        if (lyDo.length() > maxLyDo) {
+            throw new NghiepVuException("lyDo", "Lý do điều chỉnh tối đa " + maxLyDo + " ký tự");
+        }
+
         BigDecimal sauDieuChinh = p.getSoDaThu().subtract(cu.getSoTien()).add(soTienMoi);
         if (sauDieuChinh.compareTo(p.getSoPhaiThu()) > 0) {
             BigDecimal toiDa = p.getSoPhaiThu().subtract(p.getSoDaThu().subtract(cu.getSoTien()));
@@ -228,21 +248,35 @@ public class NopTienService {
         }
 
         LocalDateTime luc = LocalDateTime.now(clock);
-        String lyDoDayDu = "Điều chỉnh sang " + SoTien.hienThi(soTienMoi) + " đ: " + lyDo;
-        if (lyDoDayDu.length() > 255) lyDoDayDu = lyDoDayDu.substring(0, 255);
-        cu.huy(lyDoDayDu, nguoiSua, luc);
+        cu.huy(tienToLyDo + lyDo, nguoiSua, luc);
         p.huyGhiNhan(cu.getSoTien());
         p.ghiNhan(soTienMoi);
 
         String tenNguoiThu = taiKhoanCache.lay(nguoiSua)
                 .map(TaiKhoanCacheService.ThongTinXacThuc::hoTen).orElse(nguoiSua);
-        String ghiChuTam = "Điều chỉnh từ " + cu.getMaGiaoDich() + ": " + lyDo;
-        String ghiChuMoi = ghiChuTam.length() > 255 ? ghiChuTam.substring(0, 255) : ghiChuTam;
+        String ghiChuMoi = tienToGhiChu + lyDo;
         LanNop moi = db.ghi(LanNop.class, () -> lanNopRepo.saveAndFlush(
                 new LanNop(UUID.randomUUID().toString(), p, soTienMoi, cu.getNguoiNop(), nguoiSua, luc, ghiChuMoi, tenNguoiThu, ht)));
         nhatKyService.ghi("DIEU_CHINH_LAN_NOP", cu.getMaGiaoDich() + "->" + moi.getMaGiaoDich(),
                 SoTien.hienThi(cu.getSoTien()) + " -> " + SoTien.hienThi(soTienMoi) + " đ — Lý do: " + lyDo);
         return layLanNopDto(moi.getId());
+    }
+
+    /** Thủ quỹ thường chỉ được hủy/điều chỉnh phiếu do chính mình lập trong cùng ngày; Quản trị viên được xử lý ngoại lệ. */
+    private void kiemTraQuyenSuaHuyPhieu(String nguoiLapPhieu, LocalDateTime thoiDiemLap, String nguoiThucHien) {
+        if (laQuanTri()) return;
+        if (!Objects.equals(nguoiLapPhieu, nguoiThucHien)) {
+            throw new NghiepVuException("chung", "Chỉ người lập phiếu hoặc Quản trị viên mới được hủy/điều chỉnh phiếu này");
+        }
+        if (thoiDiemLap != null && !thoiDiemLap.toLocalDate().equals(LocalDate.now(clock))) {
+            throw new NghiepVuException("chung", "Chỉ được hủy/điều chỉnh phiếu trong ngày lập; phiếu cũ cần Quản trị viên xử lý");
+        }
+    }
+
+    private static boolean laQuanTri() {
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        return auth != null && auth.getAuthorities().stream()
+                .anyMatch(a -> "perm:*:w".equals(a.getAuthority()));
     }
 
     /** Ghi nhận một lần in giấy xác nhận để đánh dấu "BẢN SAO" từ lần in thứ 2 trở đi. */

@@ -99,6 +99,14 @@ class NghiepVuMoRongTest {
         assertThatThrownBy(() -> nopTienService.huy(lan.getId(), new HuyGiaoDichForm("Hủy lại"), "admin"))
                 .isInstanceOf(NghiepVuException.class);
 
+        // Gửi lại đúng mã phiên của phiếu đã hủy phải bị từ chối (không được báo thành công giả)
+        assertThatThrownBy(() -> nopTienService.ghi(f, "admin"))
+                .isInstanceOf(NghiepVuException.class);
+
+        // Nếu huyGhiNhan làm số đã thu bị âm phải fail-fast IllegalStateException
+        assertThatThrownBy(() -> kyThuService.layPhaiThu(pt.getId()).huyGhiNhan(new java.math.BigDecimal("1000")))
+                .isInstanceOf(IllegalStateException.class);
+
         // Thống kê không cộng phiếu đã hủy
         String homNay = LocalDate.now().toString();
         var tk = thongKeService.thongKe(homNay, homNay);
@@ -228,6 +236,10 @@ class NghiepVuMoRongTest {
 
         // Điều chỉnh vượt phải thu -> bị từ chối
         assertThatThrownBy(() -> nopTienService.dieuChinh(phieuCu.getId(), new DieuChinhGiaoDichForm("500.000", "Vượt"), "admin"))
+                .isInstanceOf(NghiepVuException.class);
+
+        // Lý do điều chỉnh quá dài sau khi ghép tiền tố -> bị từ chối, không cắt cụt âm thầm
+        assertThatThrownBy(() -> nopTienService.dieuChinh(phieuCu.getId(), new DieuChinhGiaoDichForm("250.000", "a".repeat(240)), "admin"))
                 .isInstanceOf(NghiepVuException.class);
 
         // Điều chỉnh hợp lệ 150k -> 250k (hủy mềm phiếu cũ + sinh phiếu mới + cập nhật soDaThu = 250k)

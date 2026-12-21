@@ -94,9 +94,13 @@ public class KhoanPhaiThu implements ThucThe {
         this.soDaThu = this.soDaThu.add(soTien);
     }
 
-    /** Trừ lại số đã thu khi hủy một phiếu thu ghi nhầm (không giảm dưới 0). */
+    /** Trừ lại số đã thu khi hủy một phiếu thu ghi nhầm; fail-fast nếu dữ liệu bị âm để không che giấu lệch sổ. */
     public void huyGhiNhan(BigDecimal soTien) {
         BigDecimal moi = this.soDaThu.subtract(soTien);
-        this.soDaThu = moi.signum() < 0 ? BigDecimal.ZERO : moi;
+        if (moi.signum() < 0) {
+            throw new IllegalStateException(
+                    "Dữ liệu bất thường: số đã thu sau khi hủy bị âm (" + moi + ") tại khoản phải thu #" + id);
+        }
+        this.soDaThu = moi;
     }
 }

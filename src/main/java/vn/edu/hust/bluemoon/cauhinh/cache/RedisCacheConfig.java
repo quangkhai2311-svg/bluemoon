@@ -15,6 +15,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.data.redis.cache.RedisCacheConfiguration;
 import org.springframework.data.redis.cache.RedisCacheManager;
+import org.springframework.data.redis.cache.RedisCacheWriter;
 import org.springframework.data.redis.connection.MessageListener;
 import org.springframework.data.redis.connection.RedisConnectionFactory;
 import org.springframework.data.redis.core.StringRedisTemplate;
@@ -38,12 +39,15 @@ public class RedisCacheConfig {
                 .prefixCacheNameWith("bluemoon:")
                 .disableCachingNullValues()
                 .entryTtl(Duration.ofMinutes(5));
-        RedisCacheManager l2Manager = RedisCacheManager.builder(factory)
+        // Bật immediateWrites() để evict/clear trên L2 hoàn tất đồng bộ trước khi trả về (tránh đọc lại dữ liệu cũ do async write của Spring Data Redis 4)
+        RedisCacheWriter writer = RedisCacheWriter.create(factory, RedisCacheWriter.RedisCacheWriterConfigurer::immediateWrites);
+        RedisCacheManager l2Manager = RedisCacheManager.builder(writer)
                 .cacheDefaults(macDinh)
                 .withInitialCacheConfigurations(Map.of(
                         CacheConfig.TAI_KHOAN_AUTH, macDinh.entryTtl(Duration.ofMinutes(5)),
                         CacheConfig.TONG_QUAN, macDinh.entryTtl(Duration.ofMinutes(2))))
                 .build();
+        l2Manager.initializeCaches();
 
         // L1 Caffeine TTL ngắn có Jitter + Idle TTL; L2 Redis TTL dài
         Map<String, CacheHaiTang> caches = Map.of(

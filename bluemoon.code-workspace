@@ -1,0 +1,51 @@
+{
+  "folders": [
+    {
+      "name": "1. chung (nền 0 phụ thuộc)",
+      "path": "src/main/java/vn/edu/hust/bluemoon/chung"
+    },
+    {
+      "name": "2. cauhinh (db / baomat / cache)",
+      "path": "src/main/java/vn/edu/hust/bluemoon/cauhinh"
+    },
+    {
+      "name": "3. taikhoan (entity → dto → repo → service)",
+      "path": "src/main/java/vn/edu/hust/bluemoon/taikhoan"
+    },
+    {
+      "name": "4. cudan (entity → dto → repo → service)",
+      "path": "src/main/java/vn/edu/hust/bluemoon/cudan"
+    },
+    {
+      "name": "5. thuphi (entity → dto → repo → service)",
+      "path": "src/main/java/vn/edu/hust/bluemoon/thuphi"
+    },
+    {
+      "name": "6. api (REST & SSE)",
+      "path": "src/main/java/vn/edu/hust/bluemoon/api"
+    },
+    {
+      "name": "7. khoitao (DuLieuMau)",
+      "path": "src/main/java/vn/edu/hust/bluemoon/khoitao"
+    },
+    {
+      "name": "8. resources (Flyway & properties)",
+      "path": "src/main/resources"
+    },
+    {
+      "name": "9. test (213 tests)",
+      "path": "src/test/java/vn/edu/hust/bluemoon"
+    },
+    {
+      "name": "10. frontend (React + Vite)",
+      "path": "frontend/src"
+    },
+    {
+      "name": "11. Root (pom.xml, docs, Docker)",
+      "path": "."
+    }
+  ],
+  "settings": {
+    "explorer.compactFolders": false
+  }
+}

@@ -10,7 +10,19 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.transaction.annotation.Transactional;
-import vn.edu.hust.bluemoon.cudan.*;
+import vn.edu.hust.bluemoon.cudan.dto.TamTruForm;
+import vn.edu.hust.bluemoon.cudan.dto.TraCuuForm;
+import vn.edu.hust.bluemoon.cudan.dto.TraCuuNhanKhauDto;
+import vn.edu.hust.bluemoon.cudan.entity.Ho;
+import vn.edu.hust.bluemoon.cudan.entity.LoaiCuTru;
+import vn.edu.hust.bluemoon.cudan.entity.LoaiTamTru;
+import vn.edu.hust.bluemoon.cudan.entity.NhanKhau;
+import vn.edu.hust.bluemoon.cudan.entity.TamTruTamVang;
+import vn.edu.hust.bluemoon.cudan.service.CanHoService;
+import vn.edu.hust.bluemoon.cudan.service.HoService;
+import vn.edu.hust.bluemoon.cudan.service.NhanKhauService;
+import vn.edu.hust.bluemoon.cudan.service.TamTruService;
+import vn.edu.hust.bluemoon.cudan.service.TraCuuService;
 
 /** Kiểm thử theo AC của US-007 (tra cứu nhân khẩu, tạm trú, tạm vắng). */
 @SpringBootTest
@@ -61,6 +73,26 @@ class TraCuuCuDanTest {
     List<String> ma(TraCuuForm f) {
         return traCuuService.traCuu(f.getMaHo(), f.getMaCanHo(), f.getHoTen(), f.getLoai(), 0, 200)
                 .stream().map(TraCuuNhanKhauDto::maNhanKhau).toList();
+    }
+
+    @Test
+    void chuyenHoKetThucTamTruVaKhongMangTheoDiaDiemCu() {
+        var nk = traCuuService.traCuu(null, null, null, LoaiCuTru.TAM_TRU, 0, 10).getFirst();
+        Long moi = traCuuService.traCuu("H001", null, null, null, 0, 10).getFirst().hoId();
+        nhanKhauService.chuyenDi(nk.hoId(), nk.id(), CuDanTest.chuyenDi(CuDanTest.HOM_NAY), "canbo");
+        var f = CuDanTest.nhanKhau(nk.maNhanKhau(), nk.hoTen(), nk.ngaySinh().toString());
+        f.setNgayChuyenDen(CuDanTest.HOM_NAY);
+        var den = nhanKhauService.chuyenDen(moi, f, "canbo");
+        assertThat(traCuuService.traCuu("H001", null, nk.hoTen(), null, 0, 10).getFirst().loai())
+                .isEqualTo("THUONG_TRU");
+        assertThat(traCuuService.traCuuKeyset("H001", null, nk.hoTen(), null, null, 10).getFirst().diaDiem())
+                .isNull();
+        assertThat(tamTruService.cuaHo(nk.hoId())).extracting(TamTruTamVang::getNgayDung).containsExactly(HOM_NAY);
+        var dot = tamTru(den, LoaiTamTru.TAM_VANG, "Hà Nội");
+        dot.setTuNgay(CuDanTest.HOM_NAY);
+        tamTruService.ghi(moi, dot, "canbo");
+        assertThat(traCuuService.traCuu("H001", null, nk.hoTen(), null, 0, 10))
+                .extracting(TraCuuNhanKhauDto::diaDiem).containsExactly("Hà Nội");
     }
 
     @Nested

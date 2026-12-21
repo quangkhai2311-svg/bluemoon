@@ -1,0 +1,204 @@
+package vn.edu.hust.bluemoon.cauhinh.cache;
+
+import java.nio.charset.StandardCharsets;
+import java.time.Duration;
+import java.util.Collection;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.Callable;
+import java.util.concurrent.ConcurrentHashMap;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.cache.Cache;
+import org.springframework.cache.CacheManager;
+import org.springframework.cache.caffeine.CaffeineCache;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.data.redis.cache.RedisCacheConfiguration;
+import org.springframework.data.redis.cache.RedisCacheManager;
+import org.springframework.data.redis.connection.MessageListener;
+import org.springframework.data.redis.connection.RedisConnectionFactory;
+import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.data.redis.listener.ChannelTopic;
+import org.springframework.data.redis.listener.RedisMessageListenerContainer;
+
+/**
+ * Tự động kích hoạt khi triển khai nhiều máy chủ (BLUEMOON_REDIS_ENABLED=true):
+ * Cache 2 tầng L1 (Caffeine cục bộ TTL ngắn + Jitter, đọc ~0.01ms) + L2 (Redis dùng chung TTL dài),
+ * kèm kênh Pub/Sub "bluemoon:cache-evict" để xóa L1 tức thì trên mọi server khi dữ liệu thay đổi.
+ */
+@Configuration
+@ConditionalOnProperty(name = "bluemoon.redis.enabled", havingValue = "true")
+public class RedisCacheConfig {
+
+    public static final String KENH_XOA_CACHE = "bluemoon:cache-evict";
+
+    @Bean
+    public CacheManager redisTwoLevelCacheManager(RedisConnectionFactory factory, StringRedisTemplate redis) {
+        RedisCacheConfiguration macDinh = RedisCacheConfiguration.defaultCacheConfig()
+                .prefixCacheNameWith("bluemoon:")
+                .disableCachingNullValues()
+                .entryTtl(Duration.ofMinutes(5));
+        RedisCacheManager l2Manager = RedisCacheManager.builder(factory)
+                .cacheDefaults(macDinh)
+                .withInitialCacheConfigurations(Map.of(
+                        CacheConfig.TAI_KHOAN_AUTH, macDinh.entryTtl(Duration.ofMinutes(5)),
+                        CacheConfig.TONG_QUAN, macDinh.entryTtl(Duration.ofMinutes(2))))
+                .build();
+
+        // L1 Caffeine TTL ngắn có Jitter + Idle TTL; L2 Redis TTL dài
+        Map<String, CacheHaiTang> caches = Map.of(
+                CacheConfig.TAI_KHOAN_AUTH, new CacheHaiTang(
+                        CacheConfig.TAI_KHOAN_AUTH,
+                        CacheConfig.taoCaffeineCache(CacheConfig.TAI_KHOAN_AUTH, 500,
+                                Duration.ofSeconds(30), Duration.ofSeconds(15), Duration.ofSeconds(20)),
+                        l2Manager.getCache(CacheConfig.TAI_KHOAN_AUTH),
+                        redis),
+                CacheConfig.TONG_QUAN, new CacheHaiTang(
+                        CacheConfig.TONG_QUAN,
+                        CacheConfig.taoCaffeineCache(CacheConfig.TONG_QUAN, 10,
+                                Duration.ofSeconds(15), Duration.ofSeconds(10), Duration.ofSeconds(15)),
+                        l2Manager.getCache(CacheConfig.TONG_QUAN),
+                        redis));
+
+        return new CacheHaiTangManager(caches);
+    }
+
+    @Bean
+    RedisMessageListenerContainer redisCacheEvictListenerContainer(
+            RedisConnectionFactory factory, CacheManager cacheManager) {
+        RedisMessageListenerContainer container = new RedisMessageListenerContainer();
+        container.setConnectionFactory(factory);
+        if (cacheManager instanceof CacheHaiTangManager haiTang) {
+            MessageListener listener = (message, pattern) -> {
+                String body = new String(message.getBody(), StandardCharsets.UTF_8);
+                String[] parts = body.split("\\|", 2);
+                String cacheName = parts[0];
+                String key = parts.length > 1 ? parts[1] : "*";
+                haiTang.xoaCucBoL1(cacheName, key);
+            };
+            container.addMessageListener(listener, new ChannelTopic(KENH_XOA_CACHE));
+        }
+        return container;
+    }
+
+    static final class CacheHaiTangManager implements CacheManager {
+        private final Map<String, CacheHaiTang> caches;
+
+        CacheHaiTangManager(Map<String, CacheHaiTang> caches) {
+            this.caches = caches;
+        }
+
+        @Override
+        public Cache getCache(String name) {
+            return caches.get(name);
+        }
+
+        @Override
+        public Collection<String> getCacheNames() {
+            return List.copyOf(caches.keySet());
+        }
+
+        void xoaCucBoL1(String cacheName, String key) {
+            CacheHaiTang c = caches.get(cacheName);
+            if (c == null) return;
+            if ("*".equals(key)) c.xoaL1TatCa();
+            else c.xoaL1Key(key);
+        }
+    }
+
+    /** Cache 2 tầng: L1 Caffeine (nhanh, TTL ngắn) → L2 Redis (dùng chung cụm, TTL dài) → DB (single-flight). */
+    static final class CacheHaiTang implements Cache {
+        private final String name;
+        private final CaffeineCache l1;
+        private final Cache l2;
+        private final StringRedisTemplate redis;
+        private final ConcurrentHashMap<Object, Object> khoaTheoKey = new ConcurrentHashMap<>();
+
+        CacheHaiTang(String name, CaffeineCache l1, Cache l2, StringRedisTemplate redis) {
+            this.name = name;
+            this.l1 = l1;
+            this.l2 = l2;
+            this.redis = redis;
+        }
+
+        @Override
+        public String getName() {
+            return name;
+        }
+
+        @Override
+        public Object getNativeCache() {
+            return l1.getNativeCache();
+        }
+
+        @Override
+        public ValueWrapper get(Object key) {
+            ValueWrapper v = l1.get(key);
+            if (v != null) return v;
+            v = l2.get(key);
+            if (v != null) {
+                l1.put(key, v.get());
+            }
+            return v;
+        }
+
+        @Override
+        public <T> T get(Object key, Class<T> type) {
+            ValueWrapper v = get(key);
+            return v == null ? null : type.cast(v.get());
+        }
+
+        @Override
+        @SuppressWarnings("unchecked")
+        public <T> T get(Object key, Callable<T> valueLoader) {
+            ValueWrapper v = l1.get(key);
+            if (v != null) return (T) v.get();
+            // Single-flight theo key trên node hiện tại để chống Cache Stampede xuống L2/DB
+            Object lock = khoaTheoKey.computeIfAbsent(key, k -> new Object());
+            try {
+                synchronized (lock) {
+                    v = l1.get(key);
+                    if (v != null) return (T) v.get();
+                    v = l2.get(key);
+                    if (v != null) {
+                        l1.put(key, v.get());
+                        return (T) v.get();
+                    }
+                    T val = l2.get(key, valueLoader);
+                    l1.put(key, val);
+                    return val;
+                }
+            } finally {
+                khoaTheoKey.remove(key, lock);
+            }
+        }
+
+        @Override
+        public void put(Object key, Object value) {
+            l2.put(key, value);
+            l1.put(key, value);
+        }
+
+        @Override
+        public void evict(Object key) {
+            l1.evict(key);
+            l2.evict(key);
+            redis.convertAndSend(KENH_XOA_CACHE, name + "|" + key);
+        }
+
+        @Override
+        public void clear() {
+            l1.clear();
+            l2.clear();
+            redis.convertAndSend(KENH_XOA_CACHE, name + "|*");
+        }
+
+        void xoaL1Key(Object key) {
+            l1.evict(key);
+        }
+
+        void xoaL1TatCa() {
+            l1.clear();
+        }
+    }
+}

@@ -1,39 +1,25 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useState } from 'react';
+import { useTrangBaoCao } from '../PhanTrang.jsx';
 import { Link } from 'react-router-dom';
-import { apiDownload, apiFetch } from '../api.js';
+import { apiDownload } from '../api.js';
 
 export default function TraCuuPage({ coQuyenXuat, liveTick }) {
   const [filter, setFilter] = useState({ maHo: '', maCanHo: '', hoTen: '', loai: '' });
-  const [page, setPage] = useState(0);
-  const [list, setList] = useState([]);
   const [err, setErr] = useState('');
 
-  const buildQuery = useCallback((f, pIdx = null) => {
+  function buildQuery(f) {
     const p = new URLSearchParams();
     if (f.maHo.trim()) p.set('maHo', f.maHo.trim());
     if (f.maCanHo.trim()) p.set('maCanHo', f.maCanHo.trim());
     if (f.hoTen.trim()) p.set('hoTen', f.hoTen.trim());
     if (f.loai) p.set('loai', f.loai);
-    if (pIdx !== null) {
-      p.set('page', String(pIdx));
-      p.set('size', '100');
-    }
     const qs = p.toString();
     return qs ? `?${qs}` : '';
-  }, []);
+  }
 
-  const load = useCallback(async (f = filter, pIdx = page) => {
-    setErr('');
-    try {
-      setList(await apiFetch(`/api/nhan-khau${buildQuery(f, pIdx)}`));
-    } catch (e) {
-      setErr(e.message);
-    }
-  }, [buildQuery, filter, page]);
-
-  useEffect(() => {
-    load();
-  }, [liveTick]); // eslint-disable-line react-hooks/exhaustive-deps
+  const pathFor = f => `/api/nhan-khau${buildQuery(f)}`;
+  const { data: list = [], page, hasNext, load, changePage } =
+    useTrangBaoCao(pathFor(filter), liveTick, null, setErr);
 
   const xuat = async () => {
     setErr('');
@@ -54,7 +40,7 @@ export default function TraCuuPage({ coQuyenXuat, liveTick }) {
       {err && <div className="alert error">{err}</div>}
 
       <div className="card">
-        <form onSubmit={(e) => { e.preventDefault(); setPage(0); load(filter, 0); }}>
+        <form onSubmit={(e) => { e.preventDefault(); load(pathFor(filter)); }}>
           <div className="grid-2">
             <div className="field">
               <label>Mã hộ</label>
@@ -87,8 +73,7 @@ export default function TraCuuPage({ coQuyenXuat, liveTick }) {
               onClick={() => {
                 const reset = { maHo: '', maCanHo: '', hoTen: '', loai: '' };
                 setFilter(reset);
-                setPage(0);
-                load(reset, 0);
+                load(pathFor(reset));
               }}
             >
               Xóa lọc
@@ -101,10 +86,10 @@ export default function TraCuuPage({ coQuyenXuat, liveTick }) {
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
           <h2 style={{ margin: 0 }}>Kết quả trang {page + 1} ({list.length} nhân khẩu)</h2>
           <div style={{ display: 'flex', gap: 6 }}>
-            <button className="secondary sm" disabled={page === 0} onClick={() => { const p = page - 1; setPage(p); load(filter, p); }}>
+            <button className="secondary sm" disabled={page === 0} onClick={() => changePage(page - 1)}>
               ← Trang trước
             </button>
-            <button className="secondary sm" disabled={list.length < 100} onClick={() => { const p = page + 1; setPage(p); load(filter, p); }}>
+            <button className="secondary sm" disabled={!hasNext} onClick={() => changePage(page + 1)}>
               Trang sau →
             </button>
           </div>

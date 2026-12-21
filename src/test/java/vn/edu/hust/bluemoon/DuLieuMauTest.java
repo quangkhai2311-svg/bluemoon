@@ -5,14 +5,14 @@ import static org.assertj.core.api.Assertions.assertThat;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import vn.edu.hust.bluemoon.cudan.CanHoRepository;
-import vn.edu.hust.bluemoon.cudan.HoRepository;
-import vn.edu.hust.bluemoon.cudan.NhanKhauRepository;
-import vn.edu.hust.bluemoon.cudan.TrangThaiCuTru;
-import vn.edu.hust.bluemoon.taikhoan.TaiKhoanRepository;
-import vn.edu.hust.bluemoon.thuphi.KhoanPhaiThuRepository;
-import vn.edu.hust.bluemoon.thuphi.KhoanThuRepository;
-import vn.edu.hust.bluemoon.thuphi.LanNopRepository;
+import vn.edu.hust.bluemoon.cudan.repo.CanHoRepository;
+import vn.edu.hust.bluemoon.cudan.repo.HoRepository;
+import vn.edu.hust.bluemoon.cudan.repo.NhanKhauRepository;
+import vn.edu.hust.bluemoon.cudan.entity.TrangThaiCuTru;
+import vn.edu.hust.bluemoon.taikhoan.repo.TaiKhoanRepository;
+import vn.edu.hust.bluemoon.thuphi.repo.KhoanPhaiThuRepository;
+import vn.edu.hust.bluemoon.thuphi.repo.KhoanThuRepository;
+import vn.edu.hust.bluemoon.thuphi.repo.LanNopRepository;
 
 /** Dữ liệu demo phải nạp được qua đúng các quy tắc nghiệp vụ, không lỗi. */
 @SpringBootTest(properties = {"bluemoon.du-lieu-mau=true",

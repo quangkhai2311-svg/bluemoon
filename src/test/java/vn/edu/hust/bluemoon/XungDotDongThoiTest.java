@@ -13,8 +13,38 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
 import vn.edu.hust.bluemoon.chung.NghiepVuException;
-import vn.edu.hust.bluemoon.cudan.*;
-import vn.edu.hust.bluemoon.thuphi.*;
+import vn.edu.hust.bluemoon.cudan.dto.CanHoForm;
+import vn.edu.hust.bluemoon.cudan.dto.ChuyenDiForm;
+import vn.edu.hust.bluemoon.cudan.dto.HoForm;
+import vn.edu.hust.bluemoon.cudan.dto.NhanKhauForm;
+import vn.edu.hust.bluemoon.cudan.dto.TamTruForm;
+import vn.edu.hust.bluemoon.cudan.entity.CanHo;
+import vn.edu.hust.bluemoon.cudan.entity.GioiTinh;
+import vn.edu.hust.bluemoon.cudan.entity.Ho;
+import vn.edu.hust.bluemoon.cudan.entity.LoaiBienDong;
+import vn.edu.hust.bluemoon.cudan.entity.LoaiTamTru;
+import vn.edu.hust.bluemoon.cudan.entity.NhanKhau;
+import vn.edu.hust.bluemoon.cudan.entity.TamTruTamVang;
+import vn.edu.hust.bluemoon.cudan.repo.BienDongRepository;
+import vn.edu.hust.bluemoon.cudan.repo.TamTruTamVangRepository;
+import vn.edu.hust.bluemoon.cudan.service.CanHoService;
+import vn.edu.hust.bluemoon.cudan.service.HoService;
+import vn.edu.hust.bluemoon.cudan.service.NhanKhauService;
+import vn.edu.hust.bluemoon.cudan.service.TamTruService;
+import vn.edu.hust.bluemoon.thuphi.dto.DongGopForm;
+import vn.edu.hust.bluemoon.thuphi.dto.DotDongGopForm;
+import vn.edu.hust.bluemoon.thuphi.dto.KetQuaDongGop;
+import vn.edu.hust.bluemoon.thuphi.dto.KetQuaLapKy;
+import vn.edu.hust.bluemoon.thuphi.entity.CachTinh;
+import vn.edu.hust.bluemoon.thuphi.entity.DotDongGop;
+import vn.edu.hust.bluemoon.thuphi.entity.KhoanThu;
+import vn.edu.hust.bluemoon.thuphi.entity.LoaiKhoanThu;
+import vn.edu.hust.bluemoon.thuphi.repo.DongGopRepository;
+import vn.edu.hust.bluemoon.thuphi.repo.KhoanPhaiThuRepository;
+import vn.edu.hust.bluemoon.thuphi.repo.KyThuRepository;
+import vn.edu.hust.bluemoon.thuphi.service.DongGopService;
+import vn.edu.hust.bluemoon.thuphi.service.KhoanThuService;
+import vn.edu.hust.bluemoon.thuphi.service.KyThuService;
 
 /**
  * Kiểm thử xung đột đồng thời trên giao dịch CSDL thật (không bọc @Transactional trên lớp test):
@@ -65,7 +95,7 @@ class XungDotDongThoiTest {
         });
         assertThat(kq).filteredOn(o -> o instanceof TamTruTamVang).hasSize(1);
         assertThat(kq).filteredOn(o -> o instanceof NghiepVuException).hasSize(1);
-        assertThat(tamTruRepo.count()).isEqualTo(1);
+        assertThat(jdbc.queryForObject("select count(*) from tam_tru_tam_vang", Long.class)).isEqualTo(1);
     }
 
     @Test
@@ -107,7 +137,7 @@ class XungDotDongThoiTest {
         List<KetQuaDongGop> kq = GiaoDichNopTienTest.chayCungLuc(4, () -> dongGopService.ghi(f, "thuquy"));
         assertThat(kq).filteredOn(r -> !r.ghiTrung()).hasSize(1);
         assertThat(kq).filteredOn(KetQuaDongGop::ghiTrung).hasSize(3);
-        assertThat(dongGopRepo.count()).isEqualTo(1);
+        assertThat(jdbc.queryForObject("select count(*) from dong_gop", Long.class)).isEqualTo(1);
     }
 
     @Test
@@ -119,8 +149,8 @@ class XungDotDongThoiTest {
         List<KetQuaLapKy> kq = GiaoDichNopTienTest.chayCungLuc(4,
                 () -> kyThuService.lapKy(k.getId(), ThuPhiTest.thang(12, 2026), "canbothu"));
         assertThat(kq).filteredOn(KetQuaLapKy::kyMoi).hasSize(1);
-        assertThat(kyThuRepo.count()).isEqualTo(1);
-        assertThat(phaiThuRepo.count()).isEqualTo(1);
+        assertThat(jdbc.queryForObject("select count(*) from ky_thu", Long.class)).isEqualTo(1);
+        assertThat(jdbc.queryForObject("select count(*) from khoan_phai_thu", Long.class)).isEqualTo(1);
     }
 
     @Test

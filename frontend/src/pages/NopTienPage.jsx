@@ -1,74 +1,122 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import { PhanTrang, useDanhSach } from '../PhanTrang.jsx';
 import { apiFetch, formatTien } from '../api.js';
 
 function taoMaPhien() {
   return crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(16).slice(2)}`;
 }
 
-export default function NopTienPage({ coQuyenGhi, liveTick }) {
-  const [hos, setHos] = useState([]);
+function ChonHo({ value, onChange, liveTick, disabled, onError }) {
+  const [q, setQ] = useState('');
+  const [query, setQuery] = useState('');
+  useEffect(() => {
+    const timer = setTimeout(() => setQuery(q.trim()), 220);
+    return () => clearTimeout(timer);
+  }, [q]);
+  const data = useDanhSach('/api/ho?q=' + encodeURIComponent(query), liveTick, onError);
+  useEffect(() => {
+    if (!disabled && value && data.ready && !data.list.some(h => String(h.id) === value)) onChange('');
+  }, [data.list, data.ready, value, disabled, onChange]);
+  return (
+    <>
+      <input aria-label="Tìm hộ" placeholder="Tìm mã hộ, căn hộ hoặc tên" value={q}
+             disabled={disabled} onChange={e => {
+               setQ(e.target.value);
+               onChange('');
+               if (data.page) data.changePage(0);
+             }} />
+      <select value={value} disabled={disabled || !data.ready || q.trim() !== query} onChange={e => onChange(e.target.value)}>
+        <option value="">-- Chọn hộ --</option>
+        {data.list.map(h => <option key={h.id} value={h.id}>{h.maHo} — {h.maCanHo} ({h.nguoiDaiDien})</option>)}
+      </select>
+      <PhanTrang data={data} disabled={disabled} onChange={onChange} />
+    </>
+  );
+}
+
+function mauNop() {
+  return { khoanPhaiThuId: '', soTien: '', nguoiNop: '', ghiChu: '', maPhien: taoMaPhien() };
+}
+
+function mauDongGop(dotId = '', hoId = '') {
+  return { dotId, hoId, soTien: '', nguoiDong: '', ghiChu: '', maPhien: taoMaPhien() };
+}
+
+export default function NopTienPage({ coQuyenGhi, liveTick, hoTick, dotTick }) {
+  const [saving, setSaving] = useState(false);
+  const [revision, setRevision] = useState(0);
   const [hoId, setHoId] = useState('');
   const [hoData, setHoData] = useState(null);
-  const [lichSu, setLichSu] = useState([]);
   const [dots, setDots] = useState([]);
-  const [nopForm, setNopForm] = useState({ khoanPhaiThuId: '', soTien: '', nguoiNop: '', ghiChu: '', maPhien: taoMaPhien() });
-  const [dgForm, setDgForm] = useState({ dotId: '', hoId: '', soTien: '', nguoiDong: '', ghiChu: '', maPhien: taoMaPhien() });
+  const [nopForm, setNopForm] = useState(mauNop);
+  const [dgForm, setDgForm] = useState(() => mauDongGop());
   const [xacNhan, setXacNhan] = useState(null);
   const [msg, setMsg] = useState('');
   const [err, setErr] = useState('');
   const [fieldErr, setFieldErr] = useState({});
 
-  const loadBase = useCallback(async () => {
-    try {
-      const [dsHo, dsLan, dsDot] = await Promise.all([
-        apiFetch('/api/ho?size=200').catch(() => []),
-        apiFetch('/api/nop-tien'),
-        apiFetch('/api/dong-gop/dot-dang-mo').catch(() => []),
-      ]);
-      setHos(dsHo);
-      setLichSu(dsLan);
-      setDots(dsDot);
-    } catch (e) {
-      setErr(e.message);
-    }
-  }, []);
-
-  const loadHo = useCallback(async (id) => {
-    if (!id) { setHoData(null); return; }
-    try {
-      setHoData(await apiFetch(`/api/nop-tien/ho/${id}`));
-    } catch (e) {
-      setErr(e.message);
-    }
-  }, []);
+  const history = useDanhSach('/api/nop-tien', liveTick + revision, setErr);
+  const lichSu = history.list;
 
   useEffect(() => {
-    loadBase();
-    if (hoId) loadHo(hoId);
-  }, [liveTick]); // eslint-disable-line react-hooks/exhaustive-deps
+    if (!coQuyenGhi) return;
+    const ctrl = new AbortController();
+    apiFetch('/api/dong-gop/dot-dang-mo', { signal: ctrl.signal })
+      .then(rows => { if (!ctrl.signal.aborted) setDots(rows); }).catch(e => { if (!ctrl.signal.aborted) setErr(e.message); });
+    return () => ctrl.abort();
+  }, [dotTick, coQuyenGhi]);
+
+  function chonHo(id) {
+    setHoId(id);
+    setHoData(null);
+    setNopForm(mauNop());
+    setFieldErr({});
+    setMsg('');
+    setErr('');
+    setXacNhan(null);
+  }
+
+  useEffect(() => {
+    if (!hoId) return;
+    const ctrl = new AbortController();
+    apiFetch(`/api/nop-tien/ho/${hoId}?chiPhaiThu=true`, { signal: ctrl.signal })
+      .then(data => { if (!ctrl.signal.aborted) setHoData(data); })
+      .catch(e => { if (!ctrl.signal.aborted) setErr(e.message); });
+    return () => ctrl.abort();
+  }, [hoId, hoTick, liveTick, revision]);
 
   const submitNop = async (e) => {
     e.preventDefault();
+    if (saving) return;
+    if (!hoId || !hoData?.phaiThu.some(p =>
+      String(p.id) === nopForm.khoanPhaiThuId && String(p.hoId) === hoId)) {
+      setErr('Vui lòng chọn lại khoản phải thu của hộ hiện tại.');
+      return;
+    }
+    setSaving(true);
     setMsg('');
     setErr('');
     setFieldErr({});
     try {
       const kq = await apiFetch('/api/nop-tien', {
         method: 'POST',
-        body: JSON.stringify({ ...nopForm, khoanPhaiThuId: nopForm.khoanPhaiThuId ? Number(nopForm.khoanPhaiThuId) : null }),
+        body: JSON.stringify({ ...nopForm, hoId: Number(hoId), khoanPhaiThuId: nopForm.khoanPhaiThuId ? Number(nopForm.khoanPhaiThuId) : null }),
       });
       setMsg(kq.ghiTrung ? 'Giao dịch này đã được ghi nhận trước đó (chống ghi trùng US-011)' : `Đã ghi nhận nộp ${formatTien(kq.lanNop.soTien)}`);
-      setNopForm({ khoanPhaiThuId: '', soTien: '', nguoiNop: '', ghiChu: '', maPhien: taoMaPhien() });
-      loadBase();
-      if (hoId) loadHo(hoId);
+      setNopForm(mauNop());
+      setRevision(v => v + 1);
     } catch (e2) {
       setErr(e2.message);
       setFieldErr(e2.loi || {});
+    } finally {
+      setSaving(false);
     }
   };
 
   const submitDongGop = async (e) => {
     e.preventDefault();
+    if (saving) return;
+    setSaving(true);
     setMsg('');
     setErr('');
     setFieldErr({});
@@ -83,11 +131,12 @@ export default function NopTienPage({ coQuyenGhi, liveTick }) {
       });
       setMsg(kq.ghiTrung ? 'Khoản đóng góp này đã được ghi nhận trước đó' : `Đã ghi đóng góp ${formatTien(kq.dongGop.soTien)}`);
       setDgForm({ dotId: dgForm.dotId, hoId: '', soTien: '', nguoiDong: '', ghiChu: '', maPhien: taoMaPhien() });
-      loadBase();
-      if (hoId) loadHo(hoId);
+      setRevision(v => v + 1);
     } catch (e2) {
       setErr(e2.message);
       setFieldErr(e2.loi || {});
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -111,7 +160,7 @@ export default function NopTienPage({ coQuyenGhi, liveTick }) {
       {xacNhan && (
         <div className="card" style={{ border: '2px solid #2563eb' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <h2>Giấy xác nhận thu tiền — {xacNhan.maPhieu} (US-013)</h2>
+            <h2>Giấy xác nhận thu tiền — {xacNhan.maGiaoDich || xacNhan.maPhieu} (US-013)</h2>
             <div style={{ display: 'flex', gap: 8 }}>
               <button className="sm" onClick={() => window.print()}>In phiếu</button>
               <button className="secondary sm" onClick={() => setXacNhan(null)}>Đóng</button>
@@ -129,16 +178,7 @@ export default function NopTienPage({ coQuyenGhi, liveTick }) {
         <h2>Chọn hộ để xem công nợ &amp; ghi nộp phí bắt buộc (US-010, US-011)</h2>
         <div className="field" style={{ maxWidth: 420 }}>
           <label>Hộ gia đình</label>
-          <select
-            value={hoId}
-            onChange={(e) => {
-              setHoId(e.target.value);
-              loadHo(e.target.value);
-            }}
-          >
-            <option value="">-- Chọn hộ --</option>
-            {hos.map((h) => <option key={h.id} value={h.id}>{h.maHo} — {h.maCanHo} ({h.nguoiDaiDien})</option>)}
-          </select>
+          <ChonHo value={hoId} onChange={chonHo} liveTick={hoTick} disabled={saving} onError={setErr} />
         </div>
 
         {hoData && (
@@ -165,7 +205,7 @@ export default function NopTienPage({ coQuyenGhi, liveTick }) {
                         {p.trangThai === 'DA_LAP' && Number(p.soConThieu) > 0 ? (
                           <button
                             className="sm"
-                            onClick={() => setNopForm({
+                            disabled={saving} onClick={() => setNopForm({
                               khoanPhaiThuId: String(p.id),
                               soTien: String(p.soConThieu),
                               nguoiNop: p.nguoiDaiDien,
@@ -176,7 +216,7 @@ export default function NopTienPage({ coQuyenGhi, liveTick }) {
                             Ghi nộp
                           </button>
                         ) : (
-                          <span className="badge ok">Đã đủ</span>
+                          <span className="badge">{p.trangThai === 'DA_LAP' ? 'Đã đủ' : 'Chưa lập được'}</span>
                         )}
                       </td>
                     )}
@@ -194,21 +234,21 @@ export default function NopTienPage({ coQuyenGhi, liveTick }) {
                 <div className="grid-2">
                   <div className="field">
                     <label>Số tiền nộp (đồng) *</label>
-                    <input value={nopForm.soTien} onChange={(e) => setNopForm({ ...nopForm, soTien: e.target.value })} />
+                    <input disabled={saving} value={nopForm.soTien} onChange={(e) => setNopForm({ ...nopForm, soTien: e.target.value })} />
                     {fieldErr.soTien && <span className="err">{fieldErr.soTien}</span>}
                   </div>
                   <div className="field">
                     <label>Người nộp</label>
-                    <input value={nopForm.nguoiNop} onChange={(e) => setNopForm({ ...nopForm, nguoiNop: e.target.value })} />
+                    <input disabled={saving} value={nopForm.nguoiNop} onChange={(e) => setNopForm({ ...nopForm, nguoiNop: e.target.value })} />
                   </div>
                   <div className="field">
                     <label>Ghi chú</label>
-                    <input value={nopForm.ghiChu} onChange={(e) => setNopForm({ ...nopForm, ghiChu: e.target.value })} />
+                    <input disabled={saving} value={nopForm.ghiChu} onChange={(e) => setNopForm({ ...nopForm, ghiChu: e.target.value })} />
                   </div>
                 </div>
                 <div className="actions">
-                  <button type="submit">Lưu giao dịch nộp tiền</button>
-                  <button type="button" className="secondary" onClick={() => setNopForm({ ...nopForm, khoanPhaiThuId: '' })}>Hủy</button>
+                  <button disabled={saving} type="submit">Lưu giao dịch nộp tiền</button>
+                  <button type="button" className="secondary" disabled={saving} onClick={() => setNopForm({ ...nopForm, khoanPhaiThuId: '' })}>Hủy</button>
                 </div>
               </form>
             )}
@@ -223,31 +263,39 @@ export default function NopTienPage({ coQuyenGhi, liveTick }) {
             <div className="grid-2">
               <div className="field">
                 <label>Đợt đang mở *</label>
-                <select value={dgForm.dotId} onChange={(e) => setDgForm({ ...dgForm, dotId: e.target.value })}>
+                <select disabled={saving} value={dgForm.dotId} onChange={(e) => {
+                  setDgForm(old => mauDongGop(e.target.value, old.hoId));
+                  setFieldErr({});
+                  setErr('');
+                  setMsg('');
+                }}>
                   <option value="">-- Chọn đợt --</option>
                   {dots.map((d) => <option key={d.id} value={d.id}>{d.tenKhoanThu} — {d.tenDot} (đến {d.ngayKetThuc})</option>)}
                 </select>
               </div>
               <div className="field">
                 <label>Hộ đóng góp *</label>
-                <select value={dgForm.hoId} onChange={(e) => setDgForm({ ...dgForm, hoId: e.target.value })}>
-                  <option value="">-- Chọn hộ --</option>
-                  {hos.map((h) => <option key={h.id} value={h.id}>{h.maHo} ({h.maCanHo}) — {h.nguoiDaiDien}</option>)}
-                </select>
+                <ChonHo value={dgForm.hoId} liveTick={hoTick} disabled={saving} onError={setErr}
+                        onChange={id => {
+                          setDgForm(old => mauDongGop(old.dotId, id));
+                          setFieldErr({});
+                          setErr('');
+                          setMsg('');
+                        }} />
                 {fieldErr.hoId && <span className="err">{fieldErr.hoId}</span>}
               </div>
               <div className="field">
                 <label>Số tiền (đồng) *</label>
-                <input value={dgForm.soTien} onChange={(e) => setDgForm({ ...dgForm, soTien: e.target.value })} placeholder="VD: 200.000" />
+                <input disabled={saving} value={dgForm.soTien} onChange={(e) => setDgForm({ ...dgForm, soTien: e.target.value })} placeholder="VD: 200.000" />
                 {fieldErr.soTien && <span className="err">{fieldErr.soTien}</span>}
               </div>
               <div className="field">
                 <label>Người đóng</label>
-                <input value={dgForm.nguoiDong} onChange={(e) => setDgForm({ ...dgForm, nguoiDong: e.target.value })} />
+                <input disabled={saving} value={dgForm.nguoiDong} onChange={(e) => setDgForm({ ...dgForm, nguoiDong: e.target.value })} />
               </div>
             </div>
             <div className="actions">
-              <button type="submit">Lưu đóng góp</button>
+              <button disabled={saving} type="submit">Lưu đóng góp</button>
             </div>
           </form>
         </div>
@@ -286,6 +334,7 @@ export default function NopTienPage({ coQuyenGhi, liveTick }) {
             )}
           </tbody>
         </table>
+        <PhanTrang data={history} />
       </div>
     </div>
   );

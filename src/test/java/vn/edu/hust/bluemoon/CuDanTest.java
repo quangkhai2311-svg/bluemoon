@@ -11,7 +11,22 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.transaction.annotation.Transactional;
 import vn.edu.hust.bluemoon.chung.NghiepVuException;
-import vn.edu.hust.bluemoon.cudan.*;
+import vn.edu.hust.bluemoon.cudan.dto.CanHoForm;
+import vn.edu.hust.bluemoon.cudan.dto.ChuyenDiForm;
+import vn.edu.hust.bluemoon.cudan.dto.HoForm;
+import vn.edu.hust.bluemoon.cudan.dto.NhanKhauForm;
+import vn.edu.hust.bluemoon.cudan.dto.TamTruForm;
+import vn.edu.hust.bluemoon.cudan.entity.BienDong;
+import vn.edu.hust.bluemoon.cudan.entity.CanHo;
+import vn.edu.hust.bluemoon.cudan.entity.GioiTinh;
+import vn.edu.hust.bluemoon.cudan.entity.Ho;
+import vn.edu.hust.bluemoon.cudan.entity.LoaiBienDong;
+import vn.edu.hust.bluemoon.cudan.entity.LoaiTamTru;
+import vn.edu.hust.bluemoon.cudan.entity.NhanKhau;
+import vn.edu.hust.bluemoon.cudan.service.CanHoService;
+import vn.edu.hust.bluemoon.cudan.service.HoService;
+import vn.edu.hust.bluemoon.cudan.service.NhanKhauService;
+import vn.edu.hust.bluemoon.cudan.service.TamTruService;
 
 /** Kiểm thử theo tiêu chí chấp nhận (AC) của US-001 … US-006. US-001 AC3 phần kỳ thu nằm ở ThuPhiTest. */
 @SpringBootTest
@@ -182,6 +197,20 @@ class CuDanTest {
 
     @Nested
     class US005_BienDong {
+
+        @Test
+        void ngayTuongLaiKhongDoiTrangThaiHomNay() {
+            var h = taoHo("A1", "H1");
+            var nk = nhanKhauService.them(h.getId(), nhanKhau("N", "An", "2000-01-01"), "canbo");
+            String mai = LocalDate.now().plusDays(1).toString();
+            assertThatThrownBy(() -> nhanKhauService.chuyenDi(h.getId(), nk.getId(), chuyenDi(mai), "canbo"))
+                    .isInstanceOf(NghiepVuException.class).hasMessageContaining("tương lai");
+            var f = nhanKhau("N2", "Bình", "2001-01-01");
+            f.setNgayChuyenDen(mai);
+            assertThatThrownBy(() -> nhanKhauService.chuyenDen(h.getId(), f, "canbo"))
+                    .isInstanceOf(NghiepVuException.class).hasMessageContaining("tương lai");
+            assertThat(nhanKhauService.dangO(h.getId())).extracting(NhanKhau::getId).containsExactly(nk.getId());
+        }
 
         @Test
         void AC1_chuyenDiThiKhongConTrongDanhSachNhungGiuLichSu() {

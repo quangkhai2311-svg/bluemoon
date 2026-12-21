@@ -1,27 +1,18 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useState } from 'react';
+import { PhanTrang, useDanhSach } from '../PhanTrang.jsx';
 import { apiFetch } from '../api.js';
 
 const EMPTY = { maCanHo: '', tang: '', dienTich: '', ghiChu: '', phienBan: null };
 
 export default function CanHoPage({ coQuyenSua, liveTick }) {
-  const [list, setList] = useState([]);
   const [form, setForm] = useState(EMPTY);
   const [editingId, setEditingId] = useState(null);
   const [msg, setMsg] = useState('');
   const [err, setErr] = useState('');
   const [fieldErr, setFieldErr] = useState({});
 
-  const load = useCallback(async () => {
-    try {
-      setList(await apiFetch('/api/can-ho'));
-    } catch (e) {
-      setErr(e.message);
-    }
-  }, []);
-
-  useEffect(() => {
-    load();
-  }, [load, liveTick]);
+  const data = useDanhSach('/api/can-ho', liveTick, setErr);
+  const { list } = data;
 
   const submit = async (e) => {
     e.preventDefault();
@@ -45,7 +36,7 @@ export default function CanHoPage({ coQuyenSua, liveTick }) {
       }
       setForm(EMPTY);
       setEditingId(null);
-      load();
+      data.reload();
     } catch (e2) {
       setErr(e2.message);
       setFieldErr(e2.loi || {});
@@ -159,6 +150,7 @@ export default function CanHoPage({ coQuyenSua, liveTick }) {
             )}
           </tbody>
         </table>
+        <PhanTrang data={data} />
       </div>
     </div>
   );

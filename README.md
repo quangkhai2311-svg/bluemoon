@@ -119,6 +119,20 @@ mvn test "-Dspring.datasource.url=jdbc:mysql://localhost:3306/bluemoon_test?crea
 - File Excel (.xlsx) được tạo trực tiếp, cột và dòng giống hệt bảng đang hiển thị.
 - Mật khẩu dài 8–64 ký tự; đổi mật khẩu phải nhập đúng mật khẩu hiện tại.
 
+## Ghi chú cập nhật thu phí và cư trú
+
+- Flyway V4 thêm các cột cho tên chủ hộ, người thu trên phiếu và ngày dừng tạm trú hoặc tạm vắng.
+  Phiếu mới giữ tên lúc thu. Phiếu cũ chưa có tên lưu riêng tiếp tục dùng dữ liệu hiện tại.
+  Trường `maPhieu` giữ định dạng cũ để tương thích. Giao diện in `maGiaoDich` theo US-013.
+- Đơn giá và mỗi lần nộp tối đa 999.999.999.999 đồng. Phiếu cũ đọc được đến 15 chữ số.
+  Gửi lại cùng mã phiên và nội dung sẽ trả giao dịch cũ. Nếu nội dung thay đổi, API trả HTTP 409.
+- Chuyển đến và chuyển đi áp dụng ngay, ngày hiệu lực không được sau hôm nay.
+  Chuyển đi dừng cả các đợt chưa kết thúc của hộ đó nên vai trò tùy chỉnh cần quyền
+  `tam_tru_tam_vang:w` cùng với quyền cập nhật nhân khẩu và biến động.
+- GET `/api/ho` mặc định tìm chuỗi con. Dùng `kieu=DUNG_MA` hoặc `kieu=DAU_MA` để tìm theo mã hộ.
+- Lập kỳ dùng JDBC batch tối đa 200 hộ mỗi lô, cùng giao dịch với JPA. Kiểm thử hồi quy trong
+  `HoiQuyThuPhiTest` chạy hai API lập kỳ đồng thời và kiểm tra rollback qua nhiều lô.
+
 ## Cấu trúc mã nguồn
 
 ```

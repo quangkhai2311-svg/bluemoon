@@ -17,98 +17,98 @@ REL = "../../"  # từ docs/thiet-ke về gốc repo
 # Mỗi mục mã: "goi/Lop" (cả lớp), "goi/Lop.phuongThuc", "goi/Lop=chuỗi cần tìm".
 US = [
     ("US-001", "Quản lý căn hộ", "E1", 1, 3, "Must", "Cán bộ cư dân",
-     ["api/CanHoApiController.danhSach", "api/CanHoApiController.them", "api/CanHoApiController.sua",
-      "cudan/CanHoService.tao", "cudan/CanHoService.capNhat", "cudan/CanHo", "cudan/CanHoRepository", "cudan/CanHoForm"],
+     ["api/cudan/CanHoApiController.danhSach", "api/cudan/CanHoApiController.them", "api/cudan/CanHoApiController.sua",
+      "cudan/service/CanHoService.tao", "cudan/service/CanHoService.capNhat", "cudan/entity/CanHo", "cudan/repo/CanHoRepository", "cudan/dto/CanHoForm"],
      ["CuDanTest.US001_CanHo", "ThuPhiTest.US001_AC3_KyDaLapKhongDoi", "Sprint1ApiTest"], ["CanHoPage"]),
     ("US-002", "Thêm hộ", "E1", 1, 2, "Must", "Cán bộ cư dân",
-     ["api/HoApiController.them", "api/HoApiController.chiTiet",
-      "cudan/HoService.tao", "cudan/Ho", "cudan/HoRepository.existsByMaHoIgnoreCase", "cudan/HoForm"],
+     ["api/cudan/HoApiController.them", "api/cudan/HoApiController.chiTiet",
+      "cudan/service/HoService.tao", "cudan/entity/Ho", "cudan/repo/HoRepository.existsByMaHoIgnoreCase", "cudan/dto/HoForm"],
      ["CuDanTest.US002_Ho", "Sprint1ApiTest"], ["HoListPage", "HoDetailPage"]),
     ("US-003", "Tìm, sửa hộ", "E1", 2, 3, "Should", "Cán bộ cư dân",
-     ["api/HoApiController.danhSach", "api/HoApiController.sua",
-      "cudan/HoService.capNhat", "cudan/HoRepository.timKiemDto", "chung/KiemTra.mauChua"],
+     ["api/cudan/HoApiController.danhSach", "api/cudan/HoApiController.sua",
+      "cudan/service/HoService.capNhat", "cudan/repo/HoRepository.timKiemDto", "chung/KiemTra.mauChua"],
      ["CuDanTest.US003_TimSuaHo", "Sprint1ApiTest", "HieuNangTest.NFR002_timHo"], ["HoListPage", "HoDetailPage"]),
     ("US-004", "Thêm nhân khẩu", "E1", 1, 2, "Must", "Cán bộ cư dân",
-     ["api/HoApiController.themNhanKhau", "cudan/NhanKhauService.them", "cudan/NhanKhauService.dangO", "cudan/NhanKhau",
-      "cudan/NhanKhauRepository", "cudan/NhanKhauForm"],
+     ["api/cudan/HoApiController.themNhanKhau", "cudan/service/NhanKhauService.them", "cudan/service/NhanKhauService.dangO", "cudan/entity/NhanKhau",
+      "cudan/repo/NhanKhauRepository", "cudan/dto/NhanKhauForm"],
      ["CuDanTest.US004_NhanKhau", "Sprint1ApiTest"], ["HoDetailPage"]),
     ("US-005", "Ghi chuyển đến, chuyển đi", "E1", 1, 3, "Must", "Cán bộ cư dân",
-     ["api/HoApiController.chuyenDen", "api/HoApiController.chuyenDi", "cudan/NhanKhauService.chuyenDen",
-      "cudan/NhanKhauService.chuyenDi", "cudan/NhanKhauService.lichSu", "cudan/BienDong", "cudan/LoaiBienDong",
-      "cudan/BienDongRepository", "cudan/ChuyenDiForm", "cudan/TrangThaiCuTru"],
+     ["api/cudan/HoApiController.chuyenDen", "api/cudan/HoApiController.chuyenDi", "cudan/service/NhanKhauService.chuyenDen",
+      "cudan/service/NhanKhauService.chuyenDi", "cudan/service/NhanKhauService.lichSu", "cudan/entity/BienDong", "cudan/entity/LoaiBienDong",
+      "cudan/repo/BienDongRepository", "cudan/dto/ChuyenDiForm", "cudan/entity/TrangThaiCuTru"],
      ["CuDanTest.US005_BienDong"], ["HoDetailPage"]),
     ("US-006", "Ghi tạm trú, tạm vắng", "E1", 2, 3, "Should", "Cán bộ cư dân",
-     ["api/CuDanMoRongApiController.dsTamTru", "api/CuDanMoRongApiController.ghiTamTru",
-      "cudan/TamTruService.ghi", "cudan/TamTruService.trangThai",
-      "cudan/TamTruTamVang", "cudan/TamTruTamVangRepository.giaoNhau",
-      "cudan/LoaiTamTru", "cudan/TamTruForm"],
+     ["api/cudan/CuDanMoRongApiController.dsTamTru", "api/cudan/CuDanMoRongApiController.ghiTamTru",
+      "cudan/service/TamTruService.ghi", "cudan/service/TamTruService.trangThai",
+      "cudan/entity/TamTruTamVang", "cudan/repo/TamTruTamVangRepository.giaoNhau",
+      "cudan/entity/LoaiTamTru", "cudan/dto/TamTruForm"],
      ["CuDanTest.US006_TamTruTamVang", "Sprint23ApiTest.luongDayDuSprint2VaSprint3QuaRestApi"], ["HoDetailPage"]),
     ("US-007", "Tra cứu, xuất danh sách cư dân", "E1", 3, 5, "Should", "Cán bộ cư dân",
-     ["api/CuDanMoRongApiController.traCuu", "api/CuDanMoRongApiController.xuatExcel", "cudan/TraCuuService.traCuu",
-      "cudan/NhanKhauRepository.traCuuDto", "cudan/TraCuuNhanKhauDto",
-      "cudan/LoaiCuTru", "chung/XuatExcel.taoFile"],
+     ["api/cudan/CuDanMoRongApiController.traCuu", "api/cudan/CuDanMoRongApiController.xuatExcel", "cudan/service/TraCuuService.traCuu",
+      "cudan/repo/NhanKhauRepository.traCuuDto", "cudan/dto/TraCuuNhanKhauDto",
+      "cudan/entity/LoaiCuTru", "chung/XuatExcel.ghiStream"],
      ["TraCuuCuDanTest.US007_TraCuuXuatDanhSach", "Sprint23ApiTest.luongDayDuSprint2VaSprint3QuaRestApi"], ["TraCuuPage"]),
     ("US-008", "Tạo khoản thu, mở đợt đóng góp", "E2", 2, 3, "Must", "Cán bộ thu phí",
-     ["api/KhoanThuApiController.danhSach", "api/KhoanThuApiController.tao", "api/KhoanThuApiController.chiTiet",
-      "api/KhoanThuApiController.moDot", "thuphi/KhoanThuService.tao", "thuphi/KhoanThuService.moDot",
-      "thuphi/KhoanThu", "thuphi/LoaiKhoanThu", "thuphi/CachTinh", "thuphi/DotDongGop", "thuphi/KhoanThuForm",
-      "thuphi/DotDongGopForm", "thuphi/KhoanThuRepository"],
+     ["api/thuphi/KhoanThuApiController.danhSach", "api/thuphi/KhoanThuApiController.tao", "api/thuphi/KhoanThuApiController.chiTiet",
+      "api/thuphi/KhoanThuApiController.moDot", "thuphi/service/KhoanThuService.tao", "thuphi/service/KhoanThuService.moDot",
+      "thuphi/entity/KhoanThu", "thuphi/entity/LoaiKhoanThu", "thuphi/entity/CachTinh", "thuphi/entity/DotDongGop", "thuphi/dto/KhoanThuForm",
+      "thuphi/dto/DotDongGopForm", "thuphi/repo/KhoanThuRepository"],
      ["ThuPhiTest.US008_KhoanThu", "Sprint23ApiTest.luongDayDuSprint2VaSprint3QuaRestApi"], ["KhoanThuPage"]),
     ("US-009", "Tính số phải thu theo kỳ", "E2", 2, 5, "Must", "Cán bộ thu phí",
-     ["api/KhoanThuApiController.lapKy", "api/KhoanThuApiController.chiTietKy", "api/KhoanThuApiController.lapLai",
-      "thuphi/KyThuService.lapKy", "thuphi/KyThuService.lapLai", "thuphi/KyThuService.tinh", "thuphi/KyThu",
-      "thuphi/KhoanPhaiThu.daLap", "thuphi/KhoanPhaiThu.chuaLapDuoc", "thuphi/KetQuaLapKy", "thuphi/KyThuForm", "thuphi/TrangThaiPhaiThu"],
+     ["api/thuphi/KhoanThuApiController.lapKy", "api/thuphi/KhoanThuApiController.chiTietKy", "api/thuphi/KhoanThuApiController.lapLai",
+      "thuphi/service/KyThuService.lapKy", "thuphi/service/KyThuService.lapLai", "thuphi/service/KyThuService.tinh", "thuphi/entity/KyThu",
+      "thuphi/entity/KhoanPhaiThu.daLap", "thuphi/entity/KhoanPhaiThu.chuaLapDuoc", "thuphi/dto/KetQuaLapKy", "thuphi/dto/KyThuForm", "thuphi/entity/TrangThaiPhaiThu"],
      ["ThuPhiTest.US009_LapKy", "Sprint23ApiTest.luongDayDuSprint2VaSprint3QuaRestApi"], ["KhoanThuPage"]),
     ("US-010", "Ghi lần nộp", "E3", 2, 5, "Must", "Thủ quỹ",
-     ["api/NopTienDongGopApiController.lichSuGanDay", "api/NopTienDongGopApiController.thuPhiCuaHo",
-      "api/NopTienDongGopApiController.ghiNop", "api/NopTienDongGopApiController.chiTietLanNop",
-      "thuphi/NopTienService.ghi", "thuphi/KhoanPhaiThuRepository.khoaDeGhi", "thuphi/KhoanPhaiThu.ghiNhan",
-      "thuphi/KhoanPhaiThu.getSoConThieu", "thuphi/LanNop", "thuphi/LanNopDto", "thuphi/NopTienForm",
-      "thuphi/KetQuaGhiNop", "chung/SoTien.doc"],
+     ["api/thuphi/NopTienDongGopApiController.lichSuGanDay", "api/thuphi/NopTienDongGopApiController.thuPhiCuaHo",
+      "api/thuphi/NopTienDongGopApiController.ghiNop", "api/thuphi/NopTienDongGopApiController.chiTietLanNop",
+      "thuphi/service/NopTienService.ghi", "thuphi/repo/KhoanPhaiThuRepository.khoaDeGhi", "thuphi/entity/KhoanPhaiThu.ghiNhan",
+      "thuphi/entity/KhoanPhaiThu.getSoConThieu", "thuphi/entity/LanNop", "thuphi/dto/LanNopDto", "thuphi/dto/NopTienForm",
+      "thuphi/dto/KetQuaGhiNop", "chung/SoTien.doc"],
      ["ThuPhiTest.US010_GhiNop", "GiaoDichNopTienTest.US010_AC4_loiGiuaChungThiKhongGhiGiVaSoConThieuGiuNguyen",
       "GiaoDichNopTienTest.US010_AC5_haiLanNopKhacNhauCungLucKhongVuotSoConThieu", "Sprint23ApiTest.luongDayDuSprint2VaSprint3QuaRestApi"],
      ["NopTienPage"]),
     ("US-011", "Chống ghi trùng lần nộp", "E3", 2, 3, "Must", "Thủ quỹ",
-     ["api/NopTienDongGopApiController.ghiNop", "thuphi/NopTienService.ghi",
-      "thuphi/LanNopRepository.findByMaPhien", "thuphi/LanNop=private String maPhien"],
+     ["api/thuphi/NopTienDongGopApiController.ghiNop", "thuphi/service/NopTienService.ghi",
+      "thuphi/repo/LanNopRepository.findByMaPhien", "thuphi/entity/LanNop=private String maPhien"],
      ["ThuPhiTest.US011_ChongGhiTrung", "GiaoDichNopTienTest.US011_haiLanLuuCungLucChiGhiMotLan"], ["NopTienPage"]),
     ("US-012", "Ghi đóng góp tự nguyện", "E3", 3, 2, "Must", "Thủ quỹ",
-     ["api/NopTienDongGopApiController.dotDangMo", "api/NopTienDongGopApiController.chiTietDot",
-      "api/NopTienDongGopApiController.ghiDongGop",
-      "thuphi/DongGopService.ghi", "thuphi/DongGopService.tongCuaDot", "thuphi/DongGop", "thuphi/DongGopDto",
-      "thuphi/DongGopRepository", "thuphi/DotDongGopRepository", "thuphi/DongGopForm", "thuphi/KetQuaDongGop"],
+     ["api/thuphi/NopTienDongGopApiController.dotDangMo", "api/thuphi/NopTienDongGopApiController.chiTietDot",
+      "api/thuphi/NopTienDongGopApiController.ghiDongGop",
+      "thuphi/service/DongGopService.ghi", "thuphi/service/DongGopService.tongCuaDot", "thuphi/entity/DongGop", "thuphi/dto/DongGopDto",
+      "thuphi/repo/DongGopRepository", "thuphi/repo/DotDongGopRepository", "thuphi/dto/DongGopForm", "thuphi/dto/KetQuaDongGop"],
      ["DongGopTest.US012_DongGop", "Sprint23ApiTest.luongDayDuSprint2VaSprint3QuaRestApi"], ["NopTienPage"]),
     ("US-013", "Xuất xác nhận giao dịch", "E3", 3, 2, "Should", "Thủ quỹ",
-     ["api/NopTienDongGopApiController.xacNhanNopTien", "api/NopTienDongGopApiController.xacNhanDongGop",
-      "thuphi/LanNopRepository.layDto", "thuphi/DongGopRepository.layDto", "chung/SoTien.bangChu"],
+     ["api/thuphi/NopTienDongGopApiController.xacNhanNopTien", "api/thuphi/NopTienDongGopApiController.xacNhanDongGop",
+      "thuphi/repo/LanNopRepository.layDto", "thuphi/repo/DongGopRepository.layDto", "chung/SoTien.bangChu"],
      ["Sprint23ApiTest.luongDayDuSprint2VaSprint3QuaRestApi"], ["NopTienPage"]),
     ("US-014", "Lọc hộ còn thiếu", "E4", 3, 5, "Must", "Cán bộ BQT",
-     ["api/CongNoThongKeApiController.locConThieu", "thuphi/CongNoService.locConThieu",
-      "thuphi/KhoanPhaiThuRepository.conThieuDto", "thuphi/KhoanPhaiThuRepository.demChuaLapDuoc", "thuphi/KyThuRepository.coKy"],
+     ["api/thuphi/CongNoThongKeApiController.locConThieu", "thuphi/service/CongNoService.locConThieu",
+      "thuphi/repo/KhoanPhaiThuRepository.conThieuDto", "thuphi/repo/KhoanPhaiThuRepository.demChuaLapDuoc", "thuphi/repo/KyThuRepository.coKy"],
      ["CongNoThongKeTest.US014_LocHoConThieu", "HieuNangTest.NFR002_locHoConThieu",
       "Sprint23ApiTest.luongDayDuSprint2VaSprint3QuaRestApi"], ["CongNoPage"]),
     ("US-015", "Thống kê thực thu", "E4", 3, 3, "Must", "Cán bộ BQT",
-     ["api/CongNoThongKeApiController.thongKe", "api/CongNoThongKeApiController.xuatExcel", "thuphi/ThongKeService.thongKe",
-      "thuphi/LanNopRepository.thongKe", "thuphi/DongGopRepository.thongKe", "thuphi/DongThongKe", "chung/XuatExcel.taoFile"],
+     ["api/thuphi/CongNoThongKeApiController.thongKe", "api/thuphi/CongNoThongKeApiController.xuatExcel", "thuphi/service/ThongKeService.thongKe",
+      "thuphi/repo/LanNopRepository.thongKe", "thuphi/repo/DongGopRepository.thongKe", "thuphi/dto/DongThongKe", "chung/XuatExcel.ghiStream"],
      ["CongNoThongKeTest.US015_ThongKeThucThu", "HieuNangTest.NFR002_thongKeThucThu",
       "Sprint23ApiTest.luongDayDuSprint2VaSprint3QuaRestApi"], ["ThongKePage"]),
     ("US-016", "Đăng nhập", "E5", 1, 2, "Must", "Thành viên BQT",
-     ["cauhinh/SecurityConfig.apiSecurityFilterChain", "api/AuthApiController.dangNhap", "api/AuthApiController.hienTai",
-      "cauhinh/JwtService.taoToken", "cauhinh/JwtAuthFilter", "taikhoan/TaiKhoanCacheService.lay",
-      "taikhoan/TaiKhoanRepository.findByTenDangNhapIgnoreCase"],
+     ["cauhinh/baomat/SecurityConfig.apiSecurityFilterChain", "api/taikhoan/AuthApiController.dangNhap", "api/taikhoan/AuthApiController.hienTai",
+      "cauhinh/baomat/JwtService.taoToken", "cauhinh/baomat/JwtAuthFilter", "taikhoan/service/TaiKhoanCacheService.lay",
+      "taikhoan/repo/TaiKhoanRepository.findByTenDangNhapIgnoreCase"],
      ["Sprint1ApiTest"], ["LoginPage", "DashboardPage"]),
     ("US-017", "Đăng ký tài khoản, phân quyền", "E5", 1, 5, "Must", "Quản trị viên",
-     ["api/TaiKhoanApiController.danhSach", "api/TaiKhoanApiController.dangKy", "api/TaiKhoanApiController.doiVaiTro",
-      "api/TaiKhoanApiController.khoa", "api/VaiTroApiController.danhSach", "api/VaiTroApiController.tao",
-      "taikhoan/TaiKhoanService.dangKyVoiMaVaiTro", "taikhoan/TaiKhoanService.doiMaVaiTro",
-      "taikhoan/TaiKhoanService.khoa", "taikhoan/VaiTroService.tao", "taikhoan/TaiKhoan", "taikhoan/VaiTro",
-      "taikhoan/VaiTroEntity", "cauhinh/QuyenChuoi", "cauhinh/DbGateway", "cauhinh/BaoVeTruyCapDbAspect",
-      "taikhoan/KhoiTaoQuanTri.run"],
+     ["api/taikhoan/TaiKhoanApiController.danhSach", "api/taikhoan/TaiKhoanApiController.dangKy", "api/taikhoan/TaiKhoanApiController.doiVaiTro",
+      "api/taikhoan/TaiKhoanApiController.khoa", "api/taikhoan/VaiTroApiController.danhSach", "api/taikhoan/VaiTroApiController.tao",
+      "taikhoan/service/TaiKhoanService.dangKyVoiMaVaiTro", "taikhoan/service/TaiKhoanService.doiMaVaiTro",
+      "taikhoan/service/TaiKhoanService.khoa", "taikhoan/service/VaiTroService.tao", "taikhoan/entity/TaiKhoan", "taikhoan/entity/VaiTro",
+      "taikhoan/entity/VaiTroEntity", "cauhinh/baomat/QuyenChuoi", "cauhinh/db/DbGateway", "cauhinh/db/BaoVeTruyCapDbAspect",
+      "taikhoan/service/KhoiTaoQuanTri.run"],
      ["RbacDongVaRollbackTest", "Sprint1ApiTest"], ["TaiKhoanPage"]),
     ("US-018", "Đổi mật khẩu, thông tin cá nhân", "E5", 3, 2, "Should", "Thành viên BQT",
-     ["api/CaNhanApiController.thongTin", "api/CaNhanApiController.capNhatThongTin", "api/CaNhanApiController.doiMatKhau",
-      "taikhoan/CaNhanService.doiMatKhau", "taikhoan/CaNhanService.capNhatThongTin", "taikhoan/DoiMatKhauForm",
-      "taikhoan/ThongTinCaNhanForm"],
+     ["api/taikhoan/CaNhanApiController.thongTin", "api/taikhoan/CaNhanApiController.capNhatThongTin", "api/taikhoan/CaNhanApiController.doiMatKhau",
+      "taikhoan/service/CaNhanService.doiMatKhau", "taikhoan/service/CaNhanService.capNhatThongTin", "taikhoan/dto/DoiMatKhauForm",
+      "taikhoan/dto/ThongTinCaNhanForm"],
      ["CaNhanTest.US018_DoiMatKhauThongTinCaNhan", "Sprint23ApiTest.luongDayDuSprint2VaSprint3QuaRestApi"], ["CaNhanPage"]),
 ]
 
@@ -218,8 +218,8 @@ def main():
     tong_test = 0
     for us in US:
         ma, ten, ep, sp_, pt, ut, vai, code, tests, views = us
-        ctrl = sorted({c.split(".")[0].split("=")[0].split("/")[1] for c in code if "Controller" in c.split(".")[0]})
-        svc = sorted({c.split(".")[0].split("=")[0].split("/")[1] for c in code if c.split(".")[0].endswith("Service")})
+        ctrl = sorted({c.split(".")[0].split("=")[0].split("/")[-1] for c in code if "Controller" in c.split(".")[0]})
+        svc = sorted({c.split(".")[0].split("=")[0].split("/")[-1] for c in code if c.split(".")[0].endswith("Service")})
         n = sum(test_info(t)[2] for t in tests)
         tong_test += n
         w("| [%s](#%s) | %s | %s | %d | %d | %s | %s | %s | %s | %d |" % (
@@ -241,12 +241,12 @@ def main():
                 if "=" in c:
                     f, sym = c.split("=", 1)
                     sym = "=" + sym
-                    hien = "%s (`%s`)" % (f.split("/")[1], c.split("=", 1)[1])
+                    hien = "%s (`%s`)" % (f.split("/")[-1], c.split("=", 1)[1])
                 elif "." in c:
                     f, sym = c.split(".", 1)
-                    hien = "%s.%s()" % (f.split("/")[1], sym) if sym[0].islower() else "%s.%s" % (f.split("/")[1], sym)
+                    hien = "%s.%s()" % (f.split("/")[-1], sym) if sym[0].islower() else "%s.%s" % (f.split("/")[-1], sym)
                 else:
-                    f, sym, hien = c, None, c.split("/")[1]
+                    f, sym, hien = c, None, c.split("/")[-1]
                 p = JAVA / (f + ".java")
                 ln = tim(p, sym)
                 r = route(p, ln) if p.stem.endswith("Controller") and sym and not sym.startswith("=") else ""
@@ -274,7 +274,7 @@ def main():
     for f in sorted(rev):
         p = JAVA / (f + ".java")
         w("| [%s.java](%s) | %s |" % (f, link(p), ", ".join(sorted(rev[f]))))
-    dung = {f.split("/")[0] + "/" + f.split("/")[1] for f in rev}
+    dung = {f.split("/")[0] + "/" + f.split("/")[-1] for f in rev}
     tat_ca = sorted(str(p.relative_to(JAVA))[:-5] for p in JAVA.rglob("*.java"))
     khong = [f for f in tat_ca if f not in dung]
     w("\nCác tệp không gắn trực tiếp với một story (hạ tầng dùng chung): " + ", ".join("`%s`" % f for f in khong) + ".")

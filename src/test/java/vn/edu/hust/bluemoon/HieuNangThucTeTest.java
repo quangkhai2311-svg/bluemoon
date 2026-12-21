@@ -22,7 +22,6 @@ import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.cache.CacheManager;
 import org.springframework.jdbc.core.JdbcTemplate;
 import tools.jackson.databind.ObjectMapper;
-import vn.edu.hust.bluemoon.thuphi.*;
 
 /**
  * Benchmark hiệu năng thực tế qua Tomcat HTTP thật (RANDOM_PORT) với nhiều người dùng đồng thời:

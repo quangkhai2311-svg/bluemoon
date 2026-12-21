@@ -24,11 +24,11 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.transaction.support.TransactionTemplate;
 import tools.jackson.databind.ObjectMapper;
-import vn.edu.hust.bluemoon.cauhinh.QuyenChuoi;
-import vn.edu.hust.bluemoon.cudan.CanHo;
-import vn.edu.hust.bluemoon.cudan.CanHoRepository;
-import vn.edu.hust.bluemoon.cudan.Ho;
-import vn.edu.hust.bluemoon.cudan.HoRepository;
+import vn.edu.hust.bluemoon.cauhinh.baomat.QuyenChuoi;
+import vn.edu.hust.bluemoon.cudan.entity.CanHo;
+import vn.edu.hust.bluemoon.cudan.repo.CanHoRepository;
+import vn.edu.hust.bluemoon.cudan.entity.Ho;
+import vn.edu.hust.bluemoon.cudan.repo.HoRepository;
 
 /**
  * Kiểm thử RBAC động theo chuỗi <bang>:<r|w|e> và lớp chặn thời gian chạy (Runtime DB Guard) tự động ROLLBACK.
@@ -43,7 +43,7 @@ class RbacDongVaRollbackTest {
     @Autowired TransactionTemplate txTemplate;
     @Autowired CanHoRepository canHoRepo;
     @Autowired HoRepository hoRepo;
-    @Autowired vn.edu.hust.bluemoon.cauhinh.DbGateway dbGateway;
+    @Autowired vn.edu.hust.bluemoon.cauhinh.db.DbGateway dbGateway;
     @Autowired JdbcTemplate jdbc;
 
     @BeforeEach
@@ -128,20 +128,20 @@ class RbacDongVaRollbackTest {
         assertThatThrownBy(() -> txTemplate.executeWithoutResult(status ->
                 canHoRepo.saveAndFlush(new CanHo("BYPASS1", 1, new BigDecimal("70"), "Đi lách"))))
                 .isInstanceOf(AccessDeniedException.class);
-        assertThat(dbGateway.doc(vn.edu.hust.bluemoon.cauhinh.BangDb.CAN_HO,
+        assertThat(dbGateway.doc(CanHo.class,
                 () -> canHoRepo.existsByMaCanHoIgnoreCase("BYPASS1"))).isFalse();
 
         // Trong 1 transaction thật qua DbGateway: Bước 1 ghi can_ho (HỢP LỆ), Bước 2 ghi ho (VI PHẠM -> bị chặn & rollback!)
         assertThatThrownBy(() -> txTemplate.executeWithoutResult(status -> {
-            CanHo c = dbGateway.ghi(vn.edu.hust.bluemoon.cauhinh.BangDb.CAN_HO,
+            CanHo c = dbGateway.ghi(CanHo.class,
                     () -> canHoRepo.saveAndFlush(new CanHo("RB001", 1, new BigDecimal("70"), "Sẽ bị rollback")));
-            dbGateway.ghi(vn.edu.hust.bluemoon.cauhinh.BangDb.HO,
+            dbGateway.ghi(Ho.class,
                     () -> hoRepo.saveAndFlush(new Ho("HRB01", c, "Người vi phạm", null, LocalDate.now())));
         })).isInstanceOf(AccessDeniedException.class);
 
         // Kiểm tra ngoài transaction: Bước 1 (can_ho RB001) đã bị ROLLBACK sạch, không có dòng nào trong DB!
         SecurityContextHolder.clearContext();
-        vn.edu.hust.bluemoon.cauhinh.BoKiemTraQuyen.donDepLuong();
+        vn.edu.hust.bluemoon.cauhinh.baomat.BoKiemTraQuyen.donDepLuong();
         assertThat(canHoRepo.existsByMaCanHoIgnoreCase("RB001")).isFalse();
         assertThat(hoRepo.count()).isZero();
     }
@@ -152,17 +152,17 @@ class RbacDongVaRollbackTest {
                 .map(SimpleGrantedAuthority::new).toList();
         var auth = new UsernamePasswordAuthenticationToken("admin", null, authorities);
         // Giả lập JWT vừa hết hạn 1 giây trước
-        auth.setDetails(new vn.edu.hust.bluemoon.cauhinh.BoKiemTraQuyen.ThongTinPhienJwt(
+        auth.setDetails(new vn.edu.hust.bluemoon.cauhinh.baomat.BoKiemTraQuyen.ThongTinPhienJwt(
                 java.time.Instant.now().getEpochSecond() - 1));
         SecurityContextHolder.getContext().setAuthentication(auth);
 
         assertThatThrownBy(() -> txTemplate.executeWithoutResult(status ->
-                dbGateway.ghi(vn.edu.hust.bluemoon.cauhinh.BangDb.CAN_HO,
+                dbGateway.ghi(CanHo.class,
                         () -> canHoRepo.saveAndFlush(new CanHo("EXP01", 1, new BigDecimal("70"), "Phiên hết hạn")))))
                 .isInstanceOf(AccessDeniedException.class);
 
         SecurityContextHolder.clearContext();
-        vn.edu.hust.bluemoon.cauhinh.BoKiemTraQuyen.donDepLuong();
+        vn.edu.hust.bluemoon.cauhinh.baomat.BoKiemTraQuyen.donDepLuong();
         assertThat(canHoRepo.existsByMaCanHoIgnoreCase("EXP01")).isFalse();
     }
 
@@ -199,14 +199,14 @@ class RbacDongVaRollbackTest {
                 new UsernamePasswordAuthenticationToken("gw_user", null, authorities));
 
         assertThatThrownBy(() -> txTemplate.executeWithoutResult(status -> {
-            CanHo c = dbGateway.ghi(vn.edu.hust.bluemoon.cauhinh.BangDb.CAN_HO,
+            CanHo c = dbGateway.ghi(CanHo.class,
                     () -> canHoRepo.saveAndFlush(new CanHo("GW001", 2, new BigDecimal("80"), "Qua DbGateway")));
-            dbGateway.ghi(vn.edu.hust.bluemoon.cauhinh.BangDb.HO,
+            dbGateway.ghi(Ho.class,
                     () -> hoRepo.saveAndFlush(new Ho("HGW01", c, "Bị chặn bởi DbGateway", null, LocalDate.now())));
         })).isInstanceOf(AccessDeniedException.class);
 
         SecurityContextHolder.clearContext();
-        vn.edu.hust.bluemoon.cauhinh.BoKiemTraQuyen.donDepLuong();
+        vn.edu.hust.bluemoon.cauhinh.baomat.BoKiemTraQuyen.donDepLuong();
         assertThat(canHoRepo.existsByMaCanHoIgnoreCase("GW001")).isFalse();
         assertThat(hoRepo.count()).isZero();
     }
@@ -221,12 +221,12 @@ class RbacDongVaRollbackTest {
 
         // Cố tình đặt save() bên trong db.doc(CAN_HO, ...) -> bị BaoVeTruyCapDbAspect chặn ngay lập tức!
         assertThatThrownBy(() -> txTemplate.executeWithoutResult(status ->
-                dbGateway.doc(vn.edu.hust.bluemoon.cauhinh.BangDb.CAN_HO,
+                dbGateway.doc(CanHo.class,
                         () -> canHoRepo.saveAndFlush(new CanHo("DOC_SAVE", 1, new BigDecimal("60"), "Ghi lén trong doc")))))
                 .isInstanceOf(AccessDeniedException.class);
 
         SecurityContextHolder.clearContext();
-        vn.edu.hust.bluemoon.cauhinh.BoKiemTraQuyen.donDepLuong();
+        vn.edu.hust.bluemoon.cauhinh.baomat.BoKiemTraQuyen.donDepLuong();
         assertThat(canHoRepo.existsByMaCanHoIgnoreCase("DOC_SAVE")).isFalse();
     }
 }

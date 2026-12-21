@@ -1,33 +1,38 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { apiDownload, apiFetch, formatTien } from '../api.js';
+
+function formatLocalDate(d) {
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
 
 export default function ThongKePage({ liveTick }) {
   const now = new Date();
-  const dauThang = new Date(now.getFullYear(), now.getMonth(), 1).toISOString().slice(0, 10);
-  const homNay = now.toISOString().slice(0, 10);
+  const dauThang = formatLocalDate(new Date(now.getFullYear(), now.getMonth(), 1));
+  const homNay = formatLocalDate(now);
 
   const [tu, setTu] = useState(dauThang);
   const [den, setDen] = useState(homNay);
   const [data, setData] = useState(null);
   const [err, setErr] = useState('');
-
-  const load = useCallback(async (t = tu, d = den) => {
-    setErr('');
-    try {
-      setData(await apiFetch(`/api/thong-ke?tu=${encodeURIComponent(t)}&den=${encodeURIComponent(d)}`));
-    } catch (e) {
-      setErr(e.message);
-    }
-  }, [tu, den]);
+  const [range, setRange] = useState({ tu, den });
+  const query = new URLSearchParams(range).toString();
 
   useEffect(() => {
-    load();
-  }, [liveTick]); // eslint-disable-line react-hooks/exhaustive-deps
+    const ctrl = new AbortController();
+    setErr('');
+    apiFetch(`/api/thong-ke?${query}`, { signal: ctrl.signal })
+      .then(kq => { if (!ctrl.signal.aborted) setData(kq); })
+      .catch(e => { if (!ctrl.signal.aborted) setErr(e.message); });
+    return () => ctrl.abort();
+  }, [range, query, liveTick]);
 
   const xuat = async () => {
     setErr('');
     try {
-      await apiDownload(`/api/thong-ke/xuat?tu=${encodeURIComponent(tu)}&den=${encodeURIComponent(den)}`, 'thong-ke-thuc-thu.xlsx');
+      await apiDownload(`/api/thong-ke/xuat?${query}`, 'thong-ke-thuc-thu.xlsx');
     } catch (e) {
       setErr(e.message);
     }
@@ -43,7 +48,7 @@ export default function ThongKePage({ liveTick }) {
       {err && <div className="alert error">{err}</div>}
 
       <div className="card">
-        <form onSubmit={(e) => { e.preventDefault(); load(tu, den); }}>
+        <form onSubmit={(e) => { e.preventDefault(); setRange({ tu, den }); }}>
           <div className="grid-2">
             <div className="field">
               <label>Từ ngày</label>

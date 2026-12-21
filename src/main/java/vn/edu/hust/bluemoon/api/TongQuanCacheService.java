@@ -3,12 +3,13 @@ package vn.edu.hust.bluemoon.api;
 import org.springframework.cache.annotation.Cacheable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import vn.edu.hust.bluemoon.cauhinh.CacheConfig;
-import vn.edu.hust.bluemoon.cudan.CanHoRepository;
-import vn.edu.hust.bluemoon.cudan.HoRepository;
-import vn.edu.hust.bluemoon.cudan.NhanKhauRepository;
-import vn.edu.hust.bluemoon.cudan.TrangThaiCuTru;
-import vn.edu.hust.bluemoon.taikhoan.TaiKhoanRepository;
+import vn.edu.hust.bluemoon.cauhinh.cache.CacheConfig;
+import vn.edu.hust.bluemoon.cauhinh.db.DocHeThong;
+import vn.edu.hust.bluemoon.cudan.repo.CanHoRepository;
+import vn.edu.hust.bluemoon.cudan.repo.HoRepository;
+import vn.edu.hust.bluemoon.cudan.repo.NhanKhauRepository;
+import vn.edu.hust.bluemoon.cudan.entity.TrangThaiCuTru;
+import vn.edu.hust.bluemoon.taikhoan.repo.TaiKhoanRepository;
 
 /**
  * Cache số liệu tổng quan Dashboard (tối đa 10 mục, TTL 2 phút) để tránh nhiều trình duyệt
@@ -30,8 +31,9 @@ public class TongQuanCacheService {
         this.taiKhoanRepo = taiKhoanRepo;
     }
 
+    @DocHeThong
     @Transactional(readOnly = true)
-    @Cacheable(cacheNames = CacheConfig.TONG_QUAN, key = "'mac-dinh'")
+    @Cacheable(cacheNames = CacheConfig.TONG_QUAN, key = "'mac-dinh'", sync = true)
     public TongQuanDto lay() {
         return new TongQuanDto(
                 canHoRepo.count(),

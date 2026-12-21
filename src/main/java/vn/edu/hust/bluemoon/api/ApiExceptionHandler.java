@@ -1,9 +1,12 @@
 package vn.edu.hust.bluemoon.api;
 
+import jakarta.validation.ConstraintViolationException;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.CannotAcquireLockException;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.dao.PessimisticLockingFailureException;
 import org.springframework.dao.QueryTimeoutException;
@@ -12,6 +15,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
+import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
@@ -19,12 +23,13 @@ import org.springframework.web.method.annotation.MethodArgumentTypeMismatchExcep
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 import vn.edu.hust.bluemoon.chung.KhongTimThayException;
 import vn.edu.hust.bluemoon.chung.NghiepVuException;
+import vn.edu.hust.bluemoon.thuphi.service.XungDotMaPhienException;
 
 /**
- * Chuẩn hóa phản hồi lỗi JSON cho toàn bộ REST API dưới gói api/.
- * Mọi lỗi 400/404/405/409/500 đều được bắt và trả về đúng mã HTTP, tuyệt đối không trôi sang /error biến thành 401.
+ * Chuẩn hóa phản hồi lỗi JSON cho toàn bộ hệ thống REST API (kể cả lỗi 404/405 ở tầng routing).
+ * Mọi lỗi 400/404/405/409/500 đều được bắt và trả về đúng mã HTTP JSON, tuyệt đối không trôi sang /error.
  */
-@RestControllerAdvice(basePackages = "vn.edu.hust.bluemoon.api")
+@RestControllerAdvice
 public class ApiExceptionHandler {
 
     private static final Logger log = LoggerFactory.getLogger(ApiExceptionHandler.class);
@@ -39,6 +44,26 @@ public class ApiExceptionHandler {
     public ResponseEntity<Map<String, Object>> nghiepVu(NghiepVuException e) {
         String thongBao = e.getLoi().values().stream().findFirst().orElse("Dữ liệu không hợp lệ");
         return ResponseEntity.badRequest().body(Map.of("thongBao", thongBao, "loi", e.getLoi()));
+    }
+
+    @ExceptionHandler(MethodArgumentNotValidException.class)
+    public ResponseEntity<Map<String, Object>> loiValid(MethodArgumentNotValidException e) {
+        Map<String, String> loi = new LinkedHashMap<>();
+        e.getBindingResult().getFieldErrors().forEach(fe -> loi.putIfAbsent(fe.getField(), fe.getDefaultMessage()));
+        String thongBao = loi.values().stream().findFirst().orElse("Dữ liệu không hợp lệ");
+        return ResponseEntity.badRequest().body(Map.of("thongBao", thongBao, "loi", loi));
+    }
+
+    @ExceptionHandler(ConstraintViolationException.class)
+    public ResponseEntity<Map<String, Object>> loiRangBuoc(ConstraintViolationException e) {
+        Map<String, String> loi = new LinkedHashMap<>();
+        e.getConstraintViolations().forEach(v -> {
+            String p = v.getPropertyPath().toString();
+            String truong = p.contains(".") ? p.substring(p.lastIndexOf('.') + 1) : (p.isEmpty() ? "chung" : p);
+            loi.putIfAbsent(truong, v.getMessage());
+        });
+        String thongBao = loi.values().stream().findFirst().orElse("Dữ liệu không hợp lệ");
+        return ResponseEntity.badRequest().body(Map.of("thongBao", thongBao, "loi", loi));
     }
 
     @ExceptionHandler({KhongTimThayException.class, NoResourceFoundException.class})
@@ -64,6 +89,22 @@ public class ApiExceptionHandler {
     public ResponseEntity<Map<String, Object>> xungDotKhoa(Exception e) {
         return ResponseEntity.status(HttpStatus.CONFLICT)
                 .body(Map.of("thongBao", "Dữ liệu đang được người khác xử lý, vui lòng thử lại sau giây lát"));
+    }
+
+    @ExceptionHandler(XungDotMaPhienException.class)
+    public ResponseEntity<Map<String, Object>> trungPhien(XungDotMaPhienException e) {
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("thongBao", e.getMessage()));
+    }
+
+    @ExceptionHandler(DataIntegrityViolationException.class)
+    public ResponseEntity<Map<String, Object>> rangBuocDb(DataIntegrityViolationException e) {
+        // Hai khoản phải thu khác nhau không chia sẻ khóa dòng. UNIQUE vẫn phân xử nếu mã phiên trùng.
+        if (e.getMostSpecificCause() instanceof java.sql.SQLException sql
+                && ("23505".equals(sql.getSQLState()) || sql.getErrorCode() == 1062)) {
+            return ResponseEntity.status(HttpStatus.CONFLICT)
+                    .body(Map.of("thongBao", "Dữ liệu đã tồn tại. Hãy kiểm tra lại trước khi lưu."));
+        }
+        return loiHeThong(e);
     }
 
     @ExceptionHandler(Exception.class)

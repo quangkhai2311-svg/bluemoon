@@ -13,13 +13,13 @@ import org.springframework.cache.caffeine.CaffeineCache;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.support.TransactionTemplate;
 import vn.edu.hust.bluemoon.api.TongQuanCacheService;
-import vn.edu.hust.bluemoon.cauhinh.CacheConfig;
-import vn.edu.hust.bluemoon.cudan.CanHoService;
-import vn.edu.hust.bluemoon.taikhoan.TaiKhoan;
-import vn.edu.hust.bluemoon.taikhoan.TaiKhoanCacheService;
-import vn.edu.hust.bluemoon.taikhoan.TaiKhoanForm;
-import vn.edu.hust.bluemoon.taikhoan.TaiKhoanService;
-import vn.edu.hust.bluemoon.taikhoan.VaiTro;
+import vn.edu.hust.bluemoon.cauhinh.cache.CacheConfig;
+import vn.edu.hust.bluemoon.cudan.service.CanHoService;
+import vn.edu.hust.bluemoon.taikhoan.entity.TaiKhoan;
+import vn.edu.hust.bluemoon.taikhoan.service.TaiKhoanCacheService;
+import vn.edu.hust.bluemoon.taikhoan.dto.TaiKhoanForm;
+import vn.edu.hust.bluemoon.taikhoan.service.TaiKhoanService;
+import vn.edu.hust.bluemoon.taikhoan.entity.VaiTro;
 
 /**
  * Kiểm thử Caffeine Cache (W-TinyLFU) + TuDongXoaCacheAspect:
@@ -112,5 +112,17 @@ class CacheCaffeineTest {
         // UPDATE thuộc tính thường (không đổi tổng số căn hộ) -> giữ nguyên cache TONG_QUAN (0 miss thừa)
         canHoService.capNhat(canHo.getId(), CuDanTest.canHo("CH_OK", "80"));
         assertThat(tqCache.get("mac-dinh")).isNotNull();
+    }
+
+    @Test
+    void chongBaoCacheSingleFlightKhiNhieuLuongMissCungLuc() throws Exception {
+        CaffeineCache tqCache = (CaffeineCache) cacheManager.getCache(CacheConfig.TONG_QUAN);
+        tqCache.clear();
+        long missTruoc = tqCache.getNativeCache().stats().missCount();
+
+        var kq = GiaoDichNopTienTest.chayCungLuc(20, () -> tongQuanCache.lay());
+        assertThat(kq).hasSize(20);
+        // Nhờ @Cacheable(sync = true), 20 luồng cùng miss chỉ có đúng 1 luồng xuống DB tải dữ liệu
+        assertThat(tqCache.getNativeCache().stats().missCount() - missTruoc).isEqualTo(1L);
     }
 }

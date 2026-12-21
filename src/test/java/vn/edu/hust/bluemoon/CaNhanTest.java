@@ -14,7 +14,15 @@ import org.springframework.security.authentication.UsernamePasswordAuthenticatio
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.transaction.annotation.Transactional;
-import vn.edu.hust.bluemoon.taikhoan.*;
+import vn.edu.hust.bluemoon.cauhinh.db.DbGateway;
+import vn.edu.hust.bluemoon.taikhoan.dto.DoiMatKhauForm;
+import vn.edu.hust.bluemoon.taikhoan.dto.TaiKhoanForm;
+import vn.edu.hust.bluemoon.taikhoan.dto.ThongTinCaNhanForm;
+import vn.edu.hust.bluemoon.taikhoan.entity.TaiKhoan;
+import vn.edu.hust.bluemoon.taikhoan.entity.VaiTro;
+import vn.edu.hust.bluemoon.taikhoan.repo.TaiKhoanRepository;
+import vn.edu.hust.bluemoon.taikhoan.service.CaNhanService;
+import vn.edu.hust.bluemoon.taikhoan.service.TaiKhoanService;
 
 /** Kiểm thử theo AC của US-018 (đổi mật khẩu, sửa thông tin cá nhân, chống IDOR tại DbGateway). */
 @SpringBootTest
@@ -27,6 +35,7 @@ class CaNhanTest {
 
     @Autowired TaiKhoanService taiKhoanService;
     @Autowired TaiKhoanRepository taiKhoanRepo;
+    @Autowired DbGateway db;
     @Autowired CaNhanService caNhanService;
     @Autowired PasswordEncoder encoder;
 
@@ -54,7 +63,7 @@ class CaNhanTest {
     }
 
     String matKhauDaBam() {
-        return taiKhoanRepo.findByTenDangNhapIgnoreCase("thuquy1").orElseThrow().getMatKhau();
+        return db.docCaNhan("thuquy1", () -> taiKhoanRepo.findByTenDangNhapIgnoreCase("thuquy1")).orElseThrow().getMatKhau();
     }
 
     @Nested
@@ -101,7 +110,7 @@ class CaNhanTest {
             f.setHoTen("Hoàng Thị Em Mới");
             f.setSoDienThoai("0912 345 678");
             caNhanService.capNhatThongTin("thuquy1", f);
-            TaiKhoan tk = taiKhoanRepo.findByTenDangNhapIgnoreCase("thuquy1").orElseThrow();
+            TaiKhoan tk = db.docCaNhan("thuquy1", () -> taiKhoanRepo.findByTenDangNhapIgnoreCase("thuquy1")).orElseThrow();
             assertThat(tk.getHoTen()).isEqualTo("Hoàng Thị Em Mới");
             assertThat(tk.getSoDienThoai()).isEqualTo("0912 345 678");
         }
@@ -114,7 +123,7 @@ class CaNhanTest {
             f.setSoDienThoai("abc");
             assertThat(DongGopTest.loiCua(() -> caNhanService.capNhatThongTin("thuquy1", f), "hoTen"))
                     .isEqualTo("Chưa nhập họ tên");
-            assertThat(taiKhoanRepo.findByTenDangNhapIgnoreCase("thuquy1").orElseThrow().getHoTen()).isEqualTo("Hoàng Thị Em");
+            assertThat(db.docCaNhan("thuquy1", () -> taiKhoanRepo.findByTenDangNhapIgnoreCase("thuquy1")).orElseThrow().getHoTen()).isEqualTo("Hoàng Thị Em");
         }
 
         @Test

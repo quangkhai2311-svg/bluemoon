@@ -1,35 +1,28 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
+import { PhanTrang, useDanhSach } from '../PhanTrang.jsx';
 import { apiFetch } from '../api.js';
 
 const EMPTY = { maHo: '', canHoId: '', nguoiDaiDien: '', soDienThoai: '' };
 
 export default function HoListPage({ coQuyenSua, liveTick }) {
-  const [list, setList] = useState([]);
-  const [canHoList, setCanHoList] = useState([]);
+  const [kieu, setKieu] = useState('CHUA');
+  const [query, setQuery] = useState('');
   const [q, setQ] = useState('');
   const [form, setForm] = useState(EMPTY);
   const [msg, setMsg] = useState('');
   const [err, setErr] = useState('');
   const [fieldErr, setFieldErr] = useState({});
 
-  const load = useCallback(async (query = q) => {
-    try {
-      const qs = query.trim() ? `?q=${encodeURIComponent(query.trim())}` : '';
-      const [hoData, chData] = await Promise.all([
-        apiFetch(`/api/ho${qs}`),
-        coQuyenSua ? apiFetch('/api/can-ho') : Promise.resolve([]),
-      ]);
-      setList(hoData);
-      if (coQuyenSua) setCanHoList(chData);
-    } catch (e) {
-      setErr(e.message);
-    }
-  }, [coQuyenSua, q]);
+  const data = useDanhSach('/api/ho' + query, liveTick, setErr);
+  const canHo = useDanhSach(coQuyenSua ? '/api/can-ho' : null, liveTick, setErr);
+  const { list } = data;
 
-  useEffect(() => {
-    load();
-  }, [load, liveTick]);
+  function search(e) {
+    e.preventDefault();
+    setQuery('?' + new URLSearchParams({ q: q.trim(), kieu }));
+    data.changePage(0);
+  }
 
   const submit = async (e) => {
     e.preventDefault();
@@ -48,7 +41,7 @@ export default function HoListPage({ coQuyenSua, liveTick }) {
       });
       setMsg(`Đã thêm hộ ${created.maHo}`);
       setForm(EMPTY);
-      load();
+      data.reload();
     } catch (e2) {
       setErr(e2.message);
       setFieldErr(e2.loi || {});
@@ -59,7 +52,12 @@ export default function HoListPage({ coQuyenSua, liveTick }) {
     <div>
       <div className="page-header">
         <h1>Quản lý hộ gia đình (US-002)</h1>
-        <form onSubmit={(e) => { e.preventDefault(); load(q); }} style={{ display: 'flex', gap: 8 }}>
+        <form onSubmit={search} style={{ display: 'flex', gap: 8 }}>
+          <select aria-label="Kiểu tìm" value={kieu} onChange={e => setKieu(e.target.value)}>
+            <option value="CHUA">Tìm tất cả</option>
+            <option value="DUNG_MA">Đúng mã hộ</option>
+            <option value="DAU_MA">Bắt đầu bằng mã hộ</option>
+          </select>
           <input
             value={q}
             onChange={(e) => setQ(e.target.value)}
@@ -87,10 +85,11 @@ export default function HoListPage({ coQuyenSua, liveTick }) {
                 <label>Căn hộ *</label>
                 <select value={form.canHoId} onChange={(e) => setForm({ ...form, canHoId: e.target.value })}>
                   <option value="">-- Chọn căn hộ --</option>
-                  {canHoList.map((c) => (
+                  {canHo.list.map((c) => (
                     <option key={c.id} value={c.id}>{c.maCanHo} ({c.dienTich} m²)</option>
                   ))}
                 </select>
+                <PhanTrang data={canHo} onChange={() => setForm({ ...form, canHoId: '' })} />
                 {fieldErr.canHoId && <span className="err">{fieldErr.canHoId}</span>}
               </div>
               <div className="field">
@@ -139,6 +138,7 @@ export default function HoListPage({ coQuyenSua, liveTick }) {
             )}
           </tbody>
         </table>
+        <PhanTrang data={data} />
       </div>
     </div>
   );

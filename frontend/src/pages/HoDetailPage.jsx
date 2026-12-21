@@ -135,7 +135,7 @@ export default function HoDetailPage({ coQuyenSua, coQuyenTamTruDoc, coQuyenTamT
                 <td>{n.quanHeChuHo || '—'}</td>
                 {coQuyenSua && (
                   <td>
-                    <button className="danger sm" onClick={() => { setChuyenDiId(n.id); setCdForm({ ngayChuyenDi: '', noiChuyenDen: '' }); }}>
+                    <button className="danger sm" disabled={!coQuyenTamTruGhi} onClick={() => { setChuyenDiId(n.id); setCdForm({ ngayChuyenDi: '', noiChuyenDen: '' }); }}>
                       Chuyển đi
                     </button>
                   </td>
@@ -149,7 +149,7 @@ export default function HoDetailPage({ coQuyenSua, coQuyenTamTruDoc, coQuyenTamT
         </table>
       </div>
 
-      {coQuyenSua && chuyenDiId && (
+      {coQuyenSua && coQuyenTamTruGhi && chuyenDiId && (
         <div className="card">
           <h2>Ghi chuyển đi (US-005)</h2>
           <form onSubmit={submitChuyenDi}>
@@ -324,7 +324,7 @@ export default function HoDetailPage({ coQuyenSua, coQuyenTamTruDoc, coQuyenTamT
                 <tr key={t.id}>
                   <td>{t.maNhanKhau} — {t.hoTen}</td>
                   <td><span className="badge">{t.tenLoai}</span></td>
-                  <td>{t.tuNgay} → {t.denNgay}</td>
+                  <td>{t.tuNgay} → {t.denNgay}{t.ngayDung && ` (dừng từ ${t.ngayDung})`}</td>
                   <td>{t.diaDiem || '—'}</td>
                   <td>{t.lyDo || '—'}</td>
                 </tr>

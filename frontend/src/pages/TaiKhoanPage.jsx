@@ -1,12 +1,14 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import { PhanTrang, useDanhSach } from '../PhanTrang.jsx';
 import { apiFetch } from '../api.js';
 
-const EMPTY = { tenDangNhap: '', hoTen: '', matKhau: '', vaiTro: 'CAN_BO_CU_DAN' };
+const EMPTY = { tenDangNhap: '', hoTen: '', matKhau: '', vaiTro: '' };
 const EMPTY_VT = { maVaiTro: '', tenVaiTro: '', quyenChuoi: '' };
 
 export default function TaiKhoanPage({ currentUser, coQuyenVaiTro, liveTick }) {
-  const [list, setList] = useState([]);
+  const [revision, setRevision] = useState(0);
   const [vaiTros, setVaiTros] = useState([]);
+  const [vaiTroReady, setVaiTroReady] = useState(false);
   const [form, setForm] = useState(EMPTY);
   const [vtForm, setVtForm] = useState(EMPTY_VT);
   const [suaVtId, setSuaVtId] = useState(null);
@@ -14,43 +16,57 @@ export default function TaiKhoanPage({ currentUser, coQuyenVaiTro, liveTick }) {
   const [err, setErr] = useState('');
   const [fieldErr, setFieldErr] = useState({});
 
-  const load = useCallback(async () => {
+  const dsTk = useDanhSach('/api/tai-khoan', liveTick + revision, setErr);
+  const list = dsTk.list;
+
+  const loadVaiTro = useCallback(async (signal) => {
+    if (!coQuyenVaiTro) {
+      setVaiTros([]);
+      setVaiTroReady(false);
+      return;
+    }
     try {
-      const [dsTk, dsVt] = await Promise.all([
-        apiFetch('/api/tai-khoan'),
-        coQuyenVaiTro ? apiFetch('/api/vai-tro').catch(() => []) : Promise.resolve([]),
-      ]);
-      setList(dsTk);
-      if (dsVt.length > 0) setVaiTros(dsVt);
+      const dsVt = await apiFetch('/api/vai-tro', { signal });
+      if (signal.aborted) return;
+      setVaiTros(dsVt);
+      setVaiTroReady(true);
+      setForm((old) => {
+        if (old.vaiTro && dsVt.some((v) => v.maVaiTro === old.vaiTro)) return old;
+        const macDinh = dsVt.find((v) => v.maVaiTro === 'CAN_BO_CU_DAN')?.maVaiTro || dsVt[0]?.maVaiTro || '';
+        return { ...old, vaiTro: macDinh };
+      });
     } catch (e) {
-      setErr(e.message);
+      if (signal.aborted) return;
+      setVaiTros([]);
+      setVaiTroReady(false);
+      setForm((old) => ({ ...old, vaiTro: '' }));
+      setErr(`Không tải được danh sách vai trò: ${e.message}`);
     }
   }, [coQuyenVaiTro]);
 
   useEffect(() => {
-    load();
-  }, [load, liveTick]);
+    const ctrl = new AbortController();
+    loadVaiTro(ctrl.signal);
+    return () => ctrl.abort();
+  }, [loadVaiTro, liveTick, revision]);
 
-  const roleOptions = vaiTros.length > 0
-    ? vaiTros.map((v) => ({ value: v.maVaiTro, label: v.tenVaiTro }))
-    : [
-        { value: 'QUAN_TRI', label: 'Quản trị viên' },
-        { value: 'CAN_BO_CU_DAN', label: 'Cán bộ cư dân' },
-        { value: 'CAN_BO_THU_PHI', label: 'Cán bộ thu phí' },
-        { value: 'THU_QUY', label: 'Thủ quỹ' },
-        { value: 'CHI_XEM', label: 'Chỉ xem' },
-      ];
+  const roleOptions = vaiTros.map((v) => ({ value: v.maVaiTro, label: v.tenVaiTro }));
+  const macDinhVaiTro = vaiTros.find((v) => v.maVaiTro === 'CAN_BO_CU_DAN')?.maVaiTro || vaiTros[0]?.maVaiTro || '';
 
   const submit = async (e) => {
     e.preventDefault();
+    if (!vaiTroReady || !form.vaiTro) {
+      setErr('Chưa tải được danh sách vai trò hợp lệ, không thể tạo tài khoản.');
+      return;
+    }
     setMsg('');
     setErr('');
     setFieldErr({});
     try {
       await apiFetch('/api/tai-khoan', { method: 'POST', body: JSON.stringify(form) });
       setMsg(`Đã tạo tài khoản ${form.tenDangNhap}`);
-      setForm(EMPTY);
-      load();
+      setForm({ ...EMPTY, vaiTro: macDinhVaiTro });
+      setRevision((v) => v + 1);
     } catch (e2) {
       setErr(e2.message);
       setFieldErr(e2.loi || {});
@@ -63,7 +79,7 @@ export default function TaiKhoanPage({ currentUser, coQuyenVaiTro, liveTick }) {
     try {
       await apiFetch(`/api/tai-khoan/${id}/vai-tro`, { method: 'PUT', body: JSON.stringify({ vaiTro }) });
       setMsg('Đã cập nhật vai trò');
-      load();
+      setRevision((v) => v + 1);
     } catch (e) {
       setErr(e.message);
     }
@@ -75,7 +91,7 @@ export default function TaiKhoanPage({ currentUser, coQuyenVaiTro, liveTick }) {
     try {
       await apiFetch(`/api/tai-khoan/${tk.id}/${tk.hoatDong ? 'khoa' : 'mo-khoa'}`, { method: 'POST' });
       setMsg(tk.hoatDong ? `Đã khóa ${tk.tenDangNhap}` : `Đã mở khóa ${tk.tenDangNhap}`);
-      load();
+      setRevision((v) => v + 1);
     } catch (e) {
       setErr(e.message);
     }
@@ -99,7 +115,7 @@ export default function TaiKhoanPage({ currentUser, coQuyenVaiTro, liveTick }) {
       }
       setVtForm(EMPTY_VT);
       setSuaVtId(null);
-      load();
+      setRevision((v) => v + 1);
     } catch (e2) {
       setErr(e2.message);
       setFieldErr(e2.loi || {});
@@ -136,13 +152,18 @@ export default function TaiKhoanPage({ currentUser, coQuyenVaiTro, liveTick }) {
             </div>
             <div className="field">
               <label>Vai trò *</label>
-              <select value={form.vaiTro} onChange={(e) => setForm({ ...form, vaiTro: e.target.value })}>
+              <select
+                value={form.vaiTro}
+                disabled={!vaiTroReady || roleOptions.length === 0}
+                onChange={(e) => setForm({ ...form, vaiTro: e.target.value })}
+              >
+                {!vaiTroReady && <option value="">-- Chưa tải được vai trò --</option>}
                 {roleOptions.map((v) => <option key={v.value} value={v.value}>{v.label}</option>)}
               </select>
             </div>
           </div>
           <div className="actions">
-            <button type="submit">Đăng ký tài khoản</button>
+            <button type="submit" disabled={!vaiTroReady || !form.vaiTro}>Đăng ký tài khoản</button>
           </div>
         </form>
       </div>
@@ -168,10 +189,12 @@ export default function TaiKhoanPage({ currentUser, coQuyenVaiTro, liveTick }) {
                   <select
                     value={tk.vaiTro}
                     onChange={(e) => doiVaiTro(tk.id, e.target.value)}
-                    disabled={tk.tenDangNhap === currentUser || tk.tenDangNhap === 'admin'}
+                    disabled={!vaiTroReady || roleOptions.length === 0 || tk.tenDangNhap === currentUser || tk.tenDangNhap === 'admin'}
                     style={{ padding: '4px 8px', borderRadius: 6, border: '1px solid #cbd5e1' }}
                   >
-                    {roleOptions.map((v) => <option key={v.value} value={v.value}>{v.label}</option>)}
+                    {roleOptions.length === 0
+                      ? <option value={tk.vaiTro}>{tk.tenVaiTro || tk.vaiTro}</option>
+                      : roleOptions.map((v) => <option key={v.value} value={v.value}>{v.label}</option>)}
                   </select>
                 </td>
                 <td>
@@ -193,6 +216,7 @@ export default function TaiKhoanPage({ currentUser, coQuyenVaiTro, liveTick }) {
             ))}
           </tbody>
         </table>
+        <PhanTrang data={dsTk} />
       </div>
 
       {coQuyenVaiTro && vaiTros.length > 0 && (

@@ -1,12 +1,13 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { apiFetch, formatTien } from '../api.js';
+import { useTrangBaoCao } from '../PhanTrang.jsx';
 
 const EMPTY_KT = { maKhoanThu: '', tenKhoanThu: '', loai: 'BAT_BUOC', cachTinh: 'THEO_DIEN_TICH', donGia: '', ghiChu: '' };
 
 export default function KhoanThuPage({ coQuyenSua, liveTick }) {
   const [list, setList] = useState([]);
   const [selected, setSelected] = useState(null);
-  const [kyDetail, setKyDetail] = useState(null);
+  const [detail, setDetail] = useState(null);
   const [ktForm, setKtForm] = useState(EMPTY_KT);
   const now = new Date();
   const [kyForm, setKyForm] = useState({ thang: now.getMonth() + 1, nam: now.getFullYear(), hanNop: '' });
@@ -14,49 +15,65 @@ export default function KhoanThuPage({ coQuyenSua, liveTick }) {
   const [msg, setMsg] = useState('');
   const [err, setErr] = useState('');
   const [fieldErr, setFieldErr] = useState({});
+  const listAbortRef = useRef(null);
+  const selection = useRef(null);
+  const { data: kyDetail, page: kyPage, hasNext, load, changePage } =
+    useTrangBaoCao(null, liveTick, 'dsPhaiThu', setErr);
 
   const loadList = useCallback(async () => {
+    listAbortRef.current?.abort();
+    const ctrl = new AbortController();
+    listAbortRef.current = ctrl;
     try {
-      setList(await apiFetch('/api/khoan-thu'));
+      const rows = await apiFetch('/api/khoan-thu', { signal: ctrl.signal });
+      if (!ctrl.signal.aborted) setList(rows);
     } catch (e) {
-      setErr(e.message);
+      if (!ctrl.signal.aborted) setErr(e.message);
     }
   }, []);
 
-  const loadDetail = useCallback(async (id) => {
-    try {
-      setSelected(await apiFetch(`/api/khoan-thu/${id}`));
-    } catch (e) {
-      setErr(e.message);
+  function loadDetail(id) {
+    if (selection.current?.id !== id) {
+      selection.current = { id };
+      setSelected(null);
+      load(null);
     }
-  }, []);
+    setDetail({ id });
+  }
 
-  const loadKy = useCallback(async (kyId) => {
-    try {
-      setKyDetail(await apiFetch(`/api/ky-thu/${kyId}`));
-    } catch (e) {
-      setErr(e.message);
-    }
-  }, []);
+  function loadKy(id) {
+    load(`/api/ky-thu/${id}`);
+  }
 
   useEffect(() => {
     loadList();
-    if (selected) loadDetail(selected.khoanThu.id);
-    if (kyDetail) loadKy(kyDetail.kyThu.id);
-  }, [liveTick]); // eslint-disable-line react-hooks/exhaustive-deps
+    return () => listAbortRef.current?.abort();
+  }, [loadList, liveTick]);
+
+  useEffect(() => {
+    if (!detail) return;
+    const ctrl = new AbortController();
+    apiFetch(`/api/khoan-thu/${detail.id}`, { signal: ctrl.signal })
+      .then(data => { if (!ctrl.signal.aborted) setSelected(data); })
+      .catch(e => { if (!ctrl.signal.aborted) setErr(e.message); });
+    return () => ctrl.abort();
+  }, [detail, liveTick]);
 
   const taoKhoanThu = async (e) => {
     e.preventDefault();
     setMsg('');
     setErr('');
     setFieldErr({});
+    const source = selection.current;
     try {
       const k = await apiFetch('/api/khoan-thu', { method: 'POST', body: JSON.stringify(ktForm) });
+      loadList();
+      if (selection.current !== source) return;
       setMsg(`Đã tạo khoản thu ${k.maKhoanThu}`);
       setKtForm(EMPTY_KT);
-      loadList();
       loadDetail(k.id);
     } catch (e2) {
+      if (selection.current !== source) return;
       setErr(e2.message);
       setFieldErr(e2.loi || {});
     }
@@ -67,15 +84,18 @@ export default function KhoanThuPage({ coQuyenSua, liveTick }) {
     setMsg('');
     setErr('');
     setFieldErr({});
+    const source = selection.current;
     try {
       const kq = await apiFetch(`/api/khoan-thu/${selected.khoanThu.id}/ky`, {
         method: 'POST',
         body: JSON.stringify({ thang: Number(kyForm.thang), nam: Number(kyForm.nam), hanNop: kyForm.hanNop }),
       });
+      if (selection.current !== source) return;
       setMsg(`Kỳ ${kq.kyThu.thang}/${kq.kyThu.nam}: lập mới ${kq.lapMoi}, giữ nguyên ${kq.giuNguyen}, chưa lập được ${kq.chuaLapDuoc}`);
       loadDetail(selected.khoanThu.id);
       loadKy(kq.kyThu.id);
     } catch (e2) {
+      if (selection.current !== source) return;
       setErr(e2.message);
       setFieldErr(e2.loi || {});
     }
@@ -84,11 +104,14 @@ export default function KhoanThuPage({ coQuyenSua, liveTick }) {
   const lapLai = async (kyId) => {
     setMsg('');
     setErr('');
+    const source = selection.current;
     try {
       const kq = await apiFetch(`/api/ky-thu/${kyId}/lap-lai`, { method: 'POST' });
+      if (selection.current !== source) return;
       setMsg(`Đã lập lại: bổ sung ${kq.lapMoi} hộ, giữ nguyên ${kq.giuNguyen}, chưa lập được ${kq.chuaLapDuoc}`);
       loadKy(kyId);
     } catch (e) {
+      if (selection.current !== source) return;
       setErr(e.message);
     }
   };
@@ -98,12 +121,15 @@ export default function KhoanThuPage({ coQuyenSua, liveTick }) {
     setMsg('');
     setErr('');
     setFieldErr({});
+    const source = selection.current;
     try {
       await apiFetch(`/api/khoan-thu/${selected.khoanThu.id}/dot`, { method: 'POST', body: JSON.stringify(dotForm) });
+      if (selection.current !== source) return;
       setMsg(`Đã mở đợt đóng góp ${dotForm.tenDot}`);
       setDotForm({ tenDot: '', ngayBatDau: '', ngayKetThuc: '' });
       loadDetail(selected.khoanThu.id);
     } catch (e2) {
+      if (selection.current !== source) return;
       setErr(e2.message);
       setFieldErr(e2.loi || {});
     }
@@ -190,7 +216,7 @@ export default function KhoanThuPage({ coQuyenSua, liveTick }) {
                 <td>{k.tenCachTinh || '—'}</td>
                 <td>{k.donGia ? formatTien(k.donGia) : '—'}</td>
                 <td>
-                  <button className="secondary sm" onClick={() => { setKyDetail(null); loadDetail(k.id); }}>
+                  <button className="secondary sm" onClick={() => loadDetail(k.id)}>
                     Xem kỳ / đợt
                   </button>
                 </td>
@@ -347,6 +373,19 @@ export default function KhoanThuPage({ coQuyenSua, liveTick }) {
               ))}
             </tbody>
           </table>
+          {(kyPage > 0 || hasNext) && (
+            <div className="actions" style={{ marginTop: 12 }}>
+              <button type="button" className="secondary sm" disabled={kyPage === 0}
+                      onClick={() => changePage(kyPage - 1)}>
+                Trang trước
+              </button>
+              <span style={{ alignSelf: 'center', color: '#64748b' }}>Trang {kyPage + 1}</span>
+              <button type="button" className="secondary sm" disabled={!hasNext}
+                      onClick={() => changePage(kyPage + 1)}>
+                Trang sau
+              </button>
+            </div>
+          )}
         </div>
       )}
     </div>

@@ -13,12 +13,32 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.data.domain.PageRequest;
-import vn.edu.hust.bluemoon.cauhinh.BangDb;
-import vn.edu.hust.bluemoon.cauhinh.DbGateway;
+import vn.edu.hust.bluemoon.cauhinh.db.DbGateway;
 import vn.edu.hust.bluemoon.chung.NghiepVuException;
 import vn.edu.hust.bluemoon.chung.SoTien;
-import vn.edu.hust.bluemoon.cudan.*;
-import vn.edu.hust.bluemoon.thuphi.*;
+import vn.edu.hust.bluemoon.cudan.entity.CanHo;
+import vn.edu.hust.bluemoon.cudan.entity.Ho;
+import vn.edu.hust.bluemoon.cudan.service.CanHoService;
+import vn.edu.hust.bluemoon.cudan.service.HoService;
+import vn.edu.hust.bluemoon.thuphi.dto.DotDongGopForm;
+import vn.edu.hust.bluemoon.thuphi.dto.KetQuaGhiNop;
+import vn.edu.hust.bluemoon.thuphi.dto.KetQuaLapKy;
+import vn.edu.hust.bluemoon.thuphi.dto.KhoanThuForm;
+import vn.edu.hust.bluemoon.thuphi.dto.KyThuForm;
+import vn.edu.hust.bluemoon.thuphi.dto.LanNopDto;
+import vn.edu.hust.bluemoon.thuphi.dto.NopTienForm;
+import vn.edu.hust.bluemoon.thuphi.entity.CachTinh;
+import vn.edu.hust.bluemoon.thuphi.entity.DotDongGop;
+import vn.edu.hust.bluemoon.thuphi.entity.KhoanPhaiThu;
+import vn.edu.hust.bluemoon.thuphi.entity.KhoanThu;
+import vn.edu.hust.bluemoon.thuphi.entity.KyThu;
+import vn.edu.hust.bluemoon.thuphi.entity.LanNop;
+import vn.edu.hust.bluemoon.thuphi.entity.LoaiKhoanThu;
+import vn.edu.hust.bluemoon.thuphi.entity.TrangThaiPhaiThu;
+import vn.edu.hust.bluemoon.thuphi.repo.LanNopRepository;
+import vn.edu.hust.bluemoon.thuphi.service.KhoanThuService;
+import vn.edu.hust.bluemoon.thuphi.service.KyThuService;
+import vn.edu.hust.bluemoon.thuphi.service.NopTienService;
 
 /** Kiểm thử theo AC của US-008, US-009, US-010, US-011 và phần "kỳ đã lập không đổi" của US-001 AC3. */
 @SpringBootTest
@@ -305,7 +325,7 @@ class ThuPhiTest {
                         .as("số tiền \"%s\"", sai).isInstanceOf(NghiepVuException.class)
                         .satisfies(e -> assertThat(((NghiepVuException) e).getLoi()).containsKey("soTien"));
             }
-            assertThat(lanNopRepo.count()).isZero();
+            assertThat(jdbc.queryForObject("select count(*) from lan_nop", Long.class)).isZero();
             assertThat(phaiThuCua(p.getKyThu(), "H001").getSoDaThu()).isEqualByComparingTo("0");
         }
 
@@ -313,7 +333,7 @@ class ThuPhiTest {
         void AC3_lichSuCoHoKhoanKyTienNguoiThuThoiDiem() {
             KhoanPhaiThu p = phaiThu528500();
             nopTienService.ghi(nop(p, "100.000"), "thuquy1");
-            LanNopDto l = db.doc(BangDb.LAN_NOP, () -> lanNopRepo.cuaHoDto(p.getHo().getId())).getFirst();
+            LanNopDto l = db.doc(LanNop.class, () -> lanNopRepo.cuaHoDto(p.getHo().getId())).getFirst();
             assertThat(l.maHo()).isEqualTo("H001");
             assertThat(l.chuHo()).isEqualTo("Nguyễn Văn An");
             assertThat(l.maKhoanThu()).isEqualTo("PDV");
@@ -322,7 +342,7 @@ class ThuPhiTest {
             assertThat(l.soTien()).isEqualByComparingTo("100000");
             assertThat(l.nguoiThu()).isEqualTo("thuquy1");
             assertThat(l.thoiDiem()).isNotNull();
-            assertThat(db.doc(BangDb.LAN_NOP, () -> lanNopRepo.lichSuDto(PageRequest.of(0, 200)))).hasSize(1);
+            assertThat(db.doc(LanNop.class, () -> lanNopRepo.lichSuDto(PageRequest.of(0, 200)))).hasSize(1);
         }
 
         @Test
@@ -333,7 +353,7 @@ class ThuPhiTest {
             nopTienService.ghi(nop(p, "528.500"), "thuquy");
             assertThatThrownBy(() -> nopTienService.ghi(nop(p, "1"), "thuquy"))
                     .isInstanceOf(NghiepVuException.class).hasMessageContaining("đã nộp đủ");
-            assertThat(lanNopRepo.count()).isEqualTo(1);
+            assertThat(jdbc.queryForObject("select count(*) from lan_nop", Long.class)).isEqualTo(1);
         }
     }
 
@@ -350,7 +370,7 @@ class ThuPhiTest {
             assertThat(lan1.ghiTrung()).isFalse();
             assertThat(lan2.ghiTrung()).isTrue();
             assertThat(lan3.lanNop().getId()).isEqualTo(lan1.lanNop().getId());
-            assertThat(lanNopRepo.count()).isEqualTo(1);
+            assertThat(jdbc.queryForObject("select count(*) from lan_nop", Long.class)).isEqualTo(1);
             assertThat(phaiThuCua(p.getKyThu(), "H001").getSoDaThu()).isEqualByComparingTo("528500");
         }
 
@@ -359,7 +379,7 @@ class ThuPhiTest {
             KhoanPhaiThu p = phaiThu528500();
             nopTienService.ghi(nop(p, "100.000"), "thuquy");
             nopTienService.ghi(nop(p, "100.000"), "thuquy");
-            assertThat(lanNopRepo.count()).isEqualTo(2);
+            assertThat(jdbc.queryForObject("select count(*) from lan_nop", Long.class)).isEqualTo(2);
             assertThat(phaiThuCua(p.getKyThu(), "H001").getSoDaThu()).isEqualByComparingTo("200000");
         }
 
@@ -369,7 +389,7 @@ class ThuPhiTest {
             NopTienForm f = nop(p, "100.000");
             f.setMaPhien(" ");
             assertThatThrownBy(() -> nopTienService.ghi(f, "thuquy")).isInstanceOf(NghiepVuException.class);
-            assertThat(lanNopRepo.count()).isZero();
+            assertThat(jdbc.queryForObject("select count(*) from lan_nop", Long.class)).isZero();
         }
     }
 }

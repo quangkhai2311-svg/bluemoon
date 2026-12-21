@@ -10,8 +10,25 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.annotation.Transactional;
-import vn.edu.hust.bluemoon.cudan.*;
-import vn.edu.hust.bluemoon.thuphi.*;
+import vn.edu.hust.bluemoon.cudan.entity.Ho;
+import vn.edu.hust.bluemoon.cudan.service.CanHoService;
+import vn.edu.hust.bluemoon.cudan.service.HoService;
+import vn.edu.hust.bluemoon.thuphi.dto.DongThongKe;
+import vn.edu.hust.bluemoon.thuphi.dto.DotDongGopForm;
+import vn.edu.hust.bluemoon.thuphi.dto.PhaiThuDto;
+import vn.edu.hust.bluemoon.thuphi.entity.CachTinh;
+import vn.edu.hust.bluemoon.thuphi.entity.DotDongGop;
+import vn.edu.hust.bluemoon.thuphi.entity.KhoanPhaiThu;
+import vn.edu.hust.bluemoon.thuphi.entity.KhoanThu;
+import vn.edu.hust.bluemoon.thuphi.entity.KyThu;
+import vn.edu.hust.bluemoon.thuphi.entity.LanNop;
+import vn.edu.hust.bluemoon.thuphi.entity.LoaiKhoanThu;
+import vn.edu.hust.bluemoon.thuphi.service.CongNoService;
+import vn.edu.hust.bluemoon.thuphi.service.DongGopService;
+import vn.edu.hust.bluemoon.thuphi.service.KhoanThuService;
+import vn.edu.hust.bluemoon.thuphi.service.KyThuService;
+import vn.edu.hust.bluemoon.thuphi.service.NopTienService;
+import vn.edu.hust.bluemoon.thuphi.service.ThongKeService;
 
 /** Kiểm thử theo AC của US-014 (lọc hộ còn thiếu theo kỳ) và US-015 (thống kê thực thu). */
 @SpringBootTest

@@ -20,8 +20,20 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
-import vn.edu.hust.bluemoon.cudan.*;
-import vn.edu.hust.bluemoon.thuphi.*;
+import vn.edu.hust.bluemoon.cudan.entity.CanHo;
+import vn.edu.hust.bluemoon.cudan.service.CanHoService;
+import vn.edu.hust.bluemoon.cudan.service.HoService;
+import vn.edu.hust.bluemoon.thuphi.dto.KetQuaGhiNop;
+import vn.edu.hust.bluemoon.thuphi.dto.NopTienForm;
+import vn.edu.hust.bluemoon.thuphi.entity.CachTinh;
+import vn.edu.hust.bluemoon.thuphi.entity.KhoanPhaiThu;
+import vn.edu.hust.bluemoon.thuphi.entity.KhoanThu;
+import vn.edu.hust.bluemoon.thuphi.entity.KyThu;
+import vn.edu.hust.bluemoon.thuphi.entity.LoaiKhoanThu;
+import vn.edu.hust.bluemoon.thuphi.repo.LanNopRepository;
+import vn.edu.hust.bluemoon.thuphi.service.KhoanThuService;
+import vn.edu.hust.bluemoon.thuphi.service.KyThuService;
+import vn.edu.hust.bluemoon.thuphi.service.NopTienService;
 
 /**
  * Ghi nộp chạy thật trong giao dịch CSDL riêng (lớp test không bọc @Transactional), để thấy được
@@ -74,7 +86,7 @@ class GiaoDichNopTienTest {
     void US010_AC4_loiGiuaChungThiKhongGhiGiVaSoConThieuGiuNguyen() {
         assertThatThrownBy(() -> nopTienService.ghi(form("100.000"), "x".repeat(60)))
                 .isInstanceOf(DataIntegrityViolationException.class);
-        assertThat(lanNopRepo.count()).isZero();
+        assertThat(jdbc.queryForObject("select count(*) from lan_nop", Long.class)).isZero();
         KhoanPhaiThu p = kyThuService.layPhaiThu(phaiThuId);
         assertThat(p.getSoDaThu()).isEqualByComparingTo("0");
         assertThat(p.getSoConThieu()).isEqualByComparingTo("528500");
@@ -86,7 +98,7 @@ class GiaoDichNopTienTest {
         NopTienForm f = form("528.500");
         List<KetQuaGhiNop> kq = chayCungLuc(4, () -> nopTienService.ghi(f, "thuquy"));
         assertThat(kq).filteredOn(k -> !k.ghiTrung()).hasSize(1);
-        assertThat(lanNopRepo.count()).isEqualTo(1);
+        assertThat(jdbc.queryForObject("select count(*) from lan_nop", Long.class)).isEqualTo(1);
         assertThat(kyThuService.layPhaiThu(phaiThuId).getSoDaThu()).isEqualByComparingTo("528500");
     }
 
@@ -95,7 +107,7 @@ class GiaoDichNopTienTest {
     void US010_AC5_haiLanNopKhacNhauCungLucKhongVuotSoConThieu() throws Exception {
         List<Object> kq = chayCungLucBatLoi(2, () -> nopTienService.ghi(form("300.000"), "thuquy"));
         assertThat(kq).filteredOn(o -> o instanceof KetQuaGhiNop).hasSize(1);
-        assertThat(lanNopRepo.count()).isEqualTo(1);
+        assertThat(jdbc.queryForObject("select count(*) from lan_nop", Long.class)).isEqualTo(1);
         assertThat(kyThuService.layPhaiThu(phaiThuId).getSoDaThu()).isEqualByComparingTo("300000");
     }
 
@@ -125,7 +137,7 @@ class GiaoDichNopTienTest {
                         return e;
                     } finally {
                         SecurityContextHolder.clearContext();
-                        vn.edu.hust.bluemoon.cauhinh.BoKiemTraQuyen.donDepLuong();
+                        vn.edu.hust.bluemoon.cauhinh.baomat.BoKiemTraQuyen.donDepLuong();
                     }
                 }));
             }

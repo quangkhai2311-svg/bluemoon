@@ -5,12 +5,16 @@ import java.math.RoundingMode;
 import java.text.DecimalFormat;
 import java.text.DecimalFormatSymbols;
 import java.util.Locale;
+import java.util.regex.Pattern;
 
 /** Tiền tính bằng đồng, không có phần lẻ. */
 public final class SoTien {
 
     /** Trần cho số tiền một lần ghi (cột DECIMAL(15)): chặn gõ nhầm thừa nhiều chữ số. */
     public static final BigDecimal TOI_DA = new BigDecimal("999999999999");
+    private static final Pattern MAU_DON_VI = Pattern.compile("\\s*[đĐ]$");
+    private static final Pattern MAU_SO_NGUYEN = Pattern.compile("\\d+|\\d{1,3}([.,\\s]\\d{3})+");
+    private static final Pattern MAU_NGAN_CACH = Pattern.compile("[.,\\s]");
 
     private SoTien() {
     }
@@ -21,10 +25,10 @@ public final class SoTien {
      */
     public static BigDecimal doc(String s) {
         if (s == null) return null;
-        String t = s.trim().replaceFirst("\\s*[đĐ]$", "");
+        String t = MAU_DON_VI.matcher(s.trim()).replaceFirst("");
         // chỉ coi dấu chấm, phẩy là ngăn cách hàng nghìn khi đứng trước đúng 3 chữ số: "7.5" bị từ chối, không hiểu thành 75
-        if (!t.matches("\\d+|\\d{1,3}([.,\\s]\\d{3})+")) return null;
-        return new BigDecimal(t.replaceAll("[.,\\s]", ""));
+        if (!MAU_SO_NGUYEN.matcher(t).matches()) return null;
+        return new BigDecimal(MAU_NGAN_CACH.matcher(t).replaceAll(""));
     }
 
     /** Người dùng gõ số âm (để báo "không được âm" thay vì "không phải số"). */
@@ -43,13 +47,21 @@ public final class SoTien {
         return f.format(x) + " đ";
     }
 
+    public static final BigDecimal TOI_DA_CSDL = new BigDecimal("999999999999999");
+
     private static final String[] CHU_SO = {"không", "một", "hai", "ba", "bốn", "năm", "sáu", "bảy", "tám", "chín"};
-    private static final String[] DON_VI_NHOM = {"", "nghìn", "triệu", "tỷ"};
+    private static final String[] DON_VI_NHOM = {"", "nghìn", "triệu", "tỷ", "nghìn tỷ"};
 
     /** US-013: số tiền bằng chữ trên giấy xác nhận. 1005000 → "Một triệu không trăm linh năm nghìn đồng". */
     public static String bangChu(BigDecimal x) {
+        if (lamTron(x).compareTo(TOI_DA) > 0) throw new IllegalArgumentException("Ngoài khoảng đọc được: " + x);
+        return bangChuTrenPhieu(x);
+    }
+
+    /** Đọc được cả giao dịch cũ đã lưu đủ 15 chữ số trước khi áp dụng trần ghi mới. */
+    public static String bangChuTrenPhieu(BigDecimal x) {
         long so = lamTron(x).longValueExact();
-        if (so < 0 || so > TOI_DA.longValue()) throw new IllegalArgumentException("Ngoài khoảng đọc được: " + x);
+        if (so < 0 || so > TOI_DA_CSDL.longValue()) throw new IllegalArgumentException("Ngoài khoảng đọc được: " + x);
         if (so == 0) return "Không đồng";
         int[] nhom = new int[DON_VI_NHOM.length];
         for (int i = 0; i < nhom.length; i++, so /= 1000) nhom[i] = (int) (so % 1000);

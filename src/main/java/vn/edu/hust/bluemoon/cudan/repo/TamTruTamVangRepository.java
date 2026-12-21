@@ -37,4 +37,12 @@ public interface TamTruTamVangRepository extends JpaRepository<TamTruTamVang, Lo
     @EntityGraph(attributePaths = "nhanKhau")
     @Query("select t from TamTruTamVang t where (t.ngayDung is null or t.ngayDung > :ngay) and t.tuNgay <= :ngay and t.denNgay >= :ngay")
     List<TamTruTamVang> conHieuLuc(LocalDate ngay);
+
+    /** Các đợt tạm trú/tạm vắng đang hiệu lực và sắp hết hạn trong khoảng [tuNgay, denNgay]. */
+    @EntityGraph(attributePaths = {"nhanKhau", "ho", "ho.canHo"})
+    @Query("""
+            select t from TamTruTamVang t
+            where t.ngayDung is null and t.denNgay >= :tuNgay and t.denNgay <= :denNgay
+            order by t.denNgay asc, t.id asc""")
+    List<TamTruTamVang> sapHetHan(LocalDate tuNgay, LocalDate denNgay);
 }

@@ -13,6 +13,7 @@ import org.springframework.web.bind.annotation.*;
 import vn.edu.hust.bluemoon.chung.PhanTrang;
 import vn.edu.hust.bluemoon.chung.XuatExcel;
 import vn.edu.hust.bluemoon.thuphi.dto.DongThongKe;
+import vn.edu.hust.bluemoon.thuphi.dto.ThongBaoPhiDto;
 import vn.edu.hust.bluemoon.thuphi.service.CongNoService;
 import vn.edu.hust.bluemoon.thuphi.service.ThongKeService;
 import vn.edu.hust.bluemoon.cauhinh.baomat.YeuCauQuyen;
@@ -45,12 +46,24 @@ public class CongNoThongKeApiController {
             @RequestParam(required = false) Integer thang,
             @RequestParam(required = false) Integer nam,
             @RequestParam(required = false) Long khoanThuId,
+            @RequestParam(defaultValue = "false") boolean chiQuaHan,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "100") int size) {
         LocalDate homNay = LocalDate.now(clock);
         int t = thang == null ? homNay.getMonthValue() : thang;
         int n = nam == null ? homNay.getYear() : nam;
-        return congNoService.locConThieu(t, n, khoanThuId, PhanTrang.tao(page, size));
+        return congNoService.locConThieu(t, n, khoanThuId, chiQuaHan, PhanTrang.tao(page, size));
+    }
+
+    @GetMapping("/thong-bao-phi/ho/{hoId}")
+    public ThongBaoPhiDto thongBaoPhi(
+            @PathVariable Long hoId,
+            @RequestParam(required = false) Integer thang,
+            @RequestParam(required = false) Integer nam) {
+        LocalDate homNay = LocalDate.now(clock);
+        int t = thang == null ? homNay.getMonthValue() : thang;
+        int n = nam == null ? homNay.getYear() : nam;
+        return congNoService.thongBaoPhi(hoId, t, n);
     }
 
     @GetMapping("/thong-ke")
@@ -97,10 +110,14 @@ public class CongNoThongKeApiController {
 
     public record ThongKeDto(LocalDate tu, LocalDate den, List<DongThongKe> batBuoc, BigDecimal tongBatBuoc,
                              List<DongThongKe> tuNguyen, BigDecimal tongTuNguyen,
-                             BigDecimal tongCong, long soGiaoDich) {
+                             BigDecimal tongCong, long soGiaoDich,
+                             BigDecimal tongTienMat, BigDecimal tongChuyenKhoan,
+                             long soGiaoDichTienMat, long soGiaoDichChuyenKhoan) {
         static ThongKeDto tu(ThongKeService.KetQuaThongKe kq) {
             return new ThongKeDto(kq.tu(), kq.den(), kq.batBuoc(), kq.tongBatBuoc(),
-                    kq.tuNguyen(), kq.tongTuNguyen(), kq.tongCong(), kq.soGiaoDich());
+                    kq.tuNguyen(), kq.tongTuNguyen(), kq.tongCong(), kq.soGiaoDich(),
+                    kq.tongTienMat(), kq.tongChuyenKhoan(),
+                    kq.soGiaoDichTienMat(), kq.soGiaoDichChuyenKhoan());
         }
     }
 }

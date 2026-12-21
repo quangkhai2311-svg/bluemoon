@@ -57,11 +57,36 @@ public class DongGop implements ThucThe {
     @Column(name = "ten_nguoi_thu", length = 100)
     private String tenNguoiThu;
 
+    @Enumerated(EnumType.STRING)
+    @Column(name = "hinh_thuc", nullable = false, length = 20)
+    private HinhThucThanhToan hinhThuc = HinhThucThanhToan.TIEN_MAT;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "trang_thai", nullable = false, length = 20)
+    private TrangThaiGiaoDich trangThai = TrangThaiGiaoDich.HOP_LE;
+
+    @Column(name = "ly_do_huy", length = 255)
+    private String lyDoHuy;
+
+    @Column(name = "nguoi_huy", length = 50)
+    private String nguoiHuy;
+
+    @Column(name = "thoi_diem_huy")
+    private LocalDateTime thoiDiemHuy;
+
+    @Column(name = "so_lan_in", nullable = false)
+    private int soLanIn = 0;
+
     protected DongGop() {
     }
 
     public DongGop(String maPhien, DotDongGop dot, Ho ho, BigDecimal soTien, String nguoiDong, String nguoiThu,
             LocalDateTime thoiDiem, String ghiChu, String tenNguoiThu) {
+        this(maPhien, dot, ho, soTien, nguoiDong, nguoiThu, thoiDiem, ghiChu, tenNguoiThu, HinhThucThanhToan.TIEN_MAT);
+    }
+
+    public DongGop(String maPhien, DotDongGop dot, Ho ho, BigDecimal soTien, String nguoiDong, String nguoiThu,
+            LocalDateTime thoiDiem, String ghiChu, String tenNguoiThu, HinhThucThanhToan hinhThuc) {
         this.maPhien = maPhien;
         this.dot = dot;
         this.ho = ho;
@@ -72,6 +97,8 @@ public class DongGop implements ThucThe {
         this.tenNguoiThu = tenNguoiThu;
         this.thoiDiem = thoiDiem;
         this.ghiChu = ghiChu;
+        this.hinhThuc = hinhThuc == null ? HinhThucThanhToan.TIEN_MAT : hinhThuc;
+        this.trangThai = TrangThaiGiaoDich.HOP_LE;
     }
 
     public Long getId() { return id; }
@@ -83,6 +110,25 @@ public class DongGop implements ThucThe {
     public String getNguoiThu() { return nguoiThu; }
     public LocalDateTime getThoiDiem() { return thoiDiem; }
     public String getGhiChu() { return ghiChu; }
+    public HinhThucThanhToan getHinhThuc() { return hinhThuc; }
+    public TrangThaiGiaoDich getTrangThai() { return trangThai; }
+    public String getLyDoHuy() { return lyDoHuy; }
+    public String getNguoiHuy() { return nguoiHuy; }
+    public LocalDateTime getThoiDiemHuy() { return thoiDiemHuy; }
+    public int getSoLanIn() { return soLanIn; }
+    public boolean isDaHuy() { return trangThai == TrangThaiGiaoDich.DA_HUY; }
+
+    public void huy(String lyDo, String nguoiHuy, LocalDateTime luc) {
+        this.trangThai = TrangThaiGiaoDich.DA_HUY;
+        this.lyDoHuy = lyDo;
+        this.nguoiHuy = nguoiHuy;
+        this.thoiDiemHuy = luc;
+    }
+
+    public int tangSoLanIn() {
+        this.soLanIn++;
+        return this.soLanIn;
+    }
 
     /** US-013: mã giao dịch in trên giấy xác nhận, suy ra từ khóa chính nên xuất lại vẫn giữ nguyên. */
     public String getMaGiaoDich() { return MaGiaoDich.dongGop(id); }

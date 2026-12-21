@@ -62,6 +62,11 @@ public class CuDanMoRongApiController {
         return TamTruDto.tu(t);
     }
 
+    @GetMapping("/tam-tru/sap-het-han")
+    public List<TamTruSapHetHanDto> tamTruSapHetHan(@RequestParam(defaultValue = "7") int soNgay) {
+        return tamTruService.sapHetHan(soNgay).stream().map(TamTruSapHetHanDto::tu).toList();
+    }
+
     @GetMapping("/nhan-khau")
     public List<TraCuuNhanKhauDto> traCuu(
             @RequestParam(required = false) String maHo,
@@ -109,6 +114,19 @@ public class CuDanMoRongApiController {
                     t.getNhanKhau().getHoTen(), t.getLoai().name(), t.getLoai().getTen(),
                     t.getTuNgay(), t.getDenNgay(), t.getDiaDiem(), t.getLyDo(),
                     t.getNguoiGhi(), t.getThoiDiemGhi(), t.getNgayDung());
+        }
+    }
+
+    public record TamTruSapHetHanDto(Long id, Long hoId, String maHo, String maCanHo,
+                                     Long nhanKhauId, String maNhanKhau, String hoTen,
+                                     String loai, String tenLoai, LocalDate tuNgay, LocalDate denNgay,
+                                     String diaDiem, String lyDo) {
+        static TamTruSapHetHanDto tu(TamTruTamVang t) {
+            return new TamTruSapHetHanDto(t.getId(), t.getHo().getId(), t.getHo().getMaHo(),
+                    t.getHo().getCanHo().getMaCanHo(), t.getNhanKhau().getId(),
+                    t.getNhanKhau().getMaNhanKhau(), t.getNhanKhau().getHoTen(),
+                    t.getLoai().name(), t.getLoai().getTen(), t.getTuNgay(), t.getDenNgay(),
+                    t.getDiaDiem(), t.getLyDo());
         }
     }
 }

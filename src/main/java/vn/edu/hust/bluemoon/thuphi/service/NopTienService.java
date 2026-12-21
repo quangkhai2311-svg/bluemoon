@@ -17,17 +17,19 @@ import vn.edu.hust.bluemoon.chung.KhongTimThayException;
 import vn.edu.hust.bluemoon.chung.KiemTra;
 import vn.edu.hust.bluemoon.chung.NghiepVuException;
 import vn.edu.hust.bluemoon.chung.SoTien;
+import vn.edu.hust.bluemoon.taikhoan.service.NhatKyKiemToanService;
 import vn.edu.hust.bluemoon.taikhoan.service.TaiKhoanCacheService;
 import vn.edu.hust.bluemoon.thuphi.dto.DongGopDto;
+import vn.edu.hust.bluemoon.thuphi.dto.HuyGiaoDichForm;
 import vn.edu.hust.bluemoon.thuphi.dto.KetQuaGhiNop;
 import vn.edu.hust.bluemoon.thuphi.dto.LanNopDto;
 import vn.edu.hust.bluemoon.thuphi.dto.NopTienForm;
 import vn.edu.hust.bluemoon.thuphi.dto.PhaiThuDto;
+import vn.edu.hust.bluemoon.thuphi.entity.HinhThucThanhToan;
 import vn.edu.hust.bluemoon.thuphi.entity.KhoanPhaiThu;
 import vn.edu.hust.bluemoon.thuphi.entity.LanNop;
 import vn.edu.hust.bluemoon.thuphi.repo.KhoanPhaiThuRepository;
 import vn.edu.hust.bluemoon.thuphi.repo.LanNopRepository;
-import vn.edu.hust.bluemoon.cauhinh.baomat.YeuCauQuyen;
 
 /**
  * US-010: ghi từng lần hộ nộp tiền. US-011: lưu lại cùng một lần nộp không ghi thêm.
@@ -43,16 +45,18 @@ public class NopTienService {
     private final DbGateway db;
     private final Clock clock;
     private final TaiKhoanCacheService taiKhoanCache;
+    private final NhatKyKiemToanService nhatKyService;
 
     public NopTienService(KhoanPhaiThuRepository phaiThuRepo, LanNopRepository lanNopRepo,
                           DongGopService dongGopService, DbGateway db,
-                          TaiKhoanCacheService taiKhoanCache, Clock clock) {
+                          TaiKhoanCacheService taiKhoanCache, NhatKyKiemToanService nhatKyService, Clock clock) {
         this.phaiThuRepo = phaiThuRepo;
         this.lanNopRepo = lanNopRepo;
         this.dongGopService = dongGopService;
         this.db = db;
         this.clock = clock;
         this.taiKhoanCache = taiKhoanCache;
+        this.nhatKyService = nhatKyService;
     }
 
     public record ThuPhiCuaHo(List<PhaiThuDto> phaiThu, List<LanNopDto> lanNop, List<DongGopDto> dongGop) {}
@@ -107,13 +111,15 @@ public class NopTienService {
         BigDecimal soTien = SoTien.doc(soTienNhap);
         String nguoiNop = KiemTra.chuanHoa(f.getNguoiNop());
         String ghiChu = KiemTra.chuanHoa(f.getGhiChu());
+        HinhThucThanhToan hinhThuc = HinhThucThanhToan.tuChuoi(f.getHinhThuc());
         if (daLuu.isPresent()) {
             LanNop cu = daLuu.get();
             if (!cu.getKhoanPhaiThu().getId().equals(p.getId())
                     || soTien == null || cu.getSoTien().compareTo(soTien) != 0
                     || !Objects.equals(cu.getNguoiNop(), nguoiNop)
                     || !Objects.equals(cu.getGhiChu(), ghiChu)
-                    || !Objects.equals(cu.getNguoiThu(), nguoiThu)) {
+                    || !Objects.equals(cu.getNguoiThu(), nguoiThu)
+                    || (hinhThuc != null && cu.getHinhThuc() != hinhThuc)) {
                 throw new XungDotMaPhienException();
             }
             return new KetQuaGhiNop(cu, true);
@@ -121,6 +127,7 @@ public class NopTienService {
 
         KiemTra kt = KiemTra.tu(f)
                 .neu(!p.isDaLap(), "soTien", "Kỳ này chưa lập được số phải thu cho hộ, chưa ghi nộp được")
+                .neu(hinhThuc == null, "hinhThuc", "Hình thức thanh toán không hợp lệ")
                 .batBuoc("soTien", soTienNhap, "số tiền");
         if (!kt.coLoi("soTien")) {
             // AC2: số tiền ≤ 0 hoặc không phải số
@@ -140,7 +147,37 @@ public class NopTienService {
         p.ghiNhan(soTien);
         String tenNguoiThu = taiKhoanCache.lay(nguoiThu)
                 .map(TaiKhoanCacheService.ThongTinXacThuc::hoTen).orElse(nguoiThu);
-        LanNop lan = db.ghi(LanNop.class, () -> lanNopRepo.saveAndFlush(new LanNop(maPhien, p, soTien, nguoiNop, nguoiThu, LocalDateTime.now(clock), ghiChu, tenNguoiThu)));
+        LanNop lan = db.ghi(LanNop.class, () -> lanNopRepo.saveAndFlush(
+                new LanNop(maPhien, p, soTien, nguoiNop, nguoiThu, LocalDateTime.now(clock), ghiChu, tenNguoiThu, hinhThuc)));
         return new KetQuaGhiNop(lan, false);
+    }
+
+    /** Hủy phiếu thu ghi nhầm: không xóa cứng, bắt buộc lý do, tự trừ lại số đã thu và ghi nhật ký kiểm toán. */
+    @YeuCauQuyen(ghi = {KhoanPhaiThu.class, LanNop.class})
+    public LanNopDto huy(Long lanNopId, HuyGiaoDichForm f, String nguoiHuy) {
+        HuyGiaoDichForm form = f == null ? new HuyGiaoDichForm() : f;
+        String lyDo = KiemTra.chuanHoa(form.getLyDo());
+        KiemTra.tu(form).batBuoc("lyDo", lyDo, "lý do hủy").nemNeuCoLoi();
+
+        LanNop lan = db.khoaDeGhi(LanNop.class, lanNopId)
+                .orElseThrow(() -> new KhongTimThayException("Không tìm thấy lần nộp"));
+        if (lan.isDaHuy()) {
+            throw new NghiepVuException("chung", "Phiếu thu này đã được hủy trước đó");
+        }
+        KhoanPhaiThu p = db.khoaDeGhi(KhoanPhaiThu.class, lan.getKhoanPhaiThu().getId())
+                .orElseThrow(() -> new KhongTimThayException("Không tìm thấy khoản phải thu"));
+        p.huyGhiNhan(lan.getSoTien());
+        lan.huy(lyDo, nguoiHuy, LocalDateTime.now(clock));
+        nhatKyService.ghi("HUY_LAN_NOP", lan.getMaGiaoDich(),
+                "Hủy " + SoTien.hienThi(lan.getSoTien()) + " đ — Lý do: " + lyDo);
+        return layLanNopDto(lanNopId);
+    }
+
+    /** Ghi nhận một lần in giấy xác nhận để đánh dấu "BẢN SAO" từ lần in thứ 2 trở đi. */
+    @YeuCauQuyen(ghi = LanNop.class)
+    public int danhDauDaIn(Long lanNopId) {
+        LanNop lan = db.khoaDeGhi(LanNop.class, lanNopId)
+                .orElseThrow(() -> new KhongTimThayException("Không tìm thấy lần nộp"));
+        return lan.tangSoLanIn();
     }
 }

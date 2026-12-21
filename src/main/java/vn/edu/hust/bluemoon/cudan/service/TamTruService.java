@@ -83,4 +83,13 @@ public class TamTruService {
                 .map(t -> "Hết hạn tạm trú từ " + t.getDenNgay().plusDays(1).format(NgayThang.HIEN_THI))
                 .orElse(THUONG_TRU);
     }
+
+    /** Danh sách đợt tạm trú/tạm vắng sắp hết hạn trong soNgay ngày tới (mặc định 7 ngày) để nhắc gia hạn. */
+    @Transactional(readOnly = true)
+    @YeuCauQuyen(doc = TamTruTamVang.class)
+    public List<TamTruTamVang> sapHetHan(int soNgay) {
+        int ngay = Math.max(1, Math.min(soNgay, 90));
+        LocalDate homNay = LocalDate.now(clock);
+        return db.doc(TamTruTamVang.class, () -> repo.sapHetHan(homNay, homNay.plusDays(ngay)));
+    }
 }

@@ -19,12 +19,16 @@ import vn.edu.hust.bluemoon.chung.NghiepVuException;
 import vn.edu.hust.bluemoon.chung.SoTien;
 import vn.edu.hust.bluemoon.cudan.entity.Ho;
 import vn.edu.hust.bluemoon.cudan.repo.HoRepository;
+import vn.edu.hust.bluemoon.taikhoan.service.NhatKyKiemToanService;
 import vn.edu.hust.bluemoon.taikhoan.service.TaiKhoanCacheService;
 import vn.edu.hust.bluemoon.thuphi.dto.DongGopDto;
 import vn.edu.hust.bluemoon.thuphi.dto.DongGopForm;
+import vn.edu.hust.bluemoon.thuphi.dto.HuyGiaoDichForm;
 import vn.edu.hust.bluemoon.thuphi.dto.KetQuaDongGop;
 import vn.edu.hust.bluemoon.thuphi.entity.DongGop;
 import vn.edu.hust.bluemoon.thuphi.entity.DotDongGop;
+import vn.edu.hust.bluemoon.thuphi.entity.HinhThucThanhToan;
+import vn.edu.hust.bluemoon.thuphi.entity.TrangThaiGiaoDich;
 import vn.edu.hust.bluemoon.thuphi.repo.DongGopRepository;
 import vn.edu.hust.bluemoon.thuphi.repo.DotDongGopRepository;
 import vn.edu.hust.bluemoon.cauhinh.baomat.YeuCauQuyen;
@@ -44,15 +48,18 @@ public class DongGopService {
     private final DbGateway db;
     private final Clock clock;
     private final TaiKhoanCacheService taiKhoanCache;
+    private final NhatKyKiemToanService nhatKyService;
 
     public DongGopService(DongGopRepository dongGopRepo, DotDongGopRepository dotRepo,
-                          HoRepository hoRepo, DbGateway db, TaiKhoanCacheService taiKhoanCache, Clock clock) {
+                          HoRepository hoRepo, DbGateway db, TaiKhoanCacheService taiKhoanCache,
+                          NhatKyKiemToanService nhatKyService, Clock clock) {
         this.dongGopRepo = dongGopRepo;
         this.dotRepo = dotRepo;
         this.hoRepo = hoRepo;
         this.db = db;
         this.clock = clock;
         this.taiKhoanCache = taiKhoanCache;
+        this.nhatKyService = nhatKyService;
     }
 
     @Transactional(readOnly = true)
@@ -77,8 +84,10 @@ public class DongGopService {
         return db.docNguyenTu(() -> {
             DotDongGop dot = layDot(dotId);
             List<DongGopDto> ds = cuaDotDto(dotId);
-            // Tính tổng trực tiếp từ chính snapshot ds vừa đọc: 0 race condition, bớt 1 truy vấn DB
-            BigDecimal tong = ds.stream().map(DongGopDto::soTien).reduce(BigDecimal.ZERO, BigDecimal::add);
+            // Tính tổng trực tiếp từ chính snapshot ds vừa đọc (chỉ tính phiếu HOP_LE): 0 race condition, bớt 1 truy vấn DB
+            BigDecimal tong = ds.stream()
+                    .filter(d -> TrangThaiGiaoDich.HOP_LE.name().equals(d.trangThai()))
+                    .map(DongGopDto::soTien).reduce(BigDecimal.ZERO, BigDecimal::add);
             return new ChiTietDot(dot, tong, ds);
         });
     }
@@ -119,11 +128,13 @@ public class DongGopService {
 
     private KetQuaDongGop kiemTraPhien(DongGop cu, DongGopForm f, String nguoiThu) {
         BigDecimal soTien = SoTien.doc(KiemTra.chuanHoa(f.getSoTien()));
+        HinhThucThanhToan hinhThuc = HinhThucThanhToan.tuChuoi(f.getHinhThuc());
         if (!cu.getDot().getId().equals(f.getDotId()) || !cu.getHo().getId().equals(f.getHoId())
                 || soTien == null || cu.getSoTien().compareTo(soTien) != 0
                 || !Objects.equals(cu.getNguoiDong(), KiemTra.chuanHoa(f.getNguoiDong()))
                 || !Objects.equals(cu.getGhiChu(), KiemTra.chuanHoa(f.getGhiChu()))
-                || !Objects.equals(cu.getNguoiThu(), nguoiThu)) {
+                || !Objects.equals(cu.getNguoiThu(), nguoiThu)
+                || (hinhThuc != null && cu.getHinhThuc() != hinhThuc)) {
             throw new XungDotMaPhienException();
         }
         return new KetQuaDongGop(cu, true);
@@ -145,6 +156,7 @@ public class DongGopService {
         BigDecimal soTien = SoTien.doc(soTienNhap);
         String nguoiDong = KiemTra.chuanHoa(f.getNguoiDong());
         String ghiChu = KiemTra.chuanHoa(f.getGhiChu());
+        HinhThucThanhToan hinhThuc = HinhThucThanhToan.tuChuoi(f.getHinhThuc());
         Ho ho = f.getHoId() == null ? null : db.doc(Ho.class, () -> hoRepo.findById(f.getHoId())).orElse(null);
 
         KiemTra kt = KiemTra.tu(f)
@@ -153,6 +165,7 @@ public class DongGopService {
                         "Đợt đã kết thúc ngày " + dot.getNgayKetThuc().format(NgayThang.HIEN_THI) + ", không nhận đóng góp")
                 .neu(homNay.isBefore(dot.getNgayBatDau()), "soTien",
                         "Đợt bắt đầu nhận đóng góp từ ngày " + dot.getNgayBatDau().format(NgayThang.HIEN_THI))
+                .neu(hinhThuc == null, "hinhThuc", "Hình thức thanh toán không hợp lệ")
                 .phaiChon("hoId", f.getHoId(), "hộ");
         if (!kt.coLoi("hoId")) kt.neu(ho == null, "hoId", "Hộ không có trong danh sách");
         kt.batBuoc("soTien", soTienNhap, "số tiền");
@@ -170,7 +183,37 @@ public class DongGopService {
         String tenNguoiThu = taiKhoanCache.lay(nguoiThu)
                 .map(TaiKhoanCacheService.ThongTinXacThuc::hoTen).orElse(nguoiThu);
         DongGop d = db.ghi(DongGop.class, () -> dongGopRepo.saveAndFlush(new DongGop(maPhien, dot, hoLuu, soTien, nguoiDong, nguoiThu,
-                LocalDateTime.now(clock), ghiChu, tenNguoiThu)));
+                LocalDateTime.now(clock), ghiChu, tenNguoiThu, hinhThuc)));
         return new KetQuaDongGop(d, false);
+    }
+
+    /** Hủy phiếu đóng góp ghi nhầm: không xóa cứng, bắt buộc lý do, tự động loại khỏi tổng thu đợt & thống kê. */
+    @YeuCauQuyen(ghi = DongGop.class)
+    public DongGopDto huy(Long dongGopId, HuyGiaoDichForm f, String nguoiHuy) {
+        HuyGiaoDichForm form = f == null ? new HuyGiaoDichForm() : f;
+        String lyDo = KiemTra.chuanHoa(form.getLyDo());
+        KiemTra.tu(form).batBuoc("lyDo", lyDo, "lý do hủy").nemNeuCoLoi();
+
+        return db.ghiNguyenTu(() -> {
+            DongGop d = db.khoaDeGhi(DongGop.class, dongGopId)
+                    .orElseThrow(() -> new KhongTimThayException("Không tìm thấy lần đóng góp"));
+            if (d.isDaHuy()) {
+                throw new NghiepVuException("chung", "Phiếu đóng góp này đã được hủy trước đó");
+            }
+            d.huy(lyDo, nguoiHuy, LocalDateTime.now(clock));
+            nhatKyService.ghi("HUY_DONG_GOP", d.getMaGiaoDich(),
+                    "Hủy " + SoTien.hienThi(d.getSoTien()) + " đ — Lý do: " + lyDo);
+            return layDongGopDto(dongGopId);
+        });
+    }
+
+    /** Ghi nhận một lần in giấy xác nhận đóng góp để đánh dấu "BẢN SAO" từ lần in thứ 2 trở đi. */
+    @YeuCauQuyen(ghi = DongGop.class)
+    public int danhDauDaIn(Long dongGopId) {
+        return db.ghiNguyenTu(() -> {
+            DongGop d = db.khoaDeGhi(DongGop.class, dongGopId)
+                    .orElseThrow(() -> new KhongTimThayException("Không tìm thấy lần đóng góp"));
+            return d.tangSoLanIn();
+        });
     }
 }

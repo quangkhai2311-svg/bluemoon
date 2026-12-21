@@ -36,8 +36,8 @@ class HieuNangThucTeTest {
 
     static final int SO_HO = 500;
     static final int SO_THANG = 12;
-    static final int SO_NGUOI_DUNG_DONG_THOI = 20;
-    static final int TONG_REQUEST = 200;
+    static final int SO_NGUOI_DUNG_DONG_THOI = Integer.getInteger("bluemoon.bench.vu", 20);
+    static final int TONG_REQUEST = Integer.getInteger("bluemoon.bench.req", 200);
     static final long NGUONG_MS = 2000;
 
     @LocalServerPort int port;
@@ -130,10 +130,10 @@ class HieuNangThucTeTest {
         for (int i = 0; i < 5; i++) goiApi("/api/ho?q=H0001");
 
         // 1. Đo thuần Tomcat HTTP thật + 20 người dùng đồng thời (không delay mạng/đĩa giả)
-        chayBenchmark("Tomcat HTTP thật (20 VU đồng thời, LAN/Loopback)", false);
+        chayBenchmark("Tomcat HTTP thật (LAN/Loopback)", false);
 
         // 2. Đo có mô phỏng mạng Internet (28–38 ms theo ping 1.1.1.1) + đọc trang đĩa SSD miss RAM (2–6 ms)
-        chayBenchmark("Mô phỏng thực tế (20 VU + Internet 28-38ms + SSD I/O 2-6ms)", true);
+        chayBenchmark("Mô phỏng thực tế (Internet 28-38ms + SSD I/O 2-6ms)", true);
     }
 
     private void chayBenchmark(String ten, boolean moPhongMangVaDia) throws Exception {
@@ -181,8 +181,8 @@ class HieuNangThucTeTest {
         long[] s = latenciesMs.clone();
         Arrays.sort(s);
         long dat = Arrays.stream(s).filter(x -> x <= NGUONG_MS).count();
-        System.out.printf("[BENCHMARK] %s | %d req (20 VU) | lỗi=%d | RPS=%.1f req/s | p50=%d ms, p95=%d ms, p99=%d ms, max=%d ms | đạt NFR-002: %d/%d%n",
-                ten, TONG_REQUEST, loi[0], rps, s[s.length / 2], s[(int) (s.length * 0.95)],
+        System.out.printf("[BENCHMARK] %s | %d req (%d VU) | lỗi=%d | RPS=%.1f req/s | p50=%d ms, p95=%d ms, p99=%d ms, max=%d ms | đạt NFR-002: %d/%d%n",
+                ten, TONG_REQUEST, SO_NGUOI_DUNG_DONG_THOI, loi[0], rps, s[s.length / 2], s[(int) (s.length * 0.95)],
                 s[(int) (s.length * 0.99)], s[s.length - 1], dat, TONG_REQUEST);
 
         assertThat(loi[0]).as("không có lỗi HTTP").isZero();

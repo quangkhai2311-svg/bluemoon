@@ -22,6 +22,8 @@ public class NopTienForm {
     @ToiDaTrim(entity = LanNop.class, field = "ghiChu", tenHienThi = "Ghi chú")
     private String ghiChu;
 
+    private String hinhThuc;
+
     public Long getKhoanPhaiThuId() { return khoanPhaiThuId; }
     public void setKhoanPhaiThuId(Long khoanPhaiThuId) { this.khoanPhaiThuId = khoanPhaiThuId; }
     public String getMaPhien() { return maPhien; }
@@ -32,4 +34,6 @@ public class NopTienForm {
     public void setNguoiNop(String nguoiNop) { this.nguoiNop = nguoiNop; }
     public String getGhiChu() { return ghiChu; }
     public void setGhiChu(String ghiChu) { this.ghiChu = ghiChu; }
+    public String getHinhThuc() { return hinhThuc; }
+    public void setHinhThuc(String hinhThuc) { this.hinhThuc = hinhThuc; }
 }

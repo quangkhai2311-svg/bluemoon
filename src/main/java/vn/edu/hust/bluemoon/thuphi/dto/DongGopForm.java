@@ -18,6 +18,8 @@ public class DongGopForm {
     @ToiDaTrim(entity = DongGop.class, field = "ghiChu", tenHienThi = "Ghi chú")
     private String ghiChu;
 
+    private String hinhThuc;
+
     public Long getDotId() { return dotId; }
     public void setDotId(Long dotId) { this.dotId = dotId; }
     public Long getHoId() { return hoId; }
@@ -30,4 +32,6 @@ public class DongGopForm {
     public void setNguoiDong(String nguoiDong) { this.nguoiDong = nguoiDong; }
     public String getGhiChu() { return ghiChu; }
     public void setGhiChu(String ghiChu) { this.ghiChu = ghiChu; }
+    public String getHinhThuc() { return hinhThuc; }
+    public void setHinhThuc(String hinhThuc) { this.hinhThuc = hinhThuc; }
 }

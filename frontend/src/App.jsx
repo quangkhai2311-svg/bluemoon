@@ -12,6 +12,7 @@ import NopTienPage from './pages/NopTienPage.jsx';
 import CongNoPage from './pages/CongNoPage.jsx';
 import ThongKePage from './pages/ThongKePage.jsx';
 import TaiKhoanPage from './pages/TaiKhoanPage.jsx';
+import NhatKyPage from './pages/NhatKyPage.jsx';
 import CaNhanPage from './pages/CaNhanPage.jsx';
 
 export default function App() {
@@ -115,6 +116,7 @@ export default function App() {
             {coQuyen('khoan_phai_thu:r') && <NavLink to="/cong-no">Công nợ</NavLink>}
             {coQuyen('lan_nop:r') && coQuyen('dong_gop:r') && <NavLink to="/thong-ke">Thống kê</NavLink>}
             {coQuyen('tai_khoan:r') && <NavLink to="/tai-khoan">Tài khoản</NavLink>}
+            {coQuyen('nhat_ky_kiem_toan:r') && <NavLink to="/nhat-ky">Nhật ký</NavLink>}
           </nav>
         </div>
         <div className="user-area">
@@ -171,6 +173,12 @@ export default function App() {
             <Route
               path="/tai-khoan"
               element={<TaiKhoanPage currentUser={user.tenDangNhap} coQuyenVaiTro={coQuyen('vai_tro:r')} liveTick={tick('TAI_KHOAN', 'VAI_TRO')} />}
+            />
+          )}
+          {coQuyen('nhat_ky_kiem_toan:r') && (
+            <Route
+              path="/nhat-ky"
+              element={<NhatKyPage liveTick={tick('TAI_KHOAN', 'VAI_TRO', 'HO', 'LAN_NOP', 'DONG_GOP')} />}
             />
           )}
           <Route path="*" element={<Navigate to="/" replace />} />

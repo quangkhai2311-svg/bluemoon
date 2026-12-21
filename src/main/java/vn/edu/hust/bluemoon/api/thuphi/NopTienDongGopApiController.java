@@ -13,6 +13,7 @@ import vn.edu.hust.bluemoon.chung.SoTien;
 import vn.edu.hust.bluemoon.taikhoan.service.TaiKhoanCacheService;
 import vn.edu.hust.bluemoon.thuphi.dto.DongGopDto;
 import vn.edu.hust.bluemoon.thuphi.dto.DongGopForm;
+import vn.edu.hust.bluemoon.thuphi.dto.HuyGiaoDichForm;
 import vn.edu.hust.bluemoon.thuphi.dto.KetQuaDongGop;
 import vn.edu.hust.bluemoon.thuphi.dto.KetQuaGhiNop;
 import vn.edu.hust.bluemoon.thuphi.dto.LanNopDto;
@@ -75,6 +76,13 @@ public class NopTienDongGopApiController {
         return nopTienService.layLanNopDto(id);
     }
 
+    @PostMapping("/nop-tien/{id}/huy")
+    public LanNopDto huyLanNop(@PathVariable Long id, @RequestBody HuyGiaoDichForm form, Principal p) {
+        LanNopDto dto = nopTienService.huy(id, form, p.getName());
+        liveService.phat(LanNop.class, HanhDongLive.SUA);
+        return dto;
+    }
+
     @GetMapping("/dong-gop/dot-dang-mo")
     public List<KhoanThuApiController.DotDto> dotDangMo() {
         return dongGopService.dotDangMo().stream().map(KhoanThuApiController.DotDto::tu).toList();
@@ -95,6 +103,13 @@ public class NopTienDongGopApiController {
         return new KetQuaDongGopDto(dto, kq.ghiTrung());
     }
 
+    @PostMapping("/dong-gop/{id}/huy")
+    public DongGopDto huyDongGop(@PathVariable Long id, @RequestBody HuyGiaoDichForm form, Principal p) {
+        DongGopDto dto = dongGopService.huy(id, form, p.getName());
+        liveService.phat(DongGop.class, HanhDongLive.SUA);
+        return dto;
+    }
+
     @GetMapping("/xac-nhan/nop-tien/{id}")
     public GiayXacNhanDto xacNhanNopTien(@PathVariable Long id) {
         LanNopDto l = nopTienService.layLanNopDto(id);
@@ -103,7 +118,14 @@ public class NopTienDongGopApiController {
                 l.maHo(), l.maCanHo(), l.chuHo(),
                 l.tenKhoanThu() + " (Kỳ " + l.thang() + "/" + l.nam() + ")",
                 l.soTien(), SoTien.bangChuTrenPhieu(l.soTien()), l.nguoiNop(),
-                tenNguoiThu(l.tenNguoiThu(), l.nguoiThu()), l.thoiDiem(), l.ghiChu());
+                tenNguoiThu(l.tenNguoiThu(), l.nguoiThu()), l.thoiDiem(), l.ghiChu(),
+                l.hinhThuc(), l.tenHinhThuc(), l.trangThai(), l.lyDoHuy(), l.soLanIn(), l.soLanIn() > 1);
+    }
+
+    @PostMapping("/xac-nhan/nop-tien/{id}/in")
+    public KetQuaInDto inXacNhanNopTien(@PathVariable Long id) {
+        int soLanIn = nopTienService.danhDauDaIn(id);
+        return new KetQuaInDto(soLanIn, soLanIn > 1);
     }
 
     @GetMapping("/xac-nhan/dong-gop/{id}")
@@ -114,7 +136,14 @@ public class NopTienDongGopApiController {
                 d.maHo(), d.maCanHo(), d.chuHo(),
                 d.tenKhoanThu() + " — " + d.tenDot(),
                 d.soTien(), SoTien.bangChuTrenPhieu(d.soTien()), d.nguoiDong(),
-                tenNguoiThu(d.tenNguoiThu(), d.nguoiThu()), d.thoiDiem(), d.ghiChu());
+                tenNguoiThu(d.tenNguoiThu(), d.nguoiThu()), d.thoiDiem(), d.ghiChu(),
+                d.hinhThuc(), d.tenHinhThuc(), d.trangThai(), d.lyDoHuy(), d.soLanIn(), d.soLanIn() > 1);
+    }
+
+    @PostMapping("/xac-nhan/dong-gop/{id}/in")
+    public KetQuaInDto inXacNhanDongGop(@PathVariable Long id) {
+        int soLanIn = dongGopService.danhDauDaIn(id);
+        return new KetQuaInDto(soLanIn, soLanIn > 1);
     }
 
     private String tenNguoiThu(String tenDaLuu, String tenDangNhap) {
@@ -130,7 +159,11 @@ public class NopTienDongGopApiController {
 
     public record KetQuaDongGopDto(DongGopDto dongGop, boolean ghiTrung) {}
 
+    public record KetQuaInDto(int soLanIn, boolean laBanSao) {}
+
     public record GiayXacNhanDto(String maPhieu, String maGiaoDich, String loai, String maHo, String maCanHo,
                                  String chuHo, String noiDung, BigDecimal soTien, String soTienBangChu, String nguoiNop,
-                                 String nguoiThu, LocalDateTime thoiDiem, String ghiChu) {}
+                                 String nguoiThu, LocalDateTime thoiDiem, String ghiChu,
+                                 String hinhThuc, String tenHinhThuc, String trangThai, String lyDoHuy,
+                                 int soLanIn, boolean laBanSao) {}
 }

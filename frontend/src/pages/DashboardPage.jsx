@@ -1,5 +1,6 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { apiFetch } from '../api.js';
 
 export default function DashboardPage({ user, tongQuan }) {
   const coQuyen = (yeuCau) => {
@@ -8,6 +9,18 @@ export default function DashboardPage({ user, tongQuan }) {
       (c) => user.quyen.includes(`perm:*:${c}`) || user.quyen.includes(`perm:${bang}:${c}`)
     );
   };
+  const coQuyenTamTru = coQuyen('tam_tru_tam_vang:r');
+  const [sapHetHan, setSapHetHan] = useState([]);
+
+  useEffect(() => {
+    if (!coQuyenTamTru) return;
+    const ctrl = new AbortController();
+    apiFetch('/api/tam-tru/sap-het-han?soNgay=7', { signal: ctrl.signal })
+      .then((rows) => { if (!ctrl.signal.aborted) setSapHetHan(rows); })
+      .catch(() => {});
+    return () => ctrl.abort();
+  }, [coQuyenTamTru]);
+
   return (
     <div>
       <div className="page-header">
@@ -36,6 +49,28 @@ export default function DashboardPage({ user, tongQuan }) {
         </div>
       )}
 
+      {sapHetHan.length > 0 && (
+        <div className="card" style={{ borderLeft: '4px solid #f59e0b' }}>
+          <h2>Cảnh báo tạm trú / tạm vắng sắp hết hạn trong 7 ngày tới ({sapHetHan.length})</h2>
+          <table>
+            <thead>
+              <tr><th>Hộ / Căn hộ</th><th>Nhân khẩu</th><th>Loại</th><th>Hết hạn</th><th>Địa điểm</th></tr>
+            </thead>
+            <tbody>
+              {sapHetHan.map((t) => (
+                <tr key={t.id}>
+                  <td><Link to={`/ho/${t.hoId}`}><strong>{t.maHo}</strong></Link> ({t.maCanHo})</td>
+                  <td>{t.maNhanKhau} — {t.hoTen}</td>
+                  <td><span className="badge">{t.tenLoai}</span></td>
+                  <td><strong style={{ color: '#b45309' }}>{t.denNgay}</strong></td>
+                  <td>{t.diaDiem || '—'}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+
       <div className="card">
         <h2>Chức năng hệ thống BlueMoon (Sprint 1–3 REST API + React)</h2>
         <div className="actions" style={{ flexWrap: 'wrap' }}>
@@ -47,6 +82,7 @@ export default function DashboardPage({ user, tongQuan }) {
           {coQuyen('khoan_phai_thu:r') && <Link className="btn" to="/cong-no">Hộ còn thiếu</Link>}
           {coQuyen('lan_nop:r') && coQuyen('dong_gop:r') && <Link className="btn" to="/thong-ke">Thống kê thực thu</Link>}
           {coQuyen('tai_khoan:r') && <Link className="btn secondary" to="/tai-khoan">Tài khoản &amp; vai trò</Link>}
+          {coQuyen('nhat_ky_kiem_toan:r') && <Link className="btn secondary" to="/nhat-ky">Nhật ký kiểm toán</Link>}
           <Link className="btn secondary" to="/ca-nhan">Thông tin cá nhân</Link>
         </div>
       </div>

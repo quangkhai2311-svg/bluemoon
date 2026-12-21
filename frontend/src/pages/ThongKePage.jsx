@@ -77,14 +77,39 @@ export default function ThongKePage({ liveTick }) {
               <div className="value">{formatTien(data.tongTuNguyen)}</div>
             </div>
             <div className="stat-card">
-              <div className="label">Tổng thực thu</div>
+              <div className="label">Tổng thực thu ({data.soGiaoDich} GD)</div>
               <div className="value">{formatTien(data.tongCong)}</div>
             </div>
             <div className="stat-card">
-              <div className="label">Số giao dịch</div>
-              <div className="value">{data.soGiaoDich}</div>
+              <div className="label">Tiền mặt ({data.soGiaoDichTienMat || 0} GD)</div>
+              <div className="value">{formatTien(data.tongTienMat || 0)}</div>
+            </div>
+            <div className="stat-card">
+              <div className="label">Chuyển khoản ({data.soGiaoDichChuyenKhoan || 0} GD)</div>
+              <div className="value">{formatTien(data.tongChuyenKhoan || 0)}</div>
             </div>
           </div>
+
+          {Number(data.tongCong) > 0 && (
+            <div className="card">
+              <h2>Biểu đồ cơ cấu thực thu</h2>
+              {[...data.batBuoc, ...data.tuNguyen].map((d) => {
+                const pct = Math.max(1, Math.round((Number(d.tong) / Number(data.tongCong)) * 100));
+                const color = d.loai === 'BAT_BUOC' ? '#2563eb' : '#16a34a';
+                return (
+                  <div key={d.maKhoanThu} style={{ marginBottom: 10 }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13, marginBottom: 4 }}>
+                      <span><strong>{d.tenKhoanThu}</strong> ({d.soGiaoDich} GD)</span>
+                      <span><strong>{formatTien(d.tong)}</strong> ({pct}%)</span>
+                    </div>
+                    <div style={{ background: '#e2e8f0', borderRadius: 6, height: 10, overflow: 'hidden' }}>
+                      <div style={{ width: `${pct}%`, background: color, height: '100%' }} />
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
 
           <div className="card">
             <h2>Phí bắt buộc</h2>

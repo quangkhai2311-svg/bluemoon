@@ -93,4 +93,10 @@ public class KhoanPhaiThu implements ThucThe {
     public void ghiNhan(BigDecimal soTien) {
         this.soDaThu = this.soDaThu.add(soTien);
     }
+
+    /** Trừ lại số đã thu khi hủy một phiếu thu ghi nhầm (không giảm dưới 0). */
+    public void huyGhiNhan(BigDecimal soTien) {
+        BigDecimal moi = this.soDaThu.subtract(soTien);
+        this.soDaThu = moi.signum() < 0 ? BigDecimal.ZERO : moi;
+    }
 }

@@ -26,7 +26,7 @@ import vn.edu.hust.bluemoon.cudan.repo.BienDongRepository;
 import vn.edu.hust.bluemoon.cudan.repo.CanHoRepository;
 import vn.edu.hust.bluemoon.cudan.repo.HoRepository;
 import vn.edu.hust.bluemoon.cudan.repo.NhanKhauRepository;
-import vn.edu.hust.bluemoon.cauhinh.baomat.YeuCauQuyen;
+import vn.edu.hust.bluemoon.taikhoan.service.NhatKyKiemToanService;
 
 /** US-002: thêm hộ gắn với căn hộ và người đại diện. US-003: tìm, sửa hộ. */
 @Service
@@ -38,16 +38,18 @@ public class HoService {
     private final NhanKhauRepository nhanKhauRepo;
     private final BienDongRepository bienDongRepo;
     private final DbGateway db;
+    private final NhatKyKiemToanService nhatKyService;
     private final Clock clock;
 
     public HoService(HoRepository hoRepo, CanHoRepository canHoRepo,
                      NhanKhauRepository nhanKhauRepo, BienDongRepository bienDongRepo,
-                     DbGateway db, Clock clock) {
+                     DbGateway db, NhatKyKiemToanService nhatKyService, Clock clock) {
         this.hoRepo = hoRepo;
         this.canHoRepo = canHoRepo;
         this.nhanKhauRepo = nhanKhauRepo;
         this.bienDongRepo = bienDongRepo;
         this.db = db;
+        this.nhatKyService = nhatKyService;
         this.clock = clock;
     }
 
@@ -124,7 +126,12 @@ public class HoService {
             throw new NghiepVuException("chung", "Dữ liệu hộ đã được người khác cập nhật, hãy tải lại trang trước khi lưu");
         }
         KiemTra.tu(f).nemNeuCoLoi();
-        ho.capNhat(KiemTra.chuanHoa(f.getNguoiDaiDien()), KiemTra.chuanHoa(f.getSoDienThoai()));
+        String chuHoCu = ho.getNguoiDaiDien();
+        String chuHoMoi = KiemTra.chuanHoa(f.getNguoiDaiDien());
+        ho.capNhat(chuHoMoi, KiemTra.chuanHoa(f.getSoDienThoai()));
+        if (!Objects.equals(chuHoCu, chuHoMoi)) {
+            nhatKyService.ghi("DOI_CHU_HO", ho.getMaHo(), "Đổi chủ hộ: " + chuHoCu + " -> " + chuHoMoi);
+        }
         return ho;
     }
 }

@@ -2,9 +2,10 @@ import React, { useEffect, useState } from 'react';
 import { useTrangBaoCao } from '../PhanTrang.jsx';
 import { apiFetch, formatTien } from '../api.js';
 
-function pathFor(thang, nam, khoanThuId) {
+function pathFor(thang, nam, khoanThuId, chiQuaHan) {
   const params = new URLSearchParams({ thang, nam });
   if (khoanThuId) params.set('khoanThuId', khoanThuId);
+  if (chiQuaHan) params.set('chiQuaHan', 'true');
   return `/api/cong-no?${params}`;
 }
 
@@ -13,10 +14,12 @@ export default function CongNoPage({ liveTick, khoanThuTick }) {
   const [thang, setThang] = useState(now.getMonth() + 1);
   const [nam, setNam] = useState(now.getFullYear());
   const [khoanThuId, setKhoanThuId] = useState('');
+  const [chiQuaHan, setChiQuaHan] = useState(false);
   const [khoanThus, setKhoanThus] = useState([]);
+  const [thongBao, setThongBao] = useState(null);
   const [err, setErr] = useState('');
   const { data, page, hasNext, load, changePage } =
-    useTrangBaoCao(pathFor(thang, nam, khoanThuId), liveTick, 'ds', setErr);
+    useTrangBaoCao(pathFor(thang, nam, khoanThuId, chiQuaHan), liveTick, 'ds', setErr);
 
   useEffect(() => {
     const ctrl = new AbortController();
@@ -26,6 +29,18 @@ export default function CongNoPage({ liveTick, khoanThuTick }) {
     return () => ctrl.abort();
   }, [khoanThuTick]);
 
+  const moThongBaoPhi = async (hoId) => {
+    setErr('');
+    try {
+      const tb = await apiFetch(`/api/thong-bao-phi/ho/${hoId}?thang=${data?.thang || thang}&nam=${data?.nam || nam}`);
+      setThongBao(tb);
+    } catch (e) {
+      setErr(e.message);
+    }
+  };
+
+  const homNayIso = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+
   return (
     <div>
       <div className="page-header">
@@ -34,8 +49,73 @@ export default function CongNoPage({ liveTick, khoanThuTick }) {
 
       {err && <div className="alert error">{err}</div>}
 
+      {thongBao && (
+        <div className="card" style={{ border: '2px solid #0284c7' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
+            <h2>Phiếu thông báo phí kỳ {thongBao.thang}/{thongBao.nam} — Hộ {thongBao.maHo} ({thongBao.maCanHo})</h2>
+            <div style={{ display: 'flex', gap: 8 }}>
+              <button type="button" className="sm" onClick={() => window.print()}>In thông báo phí</button>
+              <button type="button" className="secondary sm" onClick={() => setThongBao(null)}>Đóng</button>
+            </div>
+          </div>
+          <p>
+            <strong>Chủ hộ:</strong> {thongBao.chuHo}
+            {thongBao.soDienThoai ? ` — SĐT: ${thongBao.soDienThoai}` : ''}
+            {thongBao.dienTichCanHo ? ` | Diện tích căn hộ: ${thongBao.dienTichCanHo} m²` : ''}
+          </p>
+          <table>
+            <thead>
+              <tr>
+                <th>Khoản phí bắt buộc</th>
+                <th>Cách tính</th>
+                <th>Hạn nộp</th>
+                <th>Phải thu</th>
+                <th>Đã nộp</th>
+                <th>Còn thiếu</th>
+              </tr>
+            </thead>
+            <tbody>
+              {thongBao.khoanBatBuoc.map((k) => (
+                <tr key={k.khoanPhaiThuId}>
+                  <td><strong>{k.tenKhoanThu}</strong> ({k.maKhoanThu})</td>
+                  <td>
+                    {k.cachTinh === 'THEO_DIEN_TICH' && k.dienTich
+                      ? `${k.dienTich} m² × ${formatTien(k.donGia)}`
+                      : `${k.tenCachTinh}: ${formatTien(k.donGia)}`}
+                  </td>
+                  <td>
+                    {k.hanNop || '—'}
+                    {k.quaHan && <span className="badge off" style={{ marginLeft: 6 }}>Quá hạn</span>}
+                  </td>
+                  <td>{k.soPhaiThu != null ? formatTien(k.soPhaiThu) : 'Chưa lập được'}</td>
+                  <td>{formatTien(k.soDaThu)}</td>
+                  <td><strong>{k.soConThieu != null ? formatTien(k.soConThieu) : '—'}</strong></td>
+                </tr>
+              ))}
+              {thongBao.khoanBatBuoc.length === 0 && (
+                <tr><td colSpan={6} style={{ color: '#64748b' }}>Chưa có khoản bắt buộc nào trong kỳ này.</td></tr>
+              )}
+            </tbody>
+          </table>
+          <p style={{ marginTop: 12 }}>
+            <strong>Tổng còn phải nộp:</strong> <strong style={{ color: '#b91c1c' }}>{formatTien(thongBao.tongConThieu)}</strong>
+            {' '}<em>({thongBao.tongConThieuBangChu})</em>
+          </p>
+          {thongBao.dotTuNguyen.length > 0 && (
+            <div style={{ marginTop: 10, paddingTop: 10, borderTop: '1px dashed #cbd5e1' }}>
+              <strong>Các đợt đóng góp tự nguyện đang mở (không tính nợ):</strong>
+              <ul style={{ margin: '6px 0 0 18px' }}>
+                {thongBao.dotTuNguyen.map((d) => (
+                  <li key={d.dotId}>{d.tenKhoanThu} — {d.tenDot} ({d.ngayBatDau} đến {d.ngayKetThuc})</li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </div>
+      )}
+
       <div className="card">
-        <form onSubmit={(e) => { e.preventDefault(); load(pathFor(thang, nam, khoanThuId)); }}>
+        <form onSubmit={(e) => { e.preventDefault(); load(pathFor(thang, nam, khoanThuId, chiQuaHan)); }}>
           <div className="grid-2">
             <div className="field">
               <label>Tháng</label>
@@ -52,6 +132,12 @@ export default function CongNoPage({ liveTick, khoanThuTick }) {
                 {khoanThus.map((k) => <option key={k.id} value={k.id}>{k.maKhoanThu} — {k.tenKhoanThu}</option>)}
               </select>
             </div>
+            <div className="field" style={{ justifyContent: 'flex-end' }}>
+              <label style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer' }}>
+                <input type="checkbox" checked={chiQuaHan} onChange={(e) => setChiQuaHan(e.target.checked)} style={{ width: 'auto' }} />
+                Chỉ xem hộ đã quá hạn nộp
+              </label>
+            </div>
           </div>
           <div className="actions">
             <button type="submit">Lọc hộ còn thiếu</button>
@@ -64,6 +150,11 @@ export default function CongNoPage({ liveTick, khoanThuTick }) {
           <div style={{ display: 'flex', gap: 16, marginBottom: 12, flexWrap: 'wrap' }}>
             <span className="badge">Kỳ {data.thang}/{data.nam}</span>
             <span className="badge off">{data.soHo} hộ còn thiếu</span>
+            {data.soHoQuaHan > 0 && (
+              <span className="badge off" style={{ background: '#fee2e2', color: '#991b1b' }}>
+                {data.soHoQuaHan} hộ quá hạn ({formatTien(data.tongQuaHan)})
+              </span>
+            )}
             {data.soChuaLapDuoc > 0 && (
               <span className="badge off">{data.soChuaLapDuoc} hộ chưa lập được</span>
             )}
@@ -88,22 +179,36 @@ export default function CongNoPage({ liveTick, khoanThuTick }) {
                     <th>Hộ</th>
                     <th>Căn hộ</th>
                     <th>Khoản thu</th>
+                    <th>Hạn nộp</th>
                     <th>Phải thu</th>
                     <th>Đã thu</th>
                     <th>Còn thiếu</th>
+                    <th>Thông báo</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {data.ds.map((p) => (
-                    <tr key={p.id}>
-                      <td><strong>{p.maHo}</strong> ({p.nguoiDaiDien})</td>
-                      <td>{p.maCanHo}</td>
-                      <td>{p.tenKhoanThu}</td>
-                      <td>{formatTien(p.soPhaiThu)}</td>
-                      <td>{formatTien(p.soDaThu)}</td>
-                      <td><strong>{formatTien(p.soConThieu)}</strong></td>
-                    </tr>
-                  ))}
+                  {data.ds.map((p) => {
+                    const quaHan = p.hanNop && p.hanNop < homNayIso;
+                    return (
+                      <tr key={p.id}>
+                        <td><strong>{p.maHo}</strong> ({p.nguoiDaiDien})</td>
+                        <td>{p.maCanHo}</td>
+                        <td>{p.tenKhoanThu}</td>
+                        <td>
+                          {p.hanNop || '—'}
+                          {quaHan && <span className="badge off" style={{ marginLeft: 6 }}>Quá hạn</span>}
+                        </td>
+                        <td>{formatTien(p.soPhaiThu)}</td>
+                        <td>{formatTien(p.soDaThu)}</td>
+                        <td><strong>{formatTien(p.soConThieu)}</strong></td>
+                        <td>
+                          <button type="button" className="secondary sm" onClick={() => moThongBaoPhi(p.hoId)}>
+                            Thông báo phí
+                          </button>
+                        </td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
               {(page > 0 || hasNext) && (

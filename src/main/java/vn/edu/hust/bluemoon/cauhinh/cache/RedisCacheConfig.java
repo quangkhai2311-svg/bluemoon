@@ -164,8 +164,16 @@ public class RedisCacheConfig {
                         l1.put(key, v.get());
                         return (T) v.get();
                     }
-                    T val = l2.get(key, valueLoader);
-                    l1.put(key, val);
+                    T val;
+                    try {
+                        val = valueLoader.call();
+                    } catch (Exception ex) {
+                        throw new ValueRetrievalException(key, valueLoader, ex);
+                    }
+                    if (val != null) {
+                        l2.put(key, val);
+                        l1.put(key, val);
+                    }
                     return val;
                 }
             } finally {
@@ -175,6 +183,10 @@ public class RedisCacheConfig {
 
         @Override
         public void put(Object key, Object value) {
+            if (value == null) {
+                l1.evict(key);
+                return;
+            }
             l2.put(key, value);
             l1.put(key, value);
         }

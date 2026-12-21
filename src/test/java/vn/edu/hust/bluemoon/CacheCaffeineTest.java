@@ -8,6 +8,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.cache.Cache;
 import org.springframework.cache.CacheManager;
 import org.springframework.cache.caffeine.CaffeineCache;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -51,10 +52,15 @@ class CacheCaffeineTest {
         cacheManager.getCacheNames().forEach(n -> cacheManager.getCache(n).clear());
     }
 
+    @SuppressWarnings("unchecked")
+    private static com.github.benmanes.caffeine.cache.Cache<Object, Object> nativeL1(Cache cache) {
+        return (com.github.benmanes.caffeine.cache.Cache<Object, Object>) cache.getNativeCache();
+    }
+
     @Test
     void xacThucJwtHitCacheVaAopChiXoaSauKhiCommit() {
-        CaffeineCache authCache = (CaffeineCache) cacheManager.getCache(CacheConfig.TAI_KHOAN_AUTH);
-        long hitTruoc = authCache.getNativeCache().stats().hitCount();
+        Cache authCache = cacheManager.getCache(CacheConfig.TAI_KHOAN_AUTH);
+        long hitTruoc = nativeL1(authCache).stats().hitCount();
 
         TaiKhoanForm f = new TaiKhoanForm();
         f.setTenDangNhap("cache_user");
@@ -67,7 +73,7 @@ class CacheCaffeineTest {
         assertThat(taiKhoanCache.lay("cache_user")).isPresent().get().extracting("hoatDong").isEqualTo(true);
         assertThat(taiKhoanCache.lay("cache_user")).isPresent();
         assertThat(taiKhoanCache.lay("CACHE_USER")).isPresent();
-        assertThat(authCache.getNativeCache().stats().hitCount()).isGreaterThanOrEqualTo(hitTruoc + 2);
+        assertThat(nativeL1(authCache).stats().hitCount()).isGreaterThanOrEqualTo(hitTruoc + 2);
 
         // Nếu giao dịch bị ROLLBACK giữa chừng -> AOP KHÔNG xóa cache trước commit!
         assertThatThrownBy(() -> txTemplate.executeWithoutResult(status -> {
@@ -89,12 +95,12 @@ class CacheCaffeineTest {
 
     @Test
     void tongQuanDashboardHitCacheVaAopTuXoaSauCommitKhiGhiCanHo() {
-        CaffeineCache tqCache = (CaffeineCache) cacheManager.getCache(CacheConfig.TONG_QUAN);
-        long hitTruoc = tqCache.getNativeCache().stats().hitCount();
+        Cache tqCache = cacheManager.getCache(CacheConfig.TONG_QUAN);
+        long hitTruoc = nativeL1(tqCache).stats().hitCount();
 
         tongQuanCache.lay();
         tongQuanCache.lay();
-        assertThat(tqCache.getNativeCache().stats().hitCount()).isGreaterThanOrEqualTo(hitTruoc + 1);
+        assertThat(nativeL1(tqCache).stats().hitCount()).isGreaterThanOrEqualTo(hitTruoc + 1);
 
         // Rollback trong transaction -> AOP không xóa cache tổng quan
         assertThatThrownBy(() -> txTemplate.executeWithoutResult(status -> {
@@ -116,13 +122,19 @@ class CacheCaffeineTest {
 
     @Test
     void chongBaoCacheSingleFlightKhiNhieuLuongMissCungLuc() throws Exception {
-        CaffeineCache tqCache = (CaffeineCache) cacheManager.getCache(CacheConfig.TONG_QUAN);
+        Cache tqCache = cacheManager.getCache(CacheConfig.TONG_QUAN);
         tqCache.clear();
-        long missTruoc = tqCache.getNativeCache().stats().missCount();
+        long missTruoc = nativeL1(tqCache).stats().missCount();
+        long hitTruoc = nativeL1(tqCache).stats().hitCount();
 
         var kq = GiaoDichNopTienTest.chayCungLuc(20, () -> tongQuanCache.lay());
         assertThat(kq).hasSize(20);
         // Nhờ @Cacheable(sync = true), 20 luồng cùng miss chỉ có đúng 1 luồng xuống DB tải dữ liệu
-        assertThat(tqCache.getNativeCache().stats().missCount() - missTruoc).isEqualTo(1L);
+        if (tqCache instanceof CaffeineCache) {
+            assertThat(nativeL1(tqCache).stats().missCount() - missTruoc).isEqualTo(1L);
+        } else {
+            // Chế độ 2 tầng L1+L2: các luồng đến sau hit L1 bên trong khóa single-flight
+            assertThat(nativeL1(tqCache).stats().hitCount() - hitTruoc).isGreaterThanOrEqualTo(19L);
+        }
     }
 }

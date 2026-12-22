@@ -5,7 +5,9 @@ import com.github.benmanes.caffeine.cache.Expiry;
 import com.github.benmanes.caffeine.cache.Ticker;
 import java.time.Duration;
 import java.util.List;
+import java.util.concurrent.Callable;
 import java.util.concurrent.ThreadLocalRandom;
+import java.util.concurrent.atomic.AtomicLong;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.cache.CacheManager;
 import org.springframework.cache.annotation.EnableCaching;
@@ -77,6 +79,23 @@ public class CacheConfig {
                     }
                 }).recordStats().build();
         return new CaffeineCache(ten, cache) {
+            private final AtomicLong dotXoa = new AtomicLong();
+
+            /** Caffeine không xóa mục đang nạp dở khi xóa tất cả, nên nạp xong mà có đợt xóa chen vào thì tự bỏ. */
+            @Override
+            public <T> T get(Object key, Callable<T> valueLoader) {
+                long truoc = dotXoa.get();
+                T v = super.get(key, valueLoader);
+                if (dotXoa.get() != truoc) evict(key);
+                return v;
+            }
+
+            @Override
+            public void clear() {
+                dotXoa.incrementAndGet();
+                super.clear();
+            }
+
             @Override
             protected Object toStoreValue(Object value) {
                 long hanCuoi = ticker.read() + writeTtl.toNanos() + ThreadLocalRandom.current().nextLong(jitterNanos);

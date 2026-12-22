@@ -272,6 +272,25 @@ class RbacDongVaRollbackTest {
     }
 
     @Test
+    void haiQuanTriCungSuaMotVaiTroThiNguoiSauPhaiTaiLai() throws Exception {
+        String token = "Bearer " + login("admin", "admin12345");
+        var tao = mvc.perform(post("/api/vai-tro").header("Authorization", token).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"maVaiTro\":\"VT_PB\",\"tenVaiTro\":\"Gốc\",\"quyenChuoi\":\"ho:r\"}"))
+                .andExpect(status().isCreated()).andReturn();
+        var vt = mapper.readTree(tao.getResponse().getContentAsString());
+        String sua = "{\"tenVaiTro\":\"%s\",\"quyenChuoi\":\"%s\",\"phienBan\":%d}";
+        long cu = vt.get("phienBan").asLong();
+        mvc.perform(put("/api/vai-tro/{id}", vt.get("id").asLong()).header("Authorization", token)
+                        .contentType(MediaType.APPLICATION_JSON).content(sua.formatted("Người một", "ho:rw", cu)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.phienBan").value(cu + 1));
+        mvc.perform(put("/api/vai-tro/{id}", vt.get("id").asLong()).header("Authorization", token)
+                        .contentType(MediaType.APPLICATION_JSON).content(sua.formatted("Người hai", "ho:r", cu)))
+                .andExpect(status().isBadRequest());
+        assertThat(jdbc.queryForObject("select quyen_chuoi from vai_tro where ma_vai_tro = 'VT_PB'", String.class))
+                .isEqualTo("ho:rw");
+    }
+
+    @Test
     void kiemTraDoDaiQuyenSauChuanHoa() throws Exception {
         String token = "Bearer " + login("admin", "admin12345");
         String hopLe = "a".repeat(998) + ":r";

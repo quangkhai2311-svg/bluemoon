@@ -11,18 +11,26 @@ public record LanNopDto(
         String tenKhoanThu, int nam, int thang, BigDecimal soTien, String nguoiNop,
         String nguoiThu, LocalDateTime thoiDiem, String ghiChu, String tenNguoiThu,
         String hinhThuc, String tenHinhThuc, String trangThai, String lyDoHuy,
-        String nguoiHuy, LocalDateTime thoiDiemHuy, int soLanIn) {
+        String nguoiHuy, LocalDateTime thoiDiemHuy, int soLanIn, boolean kyDaChot,
+        boolean coTheSuaHuy, String lyDoKhongSuaHuy) {
 
     public LanNopDto(Long id, Long khoanPhaiThuId, String maHo, String maCanHo, String chuHo, String maKhoanThu,
                      String tenKhoanThu, int nam, int thang, BigDecimal soTien, String nguoiNop,
                      String nguoiThu, LocalDateTime thoiDiem, String ghiChu, String tenNguoiThu,
                      HinhThucThanhToan hinhThuc, TrangThaiGiaoDich trangThai, String lyDoHuy,
-                     String nguoiHuy, LocalDateTime thoiDiemHuy, int soLanIn) {
+                     String nguoiHuy, LocalDateTime thoiDiemHuy, int soLanIn, boolean kyDaChot) {
         this(id, khoanPhaiThuId, maHo, maCanHo, chuHo, maKhoanThu, tenKhoanThu, nam, thang, soTien,
                 nguoiNop, nguoiThu, thoiDiem, ghiChu, tenNguoiThu,
                 (hinhThuc == null ? HinhThucThanhToan.TIEN_MAT : hinhThuc).name(),
                 (hinhThuc == null ? HinhThucThanhToan.TIEN_MAT : hinhThuc).getTen(),
                 (trangThai == null ? TrangThaiGiaoDich.HOP_LE : trangThai).name(),
-                lyDoHuy, nguoiHuy, thoiDiemHuy, soLanIn);
+                lyDoHuy, nguoiHuy, thoiDiemHuy, soLanIn, kyDaChot, false, null);
+    }
+
+    public LanNopDto voiQuyenSuaHuy(String lyDoChan) {
+        return new LanNopDto(id, khoanPhaiThuId, maHo, maCanHo, chuHo, maKhoanThu, tenKhoanThu,
+                nam, thang, soTien, nguoiNop, nguoiThu, thoiDiem, ghiChu, tenNguoiThu,
+                hinhThuc, tenHinhThuc, trangThai, lyDoHuy, nguoiHuy, thoiDiemHuy, soLanIn, kyDaChot,
+                lyDoChan == null, lyDoChan);
     }
 }

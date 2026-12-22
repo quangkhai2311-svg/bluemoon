@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.Callable;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicLong;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.cache.Cache;
 import org.springframework.cache.CacheManager;
@@ -117,6 +118,8 @@ public class RedisCacheConfig {
         private final Cache l2;
         private final StringRedisTemplate redis;
         private final ConcurrentHashMap<Object, Object> khoaTheoKey = new ConcurrentHashMap<>();
+        /** Tăng ở mỗi lần xóa; giá trị nạp từ trước lần xóa thì không được giữ lại. */
+        private final AtomicLong dotXoa = new AtomicLong();
 
         CacheHaiTang(String name, CaffeineCache l1, Cache l2, StringRedisTemplate redis) {
             this.name = name;
@@ -168,6 +171,7 @@ public class RedisCacheConfig {
                         l1.put(key, v.get());
                         return (T) v.get();
                     }
+                    long truoc = dotXoa.get();
                     T val;
                     try {
                         val = valueLoader.call();
@@ -177,6 +181,10 @@ public class RedisCacheConfig {
                     if (val != null) {
                         l2.put(key, val);
                         l1.put(key, val);
+                        if (dotXoa.get() != truoc) {
+                            l1.evict(key);
+                            l2.evict(key);
+                        }
                     }
                     return val;
                 }
@@ -197,6 +205,7 @@ public class RedisCacheConfig {
 
         @Override
         public void evict(Object key) {
+            dotXoa.incrementAndGet();
             l1.evict(key);
             l2.evict(key);
             redis.convertAndSend(KENH_XOA_CACHE, name + "|" + key);
@@ -204,16 +213,19 @@ public class RedisCacheConfig {
 
         @Override
         public void clear() {
+            dotXoa.incrementAndGet();
             l1.clear();
             l2.clear();
             redis.convertAndSend(KENH_XOA_CACHE, name + "|*");
         }
 
         void xoaL1Key(Object key) {
+            dotXoa.incrementAndGet();
             l1.evict(key);
         }
 
         void xoaL1TatCa() {
+            dotXoa.incrementAndGet();
             l1.clear();
         }
     }

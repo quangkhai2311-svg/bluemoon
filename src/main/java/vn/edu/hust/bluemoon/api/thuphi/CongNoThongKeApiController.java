@@ -7,12 +7,10 @@ import java.time.Clock;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
-import org.springframework.http.ContentDisposition;
-import org.springframework.http.HttpHeaders;
 import org.springframework.web.bind.annotation.*;
+import vn.edu.hust.bluemoon.api.ExcelHttp;
 import vn.edu.hust.bluemoon.cauhinh.baomat.YeuCauQuyen;
 import vn.edu.hust.bluemoon.chung.PhanTrang;
-import vn.edu.hust.bluemoon.chung.XuatExcel;
 import vn.edu.hust.bluemoon.thuphi.dto.DongThongKe;
 import vn.edu.hust.bluemoon.thuphi.dto.PhaiThuDto;
 import vn.edu.hust.bluemoon.thuphi.dto.ThangNam;
@@ -66,11 +64,9 @@ public class CongNoThongKeApiController {
             HttpServletResponse response) throws IOException {
         ThangNam ky = ThangNam.tu(thang, nam, clock);
         String ten = "cong-no-" + ky.nam() + "-" + String.format("%02d", ky.thang()) + (chiQuaHan ? "-qua-han" : "") + ".xlsx";
-        response.setContentType(XuatExcel.KIEU_NOI_DUNG);
-        response.setHeader(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.attachment().filename(ten).build().toString());
         List<String> cot = List.of("Mã hộ", "Chủ hộ", "Căn hộ", "Khoản thu", "Hạn nộp", "Tình trạng",
                 "Phải thu (đồng)", "Đã thu (đồng)", "Còn thiếu (đồng)");
-        XuatExcel.ghiStream(response.getOutputStream(), "Hộ còn thiếu", cot, writer -> {
+        ExcelHttp.ghi(response, ten, "Hộ còn thiếu", cot, writer -> {
             BigDecimal tongConThieu = congNoService.duyetCongNo(ky, khoanThuId, chiQuaHan, (d, quaHan) ->
                     writer.ghi(List.of(
                             d.maHo(), d.nguoiDaiDien(), d.maCanHo(), d.tenKhoanThu(),
@@ -108,10 +104,8 @@ public class CongNoThongKeApiController {
 
         String ten = "thong-ke-thuc-thu-" + kq.tu().format(DateTimeFormatter.BASIC_ISO_DATE)
                 + "-" + kq.den().format(DateTimeFormatter.BASIC_ISO_DATE) + ".xlsx";
-        response.setContentType(XuatExcel.KIEU_NOI_DUNG);
-        response.setHeader(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.attachment().filename(ten).build().toString());
 
-        XuatExcel.ghiStream(response.getOutputStream(), "Thống kê thực thu", COT_THONG_KE, writer -> {
+        ExcelHttp.ghi(response, ten, "Thống kê thực thu", COT_THONG_KE, writer -> {
             for (DongThongKe d : kq.batBuoc()) {
                 writer.ghi(List.of(d.loai().getTen(), d.maKhoanThu(), d.tenKhoanThu(), d.soGiaoDich(), d.tong()));
             }

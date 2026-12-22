@@ -37,14 +37,14 @@ public class VaiTroApiController {
 
     @PutMapping("/{id}")
     public VaiTroDto capNhat(@PathVariable Long id, @RequestBody VaiTroRequest req) {
-        VaiTroEntity vt = vaiTroService.capNhat(id, req.tenVaiTro(), req.quyenChuoi());
+        VaiTroEntity vt = vaiTroService.capNhat(id, req.tenVaiTro(), req.quyenChuoi(), req.phienBan());
         liveService.phat(VaiTroEntity.class, HanhDongLive.SUA);
         return VaiTroDto.tu(vt);
     }
 
-    public record VaiTroDto(Long id, String maVaiTro, String tenVaiTro, String quyenChuoi, boolean macDinh) {
+    public record VaiTroDto(Long id, String maVaiTro, String tenVaiTro, String quyenChuoi, boolean macDinh, Long phienBan) {
         static VaiTroDto tu(VaiTroEntity v) {
-            return new VaiTroDto(v.getId(), v.getMaVaiTro(), v.getTenVaiTro(), v.getQuyenChuoi(), v.isMacDinh());
+            return new VaiTroDto(v.getId(), v.getMaVaiTro(), v.getTenVaiTro(), v.getQuyenChuoi(), v.isMacDinh(), v.getPhienBan());
         }
     }
 }

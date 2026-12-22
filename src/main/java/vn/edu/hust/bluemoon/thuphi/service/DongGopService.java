@@ -9,6 +9,7 @@ import java.util.Objects;
 import java.util.Optional;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 import vn.edu.hust.bluemoon.cauhinh.baomat.YeuCauQuyen;
 import vn.edu.hust.bluemoon.cauhinh.db.DbGateway;
@@ -16,6 +17,8 @@ import vn.edu.hust.bluemoon.chung.KhongTimThayException;
 import vn.edu.hust.bluemoon.chung.KiemTra;
 import vn.edu.hust.bluemoon.chung.NgayThang;
 import vn.edu.hust.bluemoon.chung.NghiepVuException;
+import vn.edu.hust.bluemoon.chung.NhanDong;
+import vn.edu.hust.bluemoon.chung.PhanTrang;
 import vn.edu.hust.bluemoon.chung.SoTien;
 import vn.edu.hust.bluemoon.cudan.entity.Ho;
 import vn.edu.hust.bluemoon.cudan.gateway.HoGateway;
@@ -73,7 +76,26 @@ public class DongGopService {
 
     @Transactional(readOnly = true)
     public List<DongGopDto> dongGopDtoCuaHo(Long hoId) {
-        return dongGopGateway.cuaHoDto(hoId);
+        return dongGopGateway.cuaHoDto(hoId).stream().map(quyTac::voiQuyen).toList();
+    }
+
+    private static BigDecimal tongHopLe(List<DongGopDto> ds) {
+        return ds.stream().filter(d -> TrangThaiGiaoDich.HOP_LE.name().equals(d.trangThai()))
+                .map(DongGopDto::soTien).reduce(BigDecimal.ZERO, BigDecimal::add);
+    }
+
+    /** Cùng thứ tự với chi tiết đợt. Tổng lấy từ đúng các lô đã gửi trong một snapshot. */
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+    public <E extends Exception> BigDecimal duyetDot(Long dotId, NhanDong<DongGopDto, E> nhanDong) throws E {
+        BigDecimal tong = BigDecimal.ZERO;
+        DongGopDto sau = null;
+        while (true) {
+            var lo = dongGopGateway.loCuaDot(dotId, sau);
+            for (var dong : lo) nhanDong.nhan(dong);
+            tong = tong.add(tongHopLe(lo));
+            if (lo.size() < PhanTrang.KICH_THUOC_LO) return tong;
+            sau = lo.getLast();
+        }
     }
 
     public record ChiTietDot(DotDongGop dot, BigDecimal tong, List<DongGopDto> ds) {}
@@ -82,22 +104,18 @@ public class DongGopService {
         return db.docNguyenTu(() -> {
             DotDongGop dot = layDot(dotId);
             List<DongGopDto> ds = cuaDotDto(dotId);
-            // Tính tổng trực tiếp từ chính snapshot ds vừa đọc (chỉ tính phiếu HOP_LE): 0 race condition, bớt 1 truy vấn DB
-            BigDecimal tong = ds.stream()
-                    .filter(d -> TrangThaiGiaoDich.HOP_LE.name().equals(d.trangThai()))
-                    .map(DongGopDto::soTien).reduce(BigDecimal.ZERO, BigDecimal::add);
-            return new ChiTietDot(dot, tong, ds);
+            return new ChiTietDot(dot, tongHopLe(ds), ds);
         });
     }
 
     @Transactional(readOnly = true)
     public List<DongGopDto> cuaDotDto(Long dotId) {
-        return dongGopGateway.cuaDotDto(dotId);
+        return dongGopGateway.cuaDotDto(dotId).stream().map(quyTac::voiQuyen).toList();
     }
 
     @Transactional(readOnly = true)
     public DongGopDto layDongGopDto(Long id) {
-        return dongGopGateway.layDto(id)
+        return dongGopGateway.layDto(id).map(quyTac::voiQuyen)
                 .orElseThrow(() -> new KhongTimThayException("Không tìm thấy lần đóng góp"));
     }
 
@@ -184,10 +202,7 @@ public class DongGopService {
         return db.ghiNguyenTu(() -> {
             DongGop d = db.khoaDeGhi(DongGop.class, dongGopId)
                     .orElseThrow(() -> new KhongTimThayException("Không tìm thấy lần đóng góp"));
-            if (d.isDaHuy()) {
-                throw new NghiepVuException("chung", "Phiếu đóng góp này đã được hủy trước đó");
-            }
-            quyTac.kiemTraSuaHuy(d.getNguoiThu(), d.getThoiDiem(), nguoiHuy);
+            quyTac.kiemTraSuaHuy(false, d.isDaHuy(), d.getNguoiThu(), d.getThoiDiem(), nguoiHuy);
             d.huy(lyDo, nguoiHuy, LocalDateTime.now(clock));
             nhatKyService.ghi("HUY_DONG_GOP", d.getMaGiaoDich(),
                     "Hủy " + SoTien.hienThi(d.getSoTien()) + " đ — Lý do: " + lyDo);

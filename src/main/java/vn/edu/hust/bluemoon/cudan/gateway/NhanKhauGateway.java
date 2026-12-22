@@ -33,8 +33,10 @@ public class NhanKhauGateway {
         return db.doc(NhanKhau.class, () -> repo.findByHoIdAndTrangThaiOrderByMaNhanKhauAsc(hoId, trangThai));
     }
 
+    /** Tìm ID không khóa rồi khóa theo khóa chính: lower() không dùng được chỉ mục, khóa trực tiếp sẽ đụng cả bảng. */
     public Optional<NhanKhau> khoaTheoMa(String maNhanKhau) {
-        return db.ghi(NhanKhau.class, () -> repo.khoaTheoMa(maNhanKhau));
+        return db.ghi(NhanKhau.class, () -> repo.timIdTheoMa(maNhanKhau))
+                .flatMap(id -> db.khoaDeGhi(NhanKhau.class, id));
     }
 
     public NhanKhau save(NhanKhau dong) {

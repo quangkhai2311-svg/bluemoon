@@ -6,6 +6,7 @@ import java.util.List;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import vn.edu.hust.bluemoon.cauhinh.db.BangGhiBoSung;
 import vn.edu.hust.bluemoon.cauhinh.baomat.YeuCauQuyen;
 import vn.edu.hust.bluemoon.cauhinh.db.DbGateway;
 import vn.edu.hust.bluemoon.taikhoan.dto.NhatKyDto;
@@ -31,6 +32,7 @@ public class NhatKyKiemToanService {
         this.clock = clock;
     }
 
+    @BangGhiBoSung(NhatKyKiemToan.class)
     public void ghi(String hanhDong, String doiTuong, String chiTiet) {
         db.ghiNhatKy(LocalDateTime.now(clock), hanhDong, doiTuong, chiTiet);
     }

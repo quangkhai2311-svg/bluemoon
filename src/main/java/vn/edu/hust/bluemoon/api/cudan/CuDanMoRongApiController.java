@@ -8,15 +8,12 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
-import org.springframework.http.ContentDisposition;
-import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
+import vn.edu.hust.bluemoon.api.ExcelHttp;
 import vn.edu.hust.bluemoon.api.live.HanhDongLive;
 import vn.edu.hust.bluemoon.api.live.LiveService;
 import vn.edu.hust.bluemoon.cauhinh.baomat.YeuCauQuyen;
-import vn.edu.hust.bluemoon.chung.PhanTrang;
-import vn.edu.hust.bluemoon.chung.XuatExcel;
 import vn.edu.hust.bluemoon.cudan.dto.TamTruForm;
 import vn.edu.hust.bluemoon.cudan.dto.TraCuuNhanKhauDto;
 import vn.edu.hust.bluemoon.cudan.entity.LoaiCuTru;
@@ -36,8 +33,6 @@ public class CuDanMoRongApiController {
     /** Các cột hiển thị và xuất file, theo đúng thứ tự. */
     private static final List<String> COT = List.of("Mã nhân khẩu", "Họ tên", "Ngày sinh", "Giới tính", "Quan hệ với chủ hộ",
             "Mã hộ", "Căn hộ", "Loại cư trú", "Thời hạn", "Nơi thường trú / nơi đến");
-
-    private static final int KICH_THUOC_LO_EXCEL = PhanTrang.KICH_THUOC_LO;
 
     private final TamTruService tamTruService;
     private final TraCuuService traCuuService;
@@ -91,23 +86,9 @@ public class CuDanMoRongApiController {
             @RequestParam(required = false) LoaiCuTru loai,
             HttpServletResponse response) throws IOException {
         String ten = "danh-sach-nhan-khau-" + LocalDate.now(clock).format(DateTimeFormatter.BASIC_ISO_DATE) + ".xlsx";
-        response.setContentType(XuatExcel.KIEU_NOI_DUNG);
-        response.setHeader(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.attachment().filename(ten).build().toString());
 
-        // Đọc từng lô 200 DTO bằng Keyset Pagination (n.id > sauId) và stream thẳng ra client (O(1) RAM)
-        XuatExcel.ghiStream(response.getOutputStream(), "Nhân khẩu", COT, writer -> {
-            Long sauId = null;
-            List<TraCuuNhanKhauDto> lo;
-            do {
-                lo = traCuuService.traCuuKeyset(maHo, maCanHo, hoTen, loai, sauId, KICH_THUOC_LO_EXCEL);
-                for (TraCuuNhanKhauDto d : lo) {
-                    writer.ghi(d.giaTriExcel());
-                }
-                if (!lo.isEmpty()) {
-                    sauId = lo.getLast().id();
-                }
-            } while (lo.size() == KICH_THUOC_LO_EXCEL);
-        });
+        ExcelHttp.ghi(response, ten, "Nhân khẩu", COT, writer ->
+                traCuuService.duyet(maHo, maCanHo, hoTen, loai, d -> writer.ghi(d.giaTriExcel())));
     }
 
     public record TamTruDto(Long id, Long nhanKhauId, String maNhanKhau, String hoTen, String loai, String tenLoai,

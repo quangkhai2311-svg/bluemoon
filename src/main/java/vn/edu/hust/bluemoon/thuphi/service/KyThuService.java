@@ -120,14 +120,8 @@ public class KyThuService {
                 .neu(!k.isBatBuoc(), "thang", "Khoản tự nguyện không lập kỳ; hãy mở đợt đóng góp")
                 .nemNeuCoLoi();
 
-        // Cả hai đường lập lại đều lấy khóa kỳ trước khi đọc danh sách phải thu.
-        var daCo = kyThuGateway.findByKhoanThuIdAndNamAndThang(k.getId(), f.getNam(), f.getThang());
-        if (daCo.isPresent()) {
-            if (daCo.get().isDaChot()) {
-                throw new NghiepVuException("chung", "Kỳ thu " + daCo.get().getTenKy() + " đã chốt sổ, không thể lập lại");
-            }
-            return tinh(daCo.get(), false);
-        }
+        var daCo = kyThuGateway.timIdDeLapLai(k.getId(), f.getNam(), f.getThang());
+        if (daCo.isPresent()) return lapLaiKyDaCo(daCo.get());
         KyThu ky = kyThuGateway.save(
                 new KyThu(k, f.getNam(), f.getThang(), hanNop, nguoiLap, LocalDateTime.now(clock)));
         return tinh(ky, true);
@@ -136,7 +130,12 @@ public class KyThuService {
     /** Bổ sung hộ mới vào kỳ, tính lại các hộ trước đó chưa lập được; hộ đã lập giữ nguyên. */
     @YeuCauQuyen(ghi = KhoanPhaiThu.class, ghiXuat = KyThu.class)
     public KetQuaLapKy lapLai(Long kyThuId) {
-        KyThu ky = kyThuGateway.khoaDeGhi(kyThuId)
+        return lapLaiKyDaCo(kyThuId);
+    }
+
+    private KetQuaLapKy lapLaiKyDaCo(Long kyThuId) {
+        // Nâng khóa trên entity đã đọc có thể giữ nguyên cờ cũ trong persistence context.
+        KyThu ky = db.khoaDeGhi(KyThu.class, kyThuId)
                 .orElseThrow(() -> new KhongTimThayException("Không tìm thấy kỳ thu"));
         if (ky.isDaChot()) {
             throw new NghiepVuException("chung", "Kỳ thu " + ky.getTenKy() + " đã chốt sổ, không thể lập lại");
@@ -145,13 +144,15 @@ public class KyThuService {
     }
 
     /** Chốt sổ kỳ thu: khóa mọi thao tác lập lại, ghi nộp, điều chỉnh hoặc hủy phiếu của kỳ này. */
-    @YeuCauQuyen(ghi = KyThu.class)
+    @YeuCauQuyen(ghi = {KyThu.class, KhoanPhaiThu.class})
     public KyThu chotKy(Long kyThuId, String nguoiChot) {
         KyThu ky = db.khoaDeGhi(KyThu.class, kyThuId)
                 .orElseThrow(() -> new KhongTimThayException("Không tìm thấy kỳ thu"));
         if (ky.isDaChot()) {
             throw new NghiepVuException("chung", "Kỳ thu này đã được chốt sổ trước đó");
         }
+        // Chờ các lần nộp, hủy đang ghi dở xong hẳn, để tổng của kỳ không đổi nữa kể từ lúc chốt.
+        phaiThuGateway.khoaCuaKy(kyThuId);
         ky.chot(nguoiChot, LocalDateTime.now(clock));
         nhatKyService.ghi("CHOT_KY_THU", ky.getKhoanThu().getMaKhoanThu() + "-" + ky.getThang() + "/" + ky.getNam(),
                 "Chốt sổ kỳ " + ky.getTen());

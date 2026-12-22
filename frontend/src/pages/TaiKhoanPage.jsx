@@ -106,7 +106,7 @@ export default function TaiKhoanPage({ currentUser, coQuyenVaiTro, liveTick }) {
       if (suaVtId) {
         await apiFetch(`/api/vai-tro/${suaVtId}`, {
           method: 'PUT',
-          body: JSON.stringify({ tenVaiTro: vtForm.tenVaiTro, quyenChuoi: vtForm.quyenChuoi }),
+          body: JSON.stringify({ tenVaiTro: vtForm.tenVaiTro, quyenChuoi: vtForm.quyenChuoi, phienBan: vtForm.phienBan }),
         });
         setMsg(`Đã cập nhật vai trò ${vtForm.maVaiTro}`);
       } else {
@@ -280,7 +280,7 @@ export default function TaiKhoanPage({ currentUser, coQuyenVaiTro, liveTick }) {
                         className="secondary sm"
                         onClick={() => {
                           setSuaVtId(vt.id);
-                          setVtForm({ maVaiTro: vt.maVaiTro, tenVaiTro: vt.tenVaiTro, quyenChuoi: vt.quyenChuoi });
+                          setVtForm({ maVaiTro: vt.maVaiTro, tenVaiTro: vt.tenVaiTro, quyenChuoi: vt.quyenChuoi, phienBan: vt.phienBan });
                         }}
                       >
                         Sửa quyền

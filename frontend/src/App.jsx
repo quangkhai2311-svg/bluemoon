@@ -158,10 +158,10 @@ export default function App() {
             <Route path="/tra-cuu" element={<TraCuuPage coQuyenXuat={coQuyen('nhan_khau:e')} liveTick={tick('HO', 'CAN_HO', 'NHAN_KHAU', 'TAM_TRU_TAM_VANG')} />} />
           )}
           {coQuyen('khoan_thu:r') && (
-            <Route path="/khoan-thu" element={<KhoanThuPage coQuyenSua={coQuyen('khoan_thu:w')} liveTick={tick('KHOAN_THU', 'DOT_DONG_GOP', 'KY_THU', 'LAN_NOP', 'HO')} />} />
+            <Route path="/khoan-thu" element={<KhoanThuPage coQuyenSua={coQuyen('khoan_thu:w')} coQuyenDongGop={coQuyen('dong_gop:w')} liveTick={tick('KHOAN_THU', 'DOT_DONG_GOP', 'DONG_GOP', 'KY_THU', 'LAN_NOP', 'HO')} />} />
           )}
           {coQuyen('lan_nop:r') && (
-            <Route path="/nop-tien" element={<NopTienPage hoTick={tick('HO', 'CAN_HO')} dotTick={tick('DOT_DONG_GOP')} coQuyenGhi={coQuyen('lan_nop:w')} liveTick={tick('LAN_NOP', 'DONG_GOP', 'KY_THU')} />} />
+            <Route path="/nop-tien" element={<NopTienPage hoTick={tick('HO', 'CAN_HO')} dotTick={tick('DOT_DONG_GOP')} coQuyenIn={coQuyen('lan_nop:w')} coQuyenGhi={coQuyen('lan_nop:w') && coQuyen('khoan_phai_thu:w')} coQuyenDongGop={coQuyen('dong_gop:w')} liveTick={tick('LAN_NOP', 'DONG_GOP', 'KY_THU')} />} />
           )}
           {coQuyen('khoan_phai_thu:r') && (
             <Route path="/cong-no" element={<CongNoPage khoanThuTick={tick('KHOAN_THU')} liveTick={tick('KY_THU', 'LAN_NOP', 'HO', 'KHOAN_THU')} />} />

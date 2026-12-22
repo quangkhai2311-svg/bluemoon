@@ -28,6 +28,10 @@ public class VaiTroEntity implements ThucThe {
     @Column(name = "mac_dinh", nullable = false)
     private boolean macDinh;
 
+    @Version
+    @Column(name = "phien_ban", nullable = false, columnDefinition = "bigint default 0")
+    private Long phienBan = 0L;
+
     protected VaiTroEntity() {
     }
 
@@ -43,6 +47,7 @@ public class VaiTroEntity implements ThucThe {
     public String getTenVaiTro() { return tenVaiTro; }
     public String getQuyenChuoi() { return quyenChuoi; }
     public boolean isMacDinh() { return macDinh; }
+    public Long getPhienBan() { return phienBan; }
 
     public void capNhat(String tenVaiTro, String quyenChuoi) {
         this.tenVaiTro = tenVaiTro;

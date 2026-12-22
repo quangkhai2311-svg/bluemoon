@@ -5,6 +5,7 @@ import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
@@ -50,30 +51,27 @@ public interface DongGopRepository extends JpaRepository<DongGop, Long> {
             group by d.hinhThuc""")
     List<TongHinhThuc> thongKeHinhThuc(LocalDateTime tu, LocalDateTime den);
 
-    @Query("""
+    String CHON_PHIEU = """
             select new vn.edu.hust.bluemoon.thuphi.dto.DongGopDto(
                 d.id, dot.id, dot.tenDot, kt.maKhoanThu, kt.tenKhoanThu,
                 h.id, h.maHo, c.maCanHo, coalesce(d.chuHoLucThu, h.nguoiDaiDien), d.soTien, d.nguoiDong, d.nguoiThu, d.thoiDiem, d.ghiChu, d.tenNguoiThu,
                 d.hinhThuc, d.trangThai, d.lyDoHuy, d.nguoiHuy, d.thoiDiemHuy, d.soLanIn)
             from DongGop d join d.dot dot join dot.khoanThu kt join d.ho h join h.canHo c
-            where dot.id = :dotId order by d.thoiDiem desc, d.id desc""")
+            """;
+    String THU_TU = " order by d.thoiDiem desc, d.id desc";
+    String CUA_DOT = CHON_PHIEU + " where dot.id = :dotId";
+
+    @Query(CUA_DOT + THU_TU)
     List<DongGopDto> cuaDotDto(Long dotId);
 
-    @Query("""
-            select new vn.edu.hust.bluemoon.thuphi.dto.DongGopDto(
-                d.id, dot.id, dot.tenDot, kt.maKhoanThu, kt.tenKhoanThu,
-                h.id, h.maHo, c.maCanHo, coalesce(d.chuHoLucThu, h.nguoiDaiDien), d.soTien, d.nguoiDong, d.nguoiThu, d.thoiDiem, d.ghiChu, d.tenNguoiThu,
-                d.hinhThuc, d.trangThai, d.lyDoHuy, d.nguoiHuy, d.thoiDiemHuy, d.soLanIn)
-            from DongGop d join d.dot dot join dot.khoanThu kt join d.ho h join h.canHo c
-            where h.id = :hoId order by d.thoiDiem desc, d.id desc""")
+    @Query(CUA_DOT + """
+             and (:luc is null or d.thoiDiem < :luc or (d.thoiDiem = :luc and d.id < :sauId))
+            """ + THU_TU)
+    List<DongGopDto> loCuaDot(Long dotId, LocalDateTime luc, Long sauId, Pageable pageable);
+
+    @Query(CHON_PHIEU + " where h.id = :hoId" + THU_TU)
     List<DongGopDto> cuaHoDto(Long hoId);
 
-    @Query("""
-            select new vn.edu.hust.bluemoon.thuphi.dto.DongGopDto(
-                d.id, dot.id, dot.tenDot, kt.maKhoanThu, kt.tenKhoanThu,
-                h.id, h.maHo, c.maCanHo, coalesce(d.chuHoLucThu, h.nguoiDaiDien), d.soTien, d.nguoiDong, d.nguoiThu, d.thoiDiem, d.ghiChu, d.tenNguoiThu,
-                d.hinhThuc, d.trangThai, d.lyDoHuy, d.nguoiHuy, d.thoiDiemHuy, d.soLanIn)
-            from DongGop d join d.dot dot join dot.khoanThu kt join d.ho h join h.canHo c
-            where d.id = :id""")
+    @Query(CHON_PHIEU + " where d.id = :id")
     Optional<DongGopDto> layDto(Long id);
 }

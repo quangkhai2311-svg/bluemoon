@@ -1,12 +1,10 @@
 package vn.edu.hust.bluemoon.cudan.repo;
 
-import jakarta.persistence.LockModeType;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
-import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import vn.edu.hust.bluemoon.cudan.dto.TraCuuNhanKhauDto;
 import vn.edu.hust.bluemoon.cudan.entity.LoaiTamTru;
@@ -19,9 +17,8 @@ public interface NhanKhauRepository extends JpaRepository<NhanKhau, Long> {
     Optional<NhanKhau> findByMaNhanKhauIgnoreCase(String maNhanKhau);
 
     boolean existsByMaNhanKhauIgnoreCase(String maNhanKhau);
-    @Lock(LockModeType.PESSIMISTIC_WRITE)
-    @Query("select n from NhanKhau n where lower(n.maNhanKhau) = lower(:maNhanKhau)")
-    Optional<NhanKhau> khoaTheoMa(String maNhanKhau);
+    @Query("select n.id from NhanKhau n where lower(n.maNhanKhau) = lower(:maNhanKhau)")
+    Optional<Long> timIdTheoMa(String maNhanKhau);
 
     List<NhanKhau> findByHoIdAndTrangThaiOrderByMaNhanKhauAsc(Long hoId, TrangThaiCuTru trangThai);
 

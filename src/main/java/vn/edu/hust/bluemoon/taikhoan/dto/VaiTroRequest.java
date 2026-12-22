@@ -10,4 +10,5 @@ public record VaiTroRequest(
         @ToiDaTrim(entity = VaiTroEntity.class, field = "maVaiTro", tenHienThi = "Mã vai trò") String maVaiTro,
         @NotBlank(message = "Chưa nhập tên vai trò")
         @ToiDaTrim(entity = VaiTroEntity.class, field = "tenVaiTro", tenHienThi = "Tên vai trò") String tenVaiTro,
-        String quyenChuoi) {}
+        String quyenChuoi,
+        Long phienBan) {}

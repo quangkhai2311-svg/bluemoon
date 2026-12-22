@@ -1,5 +1,6 @@
 package vn.edu.hust.bluemoon.thuphi.repo;
 
+import jakarta.persistence.LockModeType;
 import java.time.LocalDate;
 import java.util.Collection;
 import java.util.List;
@@ -8,6 +9,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Slice;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import vn.edu.hust.bluemoon.thuphi.dto.PhaiThuDto;
 import vn.edu.hust.bluemoon.thuphi.dto.TongHopConThieu;
@@ -26,36 +28,38 @@ public interface KhoanPhaiThuRepository extends JpaRepository<KhoanPhaiThu, Long
     @Query("select k from KhoanPhaiThu k where k.kyThu.id = :kyThuId and k.ho.id in :hoIds")
     List<KhoanPhaiThu> findByKyThuIdAndHoIdIn(Long kyThuId, Collection<Long> hoIds);
 
+    String TRANG_THAI_KY = """
+            select ky.daChot from KyThu ky
+            where ky.id = (select p.kyThu.id from KhoanPhaiThu p where p.id = :id)
+            """;
+
+    @Query(TRANG_THAI_KY)
+    Optional<Boolean> kyDaChot(Long id);
+
+    @Lock(LockModeType.PESSIMISTIC_READ)
+    @Query(TRANG_THAI_KY)
+    Optional<Boolean> khoaDocTrangThaiKy(Long id);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select k from KhoanPhaiThu k where k.kyThu.id = :kyThuId order by k.id")
+    List<KhoanPhaiThu> khoaCuaKy(Long kyThuId);
+
     @Query("""
             select k from KhoanPhaiThu k join fetch k.ho h join fetch h.canHo join fetch k.kyThu ky join fetch ky.khoanThu kt
             where h.id = :hoId order by ky.nam desc, ky.thang desc, kt.maKhoanThu""")
     List<KhoanPhaiThu> cuaHo(Long hoId);
-
-    /**
-     * Khóa dòng số phải thu trong lúc ghi nộp: hai lần lưu cùng lúc vào cùng một khoản phải chờ nhau,
-     * nên kiểm tra "đã lưu chưa" và "có vượt số còn thiếu không" luôn đúng (US-010 AC5, US-011).
-     */
-    /**
-     * US-014: các khoản đã lập trong tháng mà hộ chưa nộp đủ (đã thu &lt; phải thu).
-     * khoanThuId null nghĩa là mọi khoản bắt buộc. Hộ đã nộp đủ không có trong kết quả (AC2).
-     */
-    @Query("""
-            select k from KhoanPhaiThu k join fetch k.ho h join fetch h.canHo join fetch k.kyThu ky join fetch ky.khoanThu kt
-            where ky.nam = :nam and ky.thang = :thang and (:khoanThuId is null or kt.id = :khoanThuId)
-              and k.trangThai = vn.edu.hust.bluemoon.thuphi.entity.TrangThaiPhaiThu.DA_LAP and k.soDaThu < k.soPhaiThu
-            order by h.maHo, kt.maKhoanThu""")
-    List<KhoanPhaiThu> conThieu(int nam, int thang, Long khoanThuId);
 
     @Query("""
             select count(distinct k.ho.id) from KhoanPhaiThu k
             where k.kyThu.nam = :nam and k.kyThu.thang = :thang and (:khoanThuId is null or k.kyThu.khoanThu.id = :khoanThuId)
               and k.trangThai = vn.edu.hust.bluemoon.thuphi.entity.TrangThaiPhaiThu.CHUA_LAP_DUOC""")
     long demChuaLapDuoc(int nam, int thang, Long khoanThuId);
+
     @Query("""
             select new vn.edu.hust.bluemoon.thuphi.dto.PhaiThuDto(
                 k.id, ky.id, ky.nam, ky.thang, ky.hanNop, kt.maKhoanThu, kt.tenKhoanThu,
                 h.id, h.maHo, c.maCanHo, h.nguoiDaiDien,
-                k.dienTich, k.soPhaiThu, k.soDaThu, k.trangThai, k.lyDo)
+                k.dienTich, k.soPhaiThu, k.soDaThu, k.trangThai, k.lyDo, ky.daChot)
             from KhoanPhaiThu k join k.ho h join h.canHo c join k.kyThu ky join ky.khoanThu kt
             where ky.id = :kyThuId order by h.maHo""")
     Slice<PhaiThuDto> dsDtoTheoKy(Long kyThuId, Pageable pageable);
@@ -64,11 +68,12 @@ public interface KhoanPhaiThuRepository extends JpaRepository<KhoanPhaiThu, Long
             select new vn.edu.hust.bluemoon.thuphi.dto.PhaiThuDto(
                 k.id, ky.id, ky.nam, ky.thang, ky.hanNop, kt.maKhoanThu, kt.tenKhoanThu,
                 h.id, h.maHo, c.maCanHo, h.nguoiDaiDien,
-                k.dienTich, k.soPhaiThu, k.soDaThu, k.trangThai, k.lyDo)
+                k.dienTich, k.soPhaiThu, k.soDaThu, k.trangThai, k.lyDo, ky.daChot)
             from KhoanPhaiThu k join k.ho h join h.canHo c join k.kyThu ky join ky.khoanThu kt
             where h.id = :hoId order by ky.nam desc, ky.thang desc, kt.maKhoanThu""")
     List<PhaiThuDto> dsDtoCuaHo(Long hoId);
 
+    /** US-014: khoản đã lập trong tháng mà hộ chưa nộp đủ. khoanThuId null nghĩa là mọi khoản bắt buộc (AC2). */
     String LOC_CON_THIEU = """
             where ky.nam = :nam and ky.thang = :thang and (:khoanThuId is null or kt.id = :khoanThuId)
               and (:hanTruoc is null or ky.hanNop < :hanTruoc)
@@ -79,7 +84,7 @@ public interface KhoanPhaiThuRepository extends JpaRepository<KhoanPhaiThu, Long
             select new vn.edu.hust.bluemoon.thuphi.dto.PhaiThuDto(
                 k.id, ky.id, ky.nam, ky.thang, ky.hanNop, kt.maKhoanThu, kt.tenKhoanThu,
                 h.id, h.maHo, c.maCanHo, h.nguoiDaiDien,
-                k.dienTich, k.soPhaiThu, k.soDaThu, k.trangThai, k.lyDo)
+                k.dienTich, k.soPhaiThu, k.soDaThu, k.trangThai, k.lyDo, ky.daChot)
             from KhoanPhaiThu k join k.ho h join h.canHo c join k.kyThu ky join ky.khoanThu kt
             """ + LOC_CON_THIEU;
     String THU_TU = " order by h.maHo, kt.maKhoanThu";

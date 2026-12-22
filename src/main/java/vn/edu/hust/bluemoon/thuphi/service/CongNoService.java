@@ -160,7 +160,7 @@ public class CongNoService {
                 ho.getId(), ho.getMaHo(), ho.getCanHo().getMaCanHo(), ho.getCanHo().getDienTich(),
                 ho.getNguoiDaiDien(), ho.getSoDienThoai(), thang, nam, homNay,
                 khoanBatBuoc, tongPhaiThu, tongDaThu, tongConThieu,
-                tongConThieu.signum() > 0 ? SoTien.bangChuTrenPhieu(tongConThieu) : "Không đồng",
+                SoTien.bangChuTong(tongConThieu),
                 dotTuNguyen);
     }
 

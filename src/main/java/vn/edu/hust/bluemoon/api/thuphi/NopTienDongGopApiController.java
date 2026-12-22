@@ -5,16 +5,14 @@ import java.io.IOException;
 import java.math.BigDecimal;
 import java.security.Principal;
 import java.util.List;
-import org.springframework.http.ContentDisposition;
-import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
+import vn.edu.hust.bluemoon.api.ExcelHttp;
 import vn.edu.hust.bluemoon.api.live.HanhDongLive;
 import vn.edu.hust.bluemoon.api.live.LiveService;
 import vn.edu.hust.bluemoon.cauhinh.baomat.YeuCauQuyen;
 import vn.edu.hust.bluemoon.chung.MaGiaoDich;
 import vn.edu.hust.bluemoon.chung.PhanTrang;
-import vn.edu.hust.bluemoon.chung.XuatExcel;
 import vn.edu.hust.bluemoon.thuphi.dto.DieuChinhGiaoDichForm;
 import vn.edu.hust.bluemoon.thuphi.dto.DongGopDto;
 import vn.edu.hust.bluemoon.thuphi.dto.DongGopForm;
@@ -110,16 +108,14 @@ public class NopTienDongGopApiController {
     }
 
     @GetMapping("/dong-gop/dot/{dotId}/xuat")
-    @YeuCauQuyen(xuat = DongGop.class)
+    @YeuCauQuyen(doc = DongGop.class, xuat = DongGop.class)
     public void xuatExcelDot(@PathVariable Long dotId, HttpServletResponse response) throws IOException {
-        var ct = dongGopService.chiTietDot(dotId);
+        dongGopService.layDot(dotId); // Trả 404 trước khi bắt đầu ghi tệp.
         String ten = "dong-gop-dot-" + dotId + ".xlsx";
-        response.setContentType(XuatExcel.KIEU_NOI_DUNG);
-        response.setHeader(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.attachment().filename(ten).build().toString());
         List<String> cot = List.of("Mã GD", "Thời điểm", "Mã hộ", "Căn hộ", "Chủ hộ", "Người đóng",
                 "Hình thức", "Số tiền (đồng)", "Trạng thái", "Ghi chú / Lý do hủy");
-        XuatExcel.ghiStream(response.getOutputStream(), "Đóng góp tự nguyện", cot, writer -> {
-            for (DongGopDto d : ct.ds()) {
+        ExcelHttp.ghi(response, ten, "Đóng góp tự nguyện", cot, writer -> {
+            BigDecimal tong = dongGopService.duyetDot(dotId, d -> {
                 TrangThaiGiaoDich trangThai = TrangThaiGiaoDich.valueOf(d.trangThai());
                 writer.ghi(List.of(
                         MaGiaoDich.dongGop(d.id()),
@@ -130,8 +126,8 @@ public class NopTienDongGopApiController {
                         d.soTien(),
                         trangThai.getTen(),
                         trangThai == TrangThaiGiaoDich.DA_HUY ? (d.lyDoHuy() == null ? "" : d.lyDoHuy()) : (d.ghiChu() == null ? "" : d.ghiChu())));
-            }
-            writer.ghi(List.of("Tổng thực thu hợp lệ", "", "", "", "", "", "", ct.tong(), "", ""));
+            });
+            writer.ghi(List.of("Tổng thực thu hợp lệ", "", "", "", "", "", "", tong, "", ""));
         });
     }
 

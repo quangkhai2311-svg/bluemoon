@@ -40,7 +40,7 @@ public class TaiKhoanGateway {
     }
 
     public Optional<TaiKhoan> khoaTheoTenDangNhap(String tenDangNhap) {
-        return db.ghiCaNhan(tenDangNhap, () -> repo.khoaTheoTenDangNhap(tenDangNhap));
+        return db.ghiCaNhan(tenDangNhap, () -> repo.timIdTheoTenDangNhap(tenDangNhap).flatMap(repo::khoaTheoId));
     }
 
     public Optional<TaiKhoanDto> layDtoTheoTenDangNhap(String tenDangNhap) {

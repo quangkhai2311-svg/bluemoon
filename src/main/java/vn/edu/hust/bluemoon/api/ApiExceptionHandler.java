@@ -91,6 +91,7 @@ public class ApiExceptionHandler {
             OptimisticLockingFailureException.class, QueryTimeoutException.class,
             LockTimeoutException.class, OptimisticLockException.class, PessimisticLockException.class})
     public ResponseEntity<Map<String, Object>> xungDotKhoa(Exception e) {
+        log.warn("Xung đột khóa, đã rollback: {}", e.getMessage());
         return ResponseEntity.status(HttpStatus.CONFLICT)
                 .body(Map.of("thongBao", "Dữ liệu đang được người khác xử lý, vui lòng thử lại sau giây lát"));
     }

@@ -1,10 +1,11 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { apiDownload, apiFetch, formatTien } from '../api.js';
 import { useTrangBaoCao } from '../PhanTrang.jsx';
+import { thuocTinhNutSuaHuy } from '../quyenPhieu.js';
 
 const EMPTY_KT = { maKhoanThu: '', tenKhoanThu: '', loai: 'BAT_BUOC', cachTinh: 'THEO_DIEN_TICH', donGia: '', ghiChu: '' };
 
-export default function KhoanThuPage({ coQuyenSua, liveTick }) {
+export default function KhoanThuPage({ coQuyenSua, coQuyenDongGop, liveTick }) {
   const [list, setList] = useState([]);
   const [selected, setSelected] = useState(null);
   const [detail, setDetail] = useState(null);
@@ -12,6 +13,7 @@ export default function KhoanThuPage({ coQuyenSua, liveTick }) {
   const now = new Date();
   const [kyForm, setKyForm] = useState({ thang: now.getMonth() + 1, nam: now.getFullYear(), hanNop: '' });
   const [dotForm, setDotForm] = useState({ tenDot: '', ngayBatDau: '', ngayKetThuc: '' });
+  const [dotDangXem, setDotDangXem] = useState(null);
   const [dotDetail, setDotDetail] = useState(null);
   const [msg, setMsg] = useState('');
   const [err, setErr] = useState('');
@@ -37,6 +39,8 @@ export default function KhoanThuPage({ coQuyenSua, liveTick }) {
     if (selection.current?.id !== id) {
       selection.current = { id };
       setSelected(null);
+      setDotDangXem(null);
+      setDotDetail(null);
       load(null);
     }
     setDetail({ id });
@@ -129,14 +133,20 @@ export default function KhoanThuPage({ coQuyenSua, liveTick }) {
     }
   };
 
-  const xemDot = async (dotId) => {
+  function xemDot(id) {
     setErr('');
-    try {
-      setDotDetail(await apiFetch(`/api/dong-gop/dot/${dotId}`));
-    } catch (e) {
-      setErr(e.message);
-    }
-  };
+    setDotDetail(null);
+    setDotDangXem(id == null ? null : { id });
+  }
+
+  useEffect(() => {
+    if (!dotDangXem) return;
+    const ctrl = new AbortController();
+    apiFetch(`/api/dong-gop/dot/${dotDangXem.id}`, { signal: ctrl.signal })
+      .then(data => { if (!ctrl.signal.aborted) setDotDetail(data); })
+      .catch(e => { if (!ctrl.signal.aborted) setErr(e.message); });
+    return () => ctrl.abort();
+  }, [dotDangXem, liveTick]);
 
   const huyDongGop = async (dgId, dotId) => {
     const lyDo = window.prompt('Nhập lý do hủy phiếu đóng góp:');
@@ -146,7 +156,7 @@ export default function KhoanThuPage({ coQuyenSua, liveTick }) {
     try {
       await apiFetch(`/api/dong-gop/${dgId}/huy`, { method: 'POST', body: JSON.stringify({ lyDo }) });
       setMsg(`Đã hủy phiếu đóng góp DG-${String(dgId).padStart(6, '0')}`);
-      await xemDot(dotId);
+      setDotDangXem(current => current?.id === dotId ? { id: dotId } : current);
     } catch (e) {
       setErr(e.message);
     }
@@ -396,7 +406,7 @@ export default function KhoanThuPage({ coQuyenSua, liveTick }) {
                 <div style={{ marginTop: 16, paddingTop: 12, borderTop: '1px solid #e2e8f0' }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
                     <h3>Đợt: {dotDetail.dot.tenDot} — Tổng hợp lệ: {formatTien(dotDetail.tong)}</h3>
-                    <button type="button" className="secondary sm" onClick={() => setDotDetail(null)}>Đóng</button>
+                    <button type="button" className="secondary sm" onClick={() => xemDot(null)}>Đóng</button>
                   </div>
                   <table>
                     <thead>
@@ -405,6 +415,7 @@ export default function KhoanThuPage({ coQuyenSua, liveTick }) {
                     <tbody>
                       {dotDetail.ds.map((dg) => {
                         const daHuy = dg.trangThai === 'DA_HUY';
+                        const nutSuaHuy = thuocTinhNutSuaHuy(dg);
                         return (
                           <tr key={dg.id} style={daHuy ? { opacity: 0.65 } : undefined}>
                             <td>{dg.thoiDiem}</td>
@@ -413,8 +424,8 @@ export default function KhoanThuPage({ coQuyenSua, liveTick }) {
                             <td>{dg.tenHinhThuc}</td>
                             <td>{daHuy ? <span className="badge off" title={dg.lyDoHuy}>Đã hủy</span> : <span className="badge ok">Hợp lệ</span>}</td>
                             <td>
-                              {!daHuy && (
-                                <button type="button" className="secondary sm" onClick={() => huyDongGop(dg.id, dotDetail.dot.id)}>
+                              {coQuyenDongGop && !daHuy && (
+                                <button type="button" className="secondary sm" {...nutSuaHuy} onClick={() => huyDongGop(dg.id, dotDetail.dot.id)}>
                                   Hủy
                                 </button>
                               )}

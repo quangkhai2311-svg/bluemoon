@@ -9,6 +9,7 @@ import vn.edu.hust.bluemoon.cauhinh.baomat.YeuCauQuyen;
 import vn.edu.hust.bluemoon.cauhinh.db.DbGateway;
 import vn.edu.hust.bluemoon.chung.KhongTimThayException;
 import vn.edu.hust.bluemoon.chung.KiemTra;
+import vn.edu.hust.bluemoon.chung.NghiepVuException;
 import vn.edu.hust.bluemoon.taikhoan.dto.VaiTroRequest;
 import vn.edu.hust.bluemoon.taikhoan.entity.VaiTro;
 import vn.edu.hust.bluemoon.taikhoan.entity.VaiTroEntity;
@@ -38,7 +39,7 @@ public class VaiTroService {
     public VaiTroEntity tao(String maVaiTro, String tenVaiTro, String quyenChuoi) {
         String ma = KiemTra.chuanHoa(maVaiTro);
         String ten = KiemTra.chuanHoa(tenVaiTro);
-        KiemTra kt = KiemTra.tu(new VaiTroRequest(ma, ten, quyenChuoi), KiemTra.TaoMoi.class);
+        KiemTra kt = KiemTra.tu(new VaiTroRequest(ma, ten, quyenChuoi, null), KiemTra.TaoMoi.class);
         if (!kt.coLoi("maVaiTro")) {
             kt.neu(!ma.matches("[A-Za-z0-9_]{2,}"), "maVaiTro", "Mã vai trò tối thiểu 2 ký tự (chữ không dấu, số, _)")
               .neu(vaiTroGateway.existsByMaVaiTroIgnoreCase(ma), "maVaiTro", "Mã vai trò đã tồn tại");
@@ -51,14 +52,17 @@ public class VaiTroService {
     }
 
     @YeuCauQuyen(ghi = VaiTroEntity.class)
-    public VaiTroEntity capNhat(Long id, String tenVaiTro, String quyenChuoi) {
+    public VaiTroEntity capNhat(Long id, String tenVaiTro, String quyenChuoi, Long phienBan) {
         VaiTroEntity vt = db.khoaDeGhi(VaiTroEntity.class, id)
                 .orElseThrow(() -> new KhongTimThayException("Không tìm thấy vai trò"));
+        if (phienBan != null && !phienBan.equals(vt.getPhienBan())) {
+            throw new NghiepVuException("chung", "Vai trò đã được người khác cập nhật, hãy bấm Sửa quyền lại trước khi lưu");
+        }
         String ten = KiemTra.chuanHoa(tenVaiTro);
-        KiemTra.tu(new VaiTroRequest(null, ten, quyenChuoi)).nemNeuCoLoi();
+        KiemTra.tu(new VaiTroRequest(null, ten, quyenChuoi, phienBan)).nemNeuCoLoi();
         String quyenChuan = chuanHoaQuyen(quyenChuoi);
         if (VaiTro.QUAN_TRI.name().equalsIgnoreCase(vt.getMaVaiTro()) && !QuyenChuoi.TOAN_QUYEN.equals(quyenChuan)) {
-            throw new vn.edu.hust.bluemoon.chung.NghiepVuException("quyenChuoi",
+            throw new NghiepVuException("quyenChuoi",
                     "Vai trò quản trị tối cao (QUAN_TRI) luôn giữ toàn quyền *:rwe");
         }
         vt.capNhat(ten, quyenChuan);

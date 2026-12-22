@@ -60,6 +60,28 @@ public class KhoanPhaiThuGateway {
         return db.doc(KhoanPhaiThu.class, () -> repo.findByKyThuIdAndHoIdIn(kyThuId, hoIds));
     }
 
+    public record KhoanDaKhoa(KhoanPhaiThu khoan, boolean kyDaChot) {}
+
+    /**
+     * Đọc cờ vô hướng để không dùng lại KyThu cũ trong bộ nhớ cấp 1.
+     * Với snapshot MySQL, khóa chia sẻ kỳ trước khoản, cùng thứ tự với chốt sổ.
+     * Ở READ_COMMITTED, khóa khoản đã ngăn chốt sổ, chỉ cần đọc cờ sau khi chờ xong.
+     */
+    public Optional<KhoanDaKhoa> khoaDeThu(Long id) {
+        if (db.dungSnapshotGiaoDich()) {
+            return db.ghi(KhoanPhaiThu.class, () -> repo.khoaDocTrangThaiKy(id))
+                    .flatMap(chot -> db.khoaDeGhi(KhoanPhaiThu.class, id)
+                            .map(khoan -> new KhoanDaKhoa(khoan, chot)));
+        }
+        return db.khoaDeGhi(KhoanPhaiThu.class, id)
+                .flatMap(khoan -> db.ghi(KhoanPhaiThu.class, () -> repo.kyDaChot(id))
+                        .map(chot -> new KhoanDaKhoa(khoan, chot)));
+    }
+
+    public List<KhoanPhaiThu> khoaCuaKy(Long kyThuId) {
+        return db.ghi(KhoanPhaiThu.class, () -> repo.khoaCuaKy(kyThuId));
+    }
+
     public List<KhoanPhaiThu> findByKyThuIdOrderByHoMaHoAsc(Long kyThuId) {
         return db.doc(KhoanPhaiThu.class, () -> repo.findByKyThuIdOrderByHoMaHoAsc(kyThuId));
     }

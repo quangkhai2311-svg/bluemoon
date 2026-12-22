@@ -79,6 +79,14 @@ public class KhoanPhaiThu implements ThucThe {
         return han != null && nay != null && han.isBefore(nay) && conThieu != null && conThieu.signum() > 0;
     }
 
+    public static String lyDoChanNop(boolean kyDaChot, TrangThaiPhaiThu trangThai, BigDecimal conThieu) {
+        if (kyDaChot) return "Kỳ thu này đã chốt sổ, không thể ghi thêm giao dịch";
+        if (trangThai != TrangThaiPhaiThu.DA_LAP || conThieu == null)
+            return "Kỳ này chưa lập được số phải thu cho hộ, chưa ghi nộp được";
+        if (conThieu.signum() <= 0) return "Hộ đã nộp đủ khoản này";
+        return null;
+    }
+
     public boolean isDaNopDu() {
         return isDaLap() && getSoConThieu().signum() <= 0;
     }

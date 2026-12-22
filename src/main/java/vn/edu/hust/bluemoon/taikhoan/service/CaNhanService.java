@@ -4,6 +4,7 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import vn.edu.hust.bluemoon.cauhinh.db.BangGhiBoSung;
 import vn.edu.hust.bluemoon.chung.KhongTimThayException;
 import vn.edu.hust.bluemoon.chung.KiemTra;
 import vn.edu.hust.bluemoon.taikhoan.dto.DoiMatKhauForm;
@@ -36,6 +37,7 @@ public class CaNhanService {
      * AC1: đúng mật khẩu cũ, mật khẩu mới 8–64 ký tự, nhập lại khớp thì đổi; lần đăng nhập sau chỉ mật khẩu mới dùng được.
      * AC2: sai mật khẩu cũ, nhập lại không khớp hoặc độ dài ngoài 8–64 thì từ chối, mật khẩu giữ nguyên.
      */
+    @BangGhiBoSung(TaiKhoan.class)
     public void doiMatKhau(String tenDangNhap, DoiMatKhauForm f) {
         TaiKhoan tk = khoa(tenDangNhap);
         KiemTra kt = KiemTra.tu(f);
@@ -53,6 +55,7 @@ public class CaNhanService {
     }
 
     /** AC3: sửa họ tên, số điện thoại của chính mình. */
+    @BangGhiBoSung(TaiKhoan.class)
     public TaiKhoanDto capNhatThongTin(String tenDangNhap, ThongTinCaNhanForm f) {
         TaiKhoan tk = khoa(tenDangNhap);
         KiemTra.tu(f).nemNeuCoLoi();

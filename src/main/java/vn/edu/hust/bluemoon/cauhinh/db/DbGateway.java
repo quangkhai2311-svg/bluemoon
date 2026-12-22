@@ -58,13 +58,18 @@ public class DbGateway {
         this.txGhiNguyenTu = new TransactionTemplate(txManager);
     }
 
+    /** Kiểm tra connection thực, kể cả khi tham gia giao dịch ngoài dùng isolation mặc định. */
+    public boolean dungSnapshotGiaoDich() {
+        int isolation = entityManager.unwrap(org.hibernate.Session.class)
+                .doReturningWork(Connection::getTransactionIsolation);
+        return isolation >= Connection.TRANSACTION_REPEATABLE_READ;
+    }
+
     /** Chạy nhóm lệnh ĐỌC trong 1 MVCC snapshot duy nhất (REPEATABLE_READ, readOnly = true). */
     public <T> T docNguyenTu(Supplier<T> lenh) {
         // REQUIRED không tự nâng mức cô lập khi tham gia giao dịch có sẵn.
         if (TransactionSynchronizationManager.isActualTransactionActive()) {
-            int isolation = entityManager.unwrap(org.hibernate.Session.class)
-                    .doReturningWork(Connection::getTransactionIsolation);
-            if (isolation < Connection.TRANSACTION_REPEATABLE_READ) {
+            if (!dungSnapshotGiaoDich()) {
                 throw new IllegalTransactionStateException("Giao dịch ngoài cần ít nhất REPEATABLE_READ");
             }
         }

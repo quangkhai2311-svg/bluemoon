@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Optional;
 import org.springframework.stereotype.Component;
 import vn.edu.hust.bluemoon.cauhinh.db.DbGateway;
+import vn.edu.hust.bluemoon.chung.PhanTrang;
 import vn.edu.hust.bluemoon.thuphi.dto.DongGopDto;
 import vn.edu.hust.bluemoon.thuphi.dto.DongThongKe;
 import vn.edu.hust.bluemoon.thuphi.dto.TongHinhThuc;
@@ -24,6 +25,12 @@ public class DongGopGateway {
 
     public List<DongGopDto> cuaDotDto(Long dotId) {
         return db.doc(DongGop.class, () -> repo.cuaDotDto(dotId));
+    }
+
+    public List<DongGopDto> loCuaDot(Long dotId, DongGopDto sau) {
+        return db.doc(DongGop.class, () -> repo.loCuaDot(dotId,
+                sau == null ? null : sau.thoiDiem(), sau == null ? null : sau.id(),
+                PhanTrang.tao(0, PhanTrang.KICH_THUOC_LO)));
     }
 
     public List<DongGopDto> cuaHoDto(Long hoId) {

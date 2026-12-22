@@ -10,15 +10,19 @@ public record PhaiThuDto(
         Long id, Long kyThuId, int nam, int thang, LocalDate hanNop, String maKhoanThu, String tenKhoanThu,
         Long hoId, String maHo, String maCanHo, String nguoiDaiDien,
         BigDecimal dienTich, BigDecimal soPhaiThu, BigDecimal soDaThu, BigDecimal soConThieu,
-        String trangThai, String lyDoChuaLap) {
+        String trangThai, String lyDoChuaLap, boolean kyDaChot) {
 
     public PhaiThuDto(Long id, Long kyThuId, int nam, int thang, LocalDate hanNop, String maKhoanThu, String tenKhoanThu,
                       Long hoId, String maHo, String maCanHo, String nguoiDaiDien,
                       BigDecimal dienTich, BigDecimal soPhaiThu, BigDecimal soDaThu,
-                      TrangThaiPhaiThu trangThai, String lyDoChuaLap) {
+                      TrangThaiPhaiThu trangThai, String lyDoChuaLap, boolean kyDaChot) {
         this(id, kyThuId, nam, thang, hanNop, maKhoanThu, tenKhoanThu, hoId, maHo, maCanHo, nguoiDaiDien,
                 dienTich, soPhaiThu, soDaThu,
                 KhoanPhaiThu.conThieu(soPhaiThu, soDaThu),
-                trangThai.name(), lyDoChuaLap);
+                trangThai.name(), lyDoChuaLap, kyDaChot);
+    }
+
+    public boolean isCoTheNop() {
+        return KhoanPhaiThu.lyDoChanNop(kyDaChot, TrangThaiPhaiThu.valueOf(trangThai), soConThieu) == null;
     }
 }

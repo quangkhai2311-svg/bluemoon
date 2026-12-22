@@ -25,16 +25,12 @@ public class KyThuGateway {
         return db.doc(KyThu.class, () -> repo.findById(id));
     }
 
-    public Optional<KyThu> findByKhoanThuIdAndNamAndThang(Long khoanThuId, int nam, int thang) {
-        return db.ghi(KyThu.class, () -> repo.findByKhoanThuIdAndNamAndThang(khoanThuId, nam, thang));
+    public Optional<Long> timIdDeLapLai(Long khoanThuId, int nam, int thang) {
+        return db.ghi(KyThu.class, () -> repo.timIdDeLapLai(khoanThuId, nam, thang));
     }
 
     public List<KyThu> findByKhoanThuIdOrderByNamDescThangDesc(Long khoanThuId) {
         return db.doc(KyThu.class, () -> repo.findByKhoanThuIdOrderByNamDescThangDesc(khoanThuId));
-    }
-
-    public Optional<KyThu> khoaDeGhi(Long id) {
-        return db.ghi(KyThu.class, () -> repo.khoaDeGhi(id));
     }
 
     public KyThu save(KyThu dong) {

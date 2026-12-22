@@ -92,6 +92,16 @@ public class LanNop implements ThucThe {
         this.trangThai = TrangThaiGiaoDich.HOP_LE;
     }
 
+    /**
+     * Phiếu thay thế khi điều chỉnh: giữ ngày thu, người thu, người nộp và chủ hộ của phiếu gốc, vì tiền đã thu từ lúc đó.
+     * Nhờ vậy doanh thu không bị chuyển sang tháng sửa phiếu. Ai sửa, sửa lúc nào nằm ở phần hủy của phiếu gốc.
+     */
+    public LanNop thayThe(String maPhien, BigDecimal soTienMoi, HinhThucThanhToan hinhThucMoi, String ghiChuMoi) {
+        LanNop moi = new LanNop(maPhien, khoanPhaiThu, soTienMoi, nguoiNop, nguoiThu, thoiDiem, ghiChuMoi, tenNguoiThu, hinhThucMoi);
+        moi.chuHoLucThu = chuHoLucThu;
+        return moi;
+    }
+
     public Long getId() { return id; }
     public String getMaPhien() { return maPhien; }
     public KhoanPhaiThu getKhoanPhaiThu() { return khoanPhaiThu; }

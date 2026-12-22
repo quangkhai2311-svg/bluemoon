@@ -73,7 +73,7 @@ public class NopTienService {
 
     @Transactional(readOnly = true)
     public List<LanNopDto> lichSuDto(Pageable pageable) {
-        return lanNopGateway.lichSuDto(pageable);
+        return lanNopGateway.lichSuDto(pageable).stream().map(quyTac::voiQuyen).toList();
     }
 
     @Transactional(readOnly = true)
@@ -83,22 +83,23 @@ public class NopTienService {
 
     @Transactional(readOnly = true)
     public List<LanNopDto> lanNopDtoCuaHo(Long hoId) {
-        return lanNopGateway.cuaHoDto(hoId);
+        return lanNopGateway.cuaHoDto(hoId).stream().map(quyTac::voiQuyen).toList();
     }
 
     @Transactional(readOnly = true)
     public LanNopDto layLanNopDto(Long id) {
-        return lanNopGateway.layDto(id)
+        return lanNopGateway.layDto(id).map(quyTac::voiQuyen)
                 .orElseThrow(() -> new KhongTimThayException("Không tìm thấy lần nộp"));
     }
 
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     @YeuCauQuyen(ghi = {KhoanPhaiThu.class, LanNop.class})
     public KetQuaGhiNop ghi(NopTienForm f, String nguoiThu) {
         KiemTra.tu(f).nemNeuCoLoi();
         String maPhien = KiemTra.chuanHoa(f.getMaPhien());
         if (f.getKhoanPhaiThuId() == null) throw new NghiepVuException("khoanPhaiThuId", "Chưa chọn khoản phải thu");
-        KhoanPhaiThu p = db.khoaDeGhi(KhoanPhaiThu.class, f.getKhoanPhaiThuId())
-                .orElseThrow(() -> new KhongTimThayException("Không tìm thấy khoản phải thu"));
+        var daKhoa = khoaPhaiThu(f.getKhoanPhaiThuId());
+        KhoanPhaiThu p = daKhoa.khoan();
 
         // US-011 AC1: kiểm tra trước mọi quy tắc khác, để bấm lưu lại sau khi đã nộp đủ vẫn báo "đã lưu" chứ không báo lỗi
         Optional<LanNop> daLuu = lanNopGateway.findByMaPhien(maPhien);
@@ -113,29 +114,16 @@ public class NopTienService {
         HinhThucThanhToan hinhThuc = QuyTacGiaoDich.hinhThuc(f.getHinhThuc());
         if (daLuu.isPresent()) {
             LanNop cu = daLuu.get();
-            if (cu.isDaHuy()) {
-                throw new NghiepVuException("chung", "Phiên giao dịch này đã bị hủy trước đó, hãy mở form mới để thu lại");
-            }
-            if (!cu.getKhoanPhaiThu().getId().equals(p.getId())
-                    || soTien == null || cu.getSoTien().compareTo(soTien) != 0
-                    || !Objects.equals(cu.getNguoiNop(), nguoiNop)
-                    || !Objects.equals(cu.getGhiChu(), ghiChu)
-                    || !Objects.equals(cu.getNguoiThu(), nguoiThu)
-                    || cu.getHinhThuc() != hinhThuc) {
-                throw new XungDotMaPhienException();
-            }
+            kiemTraGuiLai(cu, p, soTien, nguoiNop, ghiChu, nguoiThu, hinhThuc);
             return new KetQuaGhiNop(cu, true);
         }
 
-        KiemTra kt = new KiemTra()
-                .neu(p.getKyThu().isDaChot(), "soTien", "Kỳ thu này đã chốt sổ, không thể ghi thêm giao dịch")
-                .neu(!p.isDaLap(), "soTien", "Kỳ này chưa lập được số phải thu cho hộ, chưa ghi nộp được");
+        BigDecimal conThieu = p.getSoConThieu();
+        String lyDoChan = KhoanPhaiThu.lyDoChanNop(daKhoa.kyDaChot(), p.getTrangThai(), conThieu);
+        KiemTra kt = new KiemTra().neu(lyDoChan != null, "soTien", lyDoChan);
         QuyTacGiaoDich.kiemTraTien(kt, "soTien", soTienNhap, soTien);
         if (!kt.coLoi("soTien")) {
-            BigDecimal conThieu = p.getSoConThieu();
-            kt.neu(conThieu.signum() <= 0, "soTien", "Hộ đã nộp đủ khoản này")
-              // AC5: không nhận vượt số còn thiếu
-              .neu(soTien.compareTo(conThieu) > 0, "soTien", "Số tiền vượt số còn thiếu (" + SoTien.hienThi(conThieu) + ")");
+            kt.neu(soTien.compareTo(conThieu) > 0, "soTien", "Số tiền vượt số còn thiếu (" + SoTien.hienThi(conThieu) + ")");
         }
         kt.nemNeuCoLoi();
 
@@ -146,26 +134,50 @@ public class NopTienService {
         return new KetQuaGhiNop(lan, false);
     }
 
-    /** Hủy phiếu thu ghi nhầm: không xóa cứng, bắt buộc lý do, khóa cha (KhoanPhaiThu) trước con (LanNop) chống deadlock. */
+    /** US-011: chỉ coi là gửi lại khi mọi thông tin khớp phiếu đã lưu và phiếu đó chưa bị hủy. */
+    private static void kiemTraGuiLai(LanNop cu, KhoanPhaiThu p, BigDecimal soTien, String nguoiNop, String ghiChu,
+                                      String nguoiThu, HinhThucThanhToan hinhThuc) {
+        if (cu.isDaHuy()) {
+            throw new NghiepVuException("chung", "Phiên giao dịch này đã bị hủy trước đó, hãy mở form mới để thu lại");
+        }
+        if (!cu.getKhoanPhaiThu().getId().equals(p.getId())
+                || soTien == null || cu.getSoTien().compareTo(soTien) != 0
+                || !Objects.equals(cu.getNguoiNop(), nguoiNop)
+                || !Objects.equals(cu.getGhiChu(), ghiChu)
+                || !Objects.equals(cu.getNguoiThu(), nguoiThu)
+                || cu.getHinhThuc() != hinhThuc) {
+            throw new XungDotMaPhienException();
+        }
+    }
+
+    /** Chốt sổ cũng khóa các dòng này, nên từ lúc có khóa tới lúc commit, kỳ không thể bị chốt xen vào giữa. */
+    private KhoanPhaiThuGateway.KhoanDaKhoa khoaPhaiThu(Long id) {
+        return phaiThuGateway.khoaDeThu(id)
+                .orElseThrow(() -> new KhongTimThayException("Không tìm thấy khoản phải thu"));
+    }
+
+    /**
+     * Khóa phiếu rồi khóa khoản phải thu, đã qua mọi điều kiện chung để hủy hoặc điều chỉnh.
+     * Giao dịch ngoài có thể có snapshot cũ, nên luôn lấy trạng thái kỳ qua gateway.
+     */
+    private LanNop khoaPhieuDeSua(Long lanNopId, String nguoiSua) {
+        LanNop lan = db.khoaDeGhi(LanNop.class, lanNopId)
+                .orElseThrow(() -> new KhongTimThayException("Không tìm thấy lần nộp"));
+        var daKhoa = khoaPhaiThu(lan.getKhoanPhaiThu().getId());
+        quyTac.kiemTraSuaHuy(daKhoa.kyDaChot(), lan.isDaHuy(), lan.getNguoiThu(), lan.getThoiDiem(), nguoiSua);
+        return lan;
+    }
+
+    /** Hủy phiếu thu ghi nhầm: không xóa cứng, bắt buộc lý do. */
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     @YeuCauQuyen(ghi = {KhoanPhaiThu.class, LanNop.class})
     public LanNopDto huy(Long lanNopId, HuyGiaoDichForm f, String nguoiHuy) {
         HuyGiaoDichForm form = f == null ? new HuyGiaoDichForm() : f;
         String lyDo = KiemTra.chuanHoa(form.getLyDo());
         KiemTra.tu(form).batBuoc("lyDo", lyDo, "lý do hủy").nemNeuCoLoi();
 
-        LanNopDto thongTin = layLanNopDto(lanNopId);
-        KhoanPhaiThu p = db.khoaDeGhi(KhoanPhaiThu.class, thongTin.khoanPhaiThuId())
-                .orElseThrow(() -> new KhongTimThayException("Không tìm thấy khoản phải thu"));
-        if (p.getKyThu().isDaChot()) {
-            throw new NghiepVuException("chung", "Kỳ thu này đã chốt sổ, không thể hủy phiếu thu");
-        }
-        LanNop lan = db.khoaDeGhi(LanNop.class, lanNopId)
-                .orElseThrow(() -> new KhongTimThayException("Không tìm thấy lần nộp"));
-        if (lan.isDaHuy()) {
-            throw new NghiepVuException("chung", "Phiếu thu này đã được hủy trước đó");
-        }
-        quyTac.kiemTraSuaHuy(lan.getNguoiThu(), lan.getThoiDiem(), nguoiHuy);
-        p.huyGhiNhan(lan.getSoTien());
+        LanNop lan = khoaPhieuDeSua(lanNopId, nguoiHuy);
+        lan.getKhoanPhaiThu().huyGhiNhan(lan.getSoTien());
         lan.huy(lyDo, nguoiHuy, LocalDateTime.now(clock));
         nhatKyService.ghi("HUY_LAN_NOP", lan.getMaGiaoDich(),
                 "Hủy " + SoTien.hienThi(lan.getSoTien()) + " đ — Lý do: " + lyDo);
@@ -174,8 +186,9 @@ public class NopTienService {
 
     /**
      * Điều chỉnh số tiền phiếu thu đã ghi (nguyên tử trong 1 giao dịch):
-     * hủy mềm phiếu cũ + sinh phiếu mới với số tiền đúng, giữ nguyên dấu vết kiểm toán, không cho thu vượt.
+     * hủy mềm phiếu cũ + sinh phiếu mới với số tiền đúng, giữ ngày thu và người thu gốc, không cho thu vượt.
      */
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     @YeuCauQuyen(ghi = {KhoanPhaiThu.class, LanNop.class})
     public LanNopDto dieuChinh(Long lanNopId, DieuChinhGiaoDichForm f, String nguoiSua) {
         DieuChinhGiaoDichForm form = f == null ? new DieuChinhGiaoDichForm() : f;
@@ -190,18 +203,8 @@ public class NopTienService {
         QuyTacGiaoDich.kiemTraTien(kt, "soTienMoi", soTienNhap, soTienMoi);
         kt.nemNeuCoLoi();
 
-        LanNopDto thongTin = layLanNopDto(lanNopId);
-        KhoanPhaiThu p = db.khoaDeGhi(KhoanPhaiThu.class, thongTin.khoanPhaiThuId())
-                .orElseThrow(() -> new KhongTimThayException("Không tìm thấy khoản phải thu"));
-        if (p.getKyThu().isDaChot()) {
-            throw new NghiepVuException("chung", "Kỳ thu này đã chốt sổ, không thể điều chỉnh phiếu thu");
-        }
-        LanNop cu = db.khoaDeGhi(LanNop.class, lanNopId)
-                .orElseThrow(() -> new KhongTimThayException("Không tìm thấy lần nộp"));
-        if (cu.isDaHuy()) {
-            throw new NghiepVuException("chung", "Phiếu thu đã hủy không thể điều chỉnh");
-        }
-        quyTac.kiemTraSuaHuy(cu.getNguoiThu(), cu.getThoiDiem(), nguoiSua);
+        LanNop cu = khoaPhieuDeSua(lanNopId, nguoiSua);
+        KhoanPhaiThu p = cu.getKhoanPhaiThu();
         HinhThucThanhToan ht = hinhThucMoi != null ? hinhThucMoi : cu.getHinhThuc();
         if (cu.getSoTien().compareTo(soTienMoi) == 0 && cu.getHinhThuc() == ht) {
             throw new NghiepVuException("soTienMoi", "Số tiền mới và hình thức thanh toán giống hệt phiếu cũ");
@@ -223,15 +226,12 @@ public class NopTienService {
             throw new NghiepVuException("soTienMoi", "Số tiền sau điều chỉnh vượt phải thu (tối đa " + SoTien.hienThi(toiDa) + ")");
         }
 
-        LocalDateTime luc = LocalDateTime.now(clock);
-        cu.huy(tienToLyDo + lyDo, nguoiSua, luc);
+        cu.huy(tienToLyDo + lyDo, nguoiSua, LocalDateTime.now(clock));
         p.huyGhiNhan(cu.getSoTien());
         p.ghiNhan(soTienMoi);
 
-        String tenNguoiThu = quyTac.tenNguoiThu(nguoiSua);
-        String ghiChuMoi = tienToGhiChu + lyDo;
         LanNop moi = lanNopGateway.saveAndFlush(
-                new LanNop(UUID.randomUUID().toString(), p, soTienMoi, cu.getNguoiNop(), nguoiSua, luc, ghiChuMoi, tenNguoiThu, ht));
+                cu.thayThe(UUID.randomUUID().toString(), soTienMoi, ht, tienToGhiChu + lyDo));
         nhatKyService.ghi("DIEU_CHINH_LAN_NOP", cu.getMaGiaoDich() + "->" + moi.getMaGiaoDich(),
                 SoTien.hienThi(cu.getSoTien()) + " -> " + SoTien.hienThi(soTienMoi) + " đ — Lý do: " + lyDo);
         return layLanNopDto(moi.getId());

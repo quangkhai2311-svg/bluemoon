@@ -52,30 +52,21 @@ public interface LanNopRepository extends JpaRepository<LanNop, Long> {
             group by l.hinhThuc""")
     List<TongHinhThuc> thongKeHinhThuc(java.time.LocalDateTime tu, java.time.LocalDateTime den);
 
-    @Query("""
+    String CHON_PHIEU = """
             select new vn.edu.hust.bluemoon.thuphi.dto.LanNopDto(
                 l.id, p.id, h.maHo, c.maCanHo, coalesce(l.chuHoLucThu, h.nguoiDaiDien), kt.maKhoanThu, kt.tenKhoanThu,
                 ky.nam, ky.thang, l.soTien, l.nguoiNop, l.nguoiThu, l.thoiDiem, l.ghiChu, l.tenNguoiThu,
-                l.hinhThuc, l.trangThai, l.lyDoHuy, l.nguoiHuy, l.thoiDiemHuy, l.soLanIn)
+                l.hinhThuc, l.trangThai, l.lyDoHuy, l.nguoiHuy, l.thoiDiemHuy, l.soLanIn, ky.daChot)
             from LanNop l join l.khoanPhaiThu p join p.ho h join h.canHo c join p.kyThu ky join ky.khoanThu kt
-            order by l.thoiDiem desc, l.id desc""")
+            """;
+    String THU_TU = " order by l.thoiDiem desc, l.id desc";
+
+    @Query(CHON_PHIEU + THU_TU)
     List<LanNopDto> lichSuDto(Pageable pageable);
 
-    @Query("""
-            select new vn.edu.hust.bluemoon.thuphi.dto.LanNopDto(
-                l.id, p.id, h.maHo, c.maCanHo, coalesce(l.chuHoLucThu, h.nguoiDaiDien), kt.maKhoanThu, kt.tenKhoanThu,
-                ky.nam, ky.thang, l.soTien, l.nguoiNop, l.nguoiThu, l.thoiDiem, l.ghiChu, l.tenNguoiThu,
-                l.hinhThuc, l.trangThai, l.lyDoHuy, l.nguoiHuy, l.thoiDiemHuy, l.soLanIn)
-            from LanNop l join l.khoanPhaiThu p join p.ho h join h.canHo c join p.kyThu ky join ky.khoanThu kt
-            where h.id = :hoId order by l.thoiDiem desc, l.id desc""")
+    @Query(CHON_PHIEU + " where h.id = :hoId" + THU_TU)
     List<LanNopDto> cuaHoDto(Long hoId);
 
-    @Query("""
-            select new vn.edu.hust.bluemoon.thuphi.dto.LanNopDto(
-                l.id, p.id, h.maHo, c.maCanHo, coalesce(l.chuHoLucThu, h.nguoiDaiDien), kt.maKhoanThu, kt.tenKhoanThu,
-                ky.nam, ky.thang, l.soTien, l.nguoiNop, l.nguoiThu, l.thoiDiem, l.ghiChu, l.tenNguoiThu,
-                l.hinhThuc, l.trangThai, l.lyDoHuy, l.nguoiHuy, l.thoiDiemHuy, l.soLanIn)
-            from LanNop l join l.khoanPhaiThu p join p.ho h join h.canHo c join p.kyThu ky join ky.khoanThu kt
-            where l.id = :id""")
+    @Query(CHON_PHIEU + " where l.id = :id")
     Optional<LanNopDto> layDto(Long id);
 }

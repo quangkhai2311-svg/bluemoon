@@ -2,6 +2,7 @@ package vn.edu.hust.bluemoon.thuphi.entity;
 
 import jakarta.persistence.*;
 import java.math.BigDecimal;
+import vn.edu.hust.bluemoon.chung.KhoaCung;
 import vn.edu.hust.bluemoon.chung.ThucThe;
 import vn.edu.hust.bluemoon.cudan.entity.Ho;
 
@@ -22,8 +23,10 @@ public class KhoanPhaiThu implements ThucThe {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    /** Kỳ đã chốt thì không được sửa khoản của kỳ, nên khóa khoản phải kèm trạng thái mới nhất của kỳ. */
+    @KhoaCung
     @ManyToOne(optional = false, fetch = FetchType.LAZY)
-    @JoinColumn(name = "ky_thu_id", nullable = false)
+    @JoinColumn(name = "ky_thu_id", nullable = false, updatable = false)
     private KyThu kyThu;
 
     @ManyToOne(optional = false, fetch = FetchType.LAZY)

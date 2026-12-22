@@ -67,8 +67,7 @@ public class CaNhanService {
     }
 
     private TaiKhoan khoa(String tenDangNhap) {
-        return db.ghiCaNhan(TaiKhoan.class, tenDangNhap,
-                        () -> taiKhoanRepo.timIdTheoTenDangNhap(tenDangNhap).flatMap(taiKhoanRepo::khoaTheoId))
+        return db.khoaCaNhan(TaiKhoan.class, tenDangNhap, () -> taiKhoanRepo.timIdTheoTenDangNhap(tenDangNhap))
                 .orElseThrow(() -> new KhongTimThayException("Không tìm thấy tài khoản"));
     }
 }

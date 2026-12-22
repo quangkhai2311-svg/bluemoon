@@ -70,7 +70,6 @@ public class TamTruService {
 
     /**
      * Người tạm vắng về sớm, người tạm trú đi sớm, hoặc đợt ghi nhầm. Đợt chưa bắt đầu thì chỉ hủy được cả đợt.
-     * Khóa nhân khẩu trước như khi ghi đợt mới và khi chuyển đi.
      */
     @YeuCauQuyen(ghi = {NhanKhau.class, TamTruTamVang.class})
     public TamTruTamVang ketThuc(Long hoId, Long id, DungTamTruForm f) {
@@ -78,7 +77,6 @@ public class TamTruService {
         kt.nemNeuCoLoi();
         TamTruTamVang dot = db.doc(TamTruTamVang.class, () -> tamTruTamVangRepo.findById(id)).filter(t -> t.getHo().getId().equals(hoId))
                 .orElseThrow(() -> new KhongTimThayException("Không tìm thấy đợt tạm trú, tạm vắng của hộ này"));
-        db.khoaDeGhi(NhanKhau.class, dot.getNhanKhau().getId());
         dot = db.khoaDeGhi(TamTruTamVang.class, id).orElseThrow();
         if (dot.getNgayDung() != null) throw new NghiepVuException("chung", "Đợt này đã dừng trước đó");
         LocalDate ngay = NgayThang.doc(f.ngayDung());

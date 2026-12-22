@@ -112,7 +112,7 @@ class XungDotDongThoiTest {
                 () -> nhanKhauService.chuyenDi(ho.getId(), nk.getId(), f, "canbo"));
         assertThat(kq).filteredOn(o -> o instanceof NhanKhau).hasSize(1);
         assertThat(kq).filteredOn(o -> o instanceof NghiepVuException).hasSize(2);
-        long soChuyenDi = nhanKhauService.lichSu(ho.getId()).stream()
+        long soChuyenDi = hoService.chiTiet(ho.getId()).lichSu().stream()
                 .filter(b -> b.getLoai() == LoaiBienDong.CHUYEN_DI).count();
         assertThat(soChuyenDi).isEqualTo(1);
     }

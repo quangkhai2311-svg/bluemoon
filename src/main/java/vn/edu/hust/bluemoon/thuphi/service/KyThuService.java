@@ -87,37 +87,17 @@ public class KyThuService {
                 .orElseThrow(() -> new KhongTimThayException("Không tìm thấy kỳ thu"));
     }
 
-    @Transactional(readOnly = true)
-    public List<KyThu> dsKy(Long khoanThuId) {
-        return db.doc(KyThu.class, () -> kyThuRepo.findByKhoanThuIdOrderByNamDescThangDesc(khoanThuId));
-    }
-
     public record ChiTietKy(KyThu kyThu, Slice<PhaiThuDto> trangPhaiThu) {}
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public ChiTietKy chiTietKy(Long kyThuId, Pageable pageable) {
-        return new ChiTietKy(lay(kyThuId), dsPhaiThuDto(kyThuId, pageable));
-    }
-
-    @Transactional(readOnly = true)
-    public Slice<PhaiThuDto> dsPhaiThuDto(Long kyThuId, Pageable pageable) {
-        return db.doc(KhoanPhaiThu.class, () -> phaiThuRepo.dsDtoTheoKy(kyThuId, pageable));
+        return new ChiTietKy(lay(kyThuId),
+                db.doc(KhoanPhaiThu.class, () -> phaiThuRepo.dsDtoTheoKy(kyThuId, pageable)));
     }
 
     @Transactional(readOnly = true)
     public List<KhoanPhaiThu> dsPhaiThu(Long kyThuId) {
         return db.doc(KhoanPhaiThu.class, () -> phaiThuRepo.findByKyThuIdOrderByHoMaHoAsc(kyThuId));
-    }
-
-    @Transactional(readOnly = true)
-    public List<KhoanPhaiThu> phaiThuCuaHo(Long hoId) {
-        return db.doc(KhoanPhaiThu.class, () -> phaiThuRepo.cuaHo(hoId));
-    }
-
-    @Transactional(readOnly = true)
-    public KhoanPhaiThu layPhaiThu(Long id) {
-        return db.doc(KhoanPhaiThu.class, () -> phaiThuRepo.findById(id))
-                .orElseThrow(() -> new KhongTimThayException("Không tìm thấy khoản phải thu"));
     }
 
     @YeuCauQuyen(ghi = KhoanPhaiThu.class, ghiXuat = KyThu.class)
@@ -129,7 +109,7 @@ public class KyThuService {
                 .neu(!k.isBatBuoc(), "thang", "Khoản tự nguyện không lập kỳ; hãy mở đợt đóng góp")
                 .nemNeuCoLoi();
 
-        var daCo = db.ghi(KyThu.class, () -> kyThuRepo.timIdDeLapLai(k.getId(), f.getNam(), f.getThang()));
+        var daCo = db.doc(KyThu.class, () -> kyThuRepo.timId(k.getId(), f.getNam(), f.getThang()));
         if (daCo.isPresent()) return lapLaiKyDaCo(daCo.get());
         if (k.isNgungApDung()) throw new NghiepVuException("thang", "Khoản thu đã ngừng áp dụng, không lập kỳ mới được");
         KyThu ky = db.ghi(KyThu.class, () -> kyThuRepo.save(
@@ -177,11 +157,9 @@ public class KyThuService {
           .neu(moi == null, "soPhaiThuMoi", "Số phải thu là số nguyên từ 0 trở lên, VD: 500.000")
           .decimal("soPhaiThuMoi", moi, SoTien.TOI_DA, 0, "Số phải thu")
           .nemNeuCoLoi();
-        var daKhoa = db.khoaDeGhiKem(KhoanPhaiThu.class, id,
-                        () -> phaiThuRepo.khoaDocTrangThaiKy(id), () -> phaiThuRepo.kyDaChot(id))
+        KhoanPhaiThu p = db.khoaDeGhi(KhoanPhaiThu.class, id)
                 .orElseThrow(() -> new KhongTimThayException("Không tìm thấy khoản phải thu"));
-        KhoanPhaiThu p = daKhoa.dong();
-        if (daKhoa.kem()) throw new NghiepVuException("chung", "Kỳ thu đã chốt sổ, không điều chỉnh được");
+        if (p.getKyThu().isDaChot()) throw new NghiepVuException("chung", "Kỳ thu đã chốt sổ, không điều chỉnh được");
         if (!p.isDaLap()) {
             throw new NghiepVuException("chung", "Hộ này chưa lập được số phải thu, hãy bổ sung diện tích rồi lập lại kỳ");
         }

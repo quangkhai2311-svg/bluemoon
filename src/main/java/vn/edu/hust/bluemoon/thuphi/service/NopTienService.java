@@ -64,7 +64,7 @@ public class NopTienService {
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public ThuPhiCuaHo thuPhiCuaHo(Long hoId, boolean chiPhaiThu) {
-        List<PhaiThuDto> phaiThu = phaiThuDtoCuaHo(hoId);
+        List<PhaiThuDto> phaiThu = db.doc(KhoanPhaiThu.class, () -> phaiThuRepo.dsDtoCuaHo(hoId));
         if (chiPhaiThu) {
             return new ThuPhiCuaHo(phaiThu, List.of(), List.of());
         }
@@ -74,11 +74,6 @@ public class NopTienService {
     @Transactional(readOnly = true)
     public List<LanNopDto> lichSuDto(Pageable pageable) {
         return db.doc(LanNop.class, () -> lanNopRepo.lichSuDto(pageable)).stream().map(quyTac::voiQuyen).toList();
-    }
-
-    @Transactional(readOnly = true)
-    public List<PhaiThuDto> phaiThuDtoCuaHo(Long hoId) {
-        return db.doc(KhoanPhaiThu.class, () -> phaiThuRepo.dsDtoCuaHo(hoId));
     }
 
     @Transactional(readOnly = true)
@@ -98,8 +93,8 @@ public class NopTienService {
         KiemTra.tu(f).nemNeuCoLoi();
         String maPhien = KiemTra.chuanHoa(f.getMaPhien());
         if (f.getKhoanPhaiThuId() == null) throw new NghiepVuException("khoanPhaiThuId", "Chưa chọn khoản phải thu");
-        var daKhoa = khoaPhaiThu(f.getKhoanPhaiThuId());
-        KhoanPhaiThu p = daKhoa.dong();
+        KhoanPhaiThu p = db.khoaDeGhi(KhoanPhaiThu.class, f.getKhoanPhaiThuId())
+                .orElseThrow(() -> new KhongTimThayException("Không tìm thấy khoản phải thu"));
 
         // US-011 AC1: kiểm tra trước mọi quy tắc khác, để bấm lưu lại sau khi đã nộp đủ vẫn báo "đã lưu" chứ không báo lỗi
         Optional<LanNop> daLuu = db.doc(LanNop.class, () -> lanNopRepo.findByMaPhien(maPhien));
@@ -119,7 +114,7 @@ public class NopTienService {
         }
 
         BigDecimal conThieu = p.getSoConThieu();
-        String lyDoChan = KhoanPhaiThu.lyDoChanNop(daKhoa.kem(), p.getTrangThai(), conThieu);
+        String lyDoChan = KhoanPhaiThu.lyDoChanNop(p.getKyThu().isDaChot(), p.getTrangThai(), conThieu);
         KiemTra kt = new KiemTra().neu(lyDoChan != null, "soTien", lyDoChan);
         QuyTacGiaoDich.kiemTraTien(kt, "soTien", soTienNhap, soTien);
         if (!kt.coLoi("soTien")) {
@@ -150,22 +145,11 @@ public class NopTienService {
         }
     }
 
-    /** Khóa khoản kèm cờ "kỳ đã chốt". Chốt sổ cũng khóa các dòng này, nên từ lúc có khóa tới lúc commit, kỳ không thể bị chốt xen vào giữa. */
-    private DbGateway.DaKhoa<KhoanPhaiThu, Boolean> khoaPhaiThu(Long id) {
-        return db.khoaDeGhiKem(KhoanPhaiThu.class, id,
-                        () -> phaiThuRepo.khoaDocTrangThaiKy(id), () -> phaiThuRepo.kyDaChot(id))
-                .orElseThrow(() -> new KhongTimThayException("Không tìm thấy khoản phải thu"));
-    }
-
-    /**
-     * Khóa phiếu rồi khóa khoản phải thu, đã qua mọi điều kiện chung để hủy hoặc điều chỉnh.
-     * Giao dịch ngoài có thể có snapshot cũ, nên luôn lấy trạng thái kỳ qua DbGateway.
-     */
+    /** Phiếu đã khóa cùng khoản phải thu, đã qua mọi điều kiện chung để hủy hoặc điều chỉnh. */
     private LanNop khoaPhieuDeSua(Long lanNopId, String nguoiSua) {
         LanNop lan = db.khoaDeGhi(LanNop.class, lanNopId)
                 .orElseThrow(() -> new KhongTimThayException("Không tìm thấy lần nộp"));
-        var daKhoa = khoaPhaiThu(lan.getKhoanPhaiThu().getId());
-        quyTac.kiemTraSuaHuy(daKhoa.kem(), lan.isDaHuy(), lan.getNguoiThu(), lan.getThoiDiem(), nguoiSua);
+        quyTac.kiemTraSuaHuy(lan.getKhoanPhaiThu().getKyThu().isDaChot(), lan.isDaHuy(), lan.getNguoiThu(), lan.getThoiDiem(), nguoiSua);
         return lan;
     }
 

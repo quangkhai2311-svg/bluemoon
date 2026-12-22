@@ -20,6 +20,8 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
+import vn.edu.hust.bluemoon.thuphi.repo.KhoanPhaiThuRepository;
+import vn.edu.hust.bluemoon.cauhinh.db.DbGateway;
 import vn.edu.hust.bluemoon.cudan.entity.CanHo;
 import vn.edu.hust.bluemoon.cudan.service.CanHoService;
 import vn.edu.hust.bluemoon.cudan.service.HoService;
@@ -50,6 +52,8 @@ class GiaoDichNopTienTest {
     @Autowired NopTienService nopTienService;
     @Autowired LanNopRepository lanNopRepo;
     @Autowired JdbcTemplate jdbc;
+    @Autowired KhoanPhaiThuRepository phaiThuRepo;
+    @Autowired DbGateway db;
 
     Long phaiThuId;
 
@@ -87,7 +91,7 @@ class GiaoDichNopTienTest {
         assertThatThrownBy(() -> nopTienService.ghi(form("100.000"), "x".repeat(60)))
                 .isInstanceOf(DataIntegrityViolationException.class);
         assertThat(jdbc.queryForObject("select count(*) from lan_nop", Long.class)).isZero();
-        KhoanPhaiThu p = kyThuService.layPhaiThu(phaiThuId);
+        KhoanPhaiThu p = layPhaiThu(phaiThuId);
         assertThat(p.getSoDaThu()).isEqualByComparingTo("0");
         assertThat(p.getSoConThieu()).isEqualByComparingTo("528500");
     }
@@ -99,7 +103,7 @@ class GiaoDichNopTienTest {
         List<KetQuaGhiNop> kq = chayCungLuc(4, () -> nopTienService.ghi(f, "thuquy"));
         assertThat(kq).filteredOn(k -> !k.ghiTrung()).hasSize(1);
         assertThat(jdbc.queryForObject("select count(*) from lan_nop", Long.class)).isEqualTo(1);
-        assertThat(kyThuService.layPhaiThu(phaiThuId).getSoDaThu()).isEqualByComparingTo("528500");
+        assertThat(layPhaiThu(phaiThuId).getSoDaThu()).isEqualByComparingTo("528500");
     }
 
     /** Hai lần nộp khác nhau đến cùng lúc, tổng vượt số còn thiếu: lần sau bị từ chối, không thu thừa (AC5). */
@@ -108,7 +112,7 @@ class GiaoDichNopTienTest {
         List<Object> kq = chayCungLucBatLoi(2, () -> nopTienService.ghi(form("300.000"), "thuquy"));
         assertThat(kq).filteredOn(o -> o instanceof KetQuaGhiNop).hasSize(1);
         assertThat(jdbc.queryForObject("select count(*) from lan_nop", Long.class)).isEqualTo(1);
-        assertThat(kyThuService.layPhaiThu(phaiThuId).getSoDaThu()).isEqualByComparingTo("300000");
+        assertThat(layPhaiThu(phaiThuId).getSoDaThu()).isEqualByComparingTo("300000");
     }
 
     static <T> List<T> chayCungLuc(int soLuong, Callable<T> viec) throws Exception {
@@ -148,5 +152,9 @@ class GiaoDichNopTienTest {
         } finally {
             pool.shutdownNow();
         }
+    }
+
+    private KhoanPhaiThu layPhaiThu(Long id) {
+        return db.doc(KhoanPhaiThu.class, () -> phaiThuRepo.findById(id)).orElseThrow();
     }
 }

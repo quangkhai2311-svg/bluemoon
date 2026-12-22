@@ -55,14 +55,14 @@ public class ThuLaiKhiDeadlockAspect {
             + " || @annotation(vn.edu.hust.bluemoon.cauhinh.baomat.YeuCauQuyen))")
     public Object chay(ProceedingJoinPoint jp) throws Throwable {
         // Đang trong giao dịch của hàm ngoài: chỉ hàm ngoài cùng mới được chạy lại cả khối.
-        if (TransactionSynchronizationManager.isActualTransactionActive()) return jp.proceed();
+        if (TransactionSynchronizationManager.isActualTransactionActive()) return motThaoTac(jp);
         List<String> bangGhi = boNhoBangGhi.computeIfAbsent(((MethodSignature) jp.getSignature()).getMethod(),
                 ThuLaiKhiDeadlockAspect::docBangGhi);
         // Rollback không thu hồi được những dòng đã gửi ra HTTP. Không phát lại báo cáo.
         if (bangGhi.isEmpty()) return jp.proceed();
         for (int lan = 1; ; lan++) {
             try (var luot = dieuTiet.xepHang(bangGhi)) {
-                return jp.proceed();
+                return motThaoTac(jp);
             } catch (RuntimeException e) {
                 // Khóa qua EntityManager ném lỗi JPA, qua repository ném DataAccessException: nhận diện bằng mã SQL gốc.
                 String ham = jp.getSignature().toShortString();
@@ -76,6 +76,13 @@ public class ThuLaiKhiDeadlockAspect {
                 log.warn("Deadlock tại {} trên {}, đã rollback, chạy lại lần {}", ham, bangLoi, lan + 1);
                 nghi(lan, e);
             }
+        }
+    }
+
+    /** Thứ tự khóa được kiểm tra trong phạm vi một thao tác nghiệp vụ. */
+    private static Object motThaoTac(ProceedingJoinPoint jp) throws Throwable {
+        try (var thaoTac = ThuTuKhoa.batDau()) {
+            return jp.proceed();
         }
     }
 

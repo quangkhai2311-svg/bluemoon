@@ -4,7 +4,6 @@ package vn.edu.hust.bluemoon.cudan.repo;
 import jakarta.persistence.LockModeType;
 import java.util.List;
 import java.util.Optional;
-import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -20,6 +19,8 @@ public interface HoRepository extends JpaRepository<Ho, Long> {
     boolean existsByMaHoIgnoreCase(String maHo);
 
     boolean existsByCanHoDangOId(Long canHoId);
+
+    boolean existsByIdAndChuHo_Id(Long id, Long chuHoId);
 
     long countByNgayDongIsNull();
 
@@ -52,11 +53,6 @@ public interface HoRepository extends JpaRepository<Ho, Long> {
     @EntityGraph(attributePaths = "canHo")
     List<Ho> findAllByOrderByMaHoAsc();
 
-    /** Khóa đọc: các thao tác thêm người không chặn nhau, nhưng phải chờ đổi chủ, tách hoặc đóng hộ. */
-    @Lock(LockModeType.PESSIMISTIC_READ)
-    @Query("select h from Ho h where h.id = :id")
-    Optional<Ho> khoaDoc(Long id);
-
     /** Lô hộ đang ở để lập kỳ thu; khóa đọc tới hết giao dịch để hộ không bị đóng giữa chừng. */
     @Lock(LockModeType.PESSIMISTIC_READ)
     @Query("select h from Ho h join fetch h.canHo where h.id > :sauId and h.ngayDong is null order by h.id")
@@ -85,20 +81,6 @@ public interface HoRepository extends JpaRepository<Ho, Long> {
                or lower(h.nguoiDaiDien) like :mau escape '!'
             order by h.maHo""")
     List<HoDto> timKiemDto(String mau, Pageable pageable);
-
-    @EntityGraph(attributePaths = "canHo")
-    @Query("""
-            select h from Ho h join h.canHo c
-            where lower(h.maHo) like :mau escape '!'
-               or lower(c.maCanHo) like :mau escape '!'
-               or lower(h.nguoiDaiDien) like :mau escape '!'
-            order by h.maHo""")
-    Page<Ho> timKiemTrang(String mau, Pageable pageable);
-
-    @EntityGraph(attributePaths = "canHo")
-    @Lock(LockModeType.PESSIMISTIC_WRITE)
-    @Query("select h from Ho h where h.id = :id")
-    Optional<Ho> khoaDeGhi(Long id);
 
     /** US-003: tìm theo mã hộ, mã căn hộ hoặc tên người đại diện; mau là chuỗi LIKE đã thoát ký tự đặc biệt. */
     @Query("""

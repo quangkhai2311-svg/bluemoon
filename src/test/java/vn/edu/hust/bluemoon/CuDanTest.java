@@ -218,7 +218,7 @@ class CuDanTest {
             NhanKhau nk = nhanKhauService.them(h.getId(), nhanKhau("NK001", "Nguyễn Văn An", "1980-05-20"), "canbo");
             nhanKhauService.chuyenDi(h.getId(), nk.getId(), chuyenDi(HOM_NAY), "canbo");
             assertThat(nhanKhauService.dangO(h.getId())).isEmpty();
-            assertThat(nhanKhauService.lichSu(h.getId())).extracting(BienDong::getLoai)
+            assertThat(hoService.chiTiet(h.getId()).lichSu()).extracting(BienDong::getLoai)
                     .containsExactly(LoaiBienDong.CHUYEN_DI, LoaiBienDong.THEM_MOI);
         }
 
@@ -244,7 +244,7 @@ class CuDanTest {
             nhanKhauService.chuyenDi(h1.getId(), nk.getId(), chuyenDi(HOM_NAY), "canbo");
             nhanKhauService.chuyenDen(h2.getId(), f, "canbo");
             assertThat(nhanKhauService.dangO(h2.getId())).extracting(NhanKhau::getMaNhanKhau).containsExactly("NK001");
-            assertThat(nhanKhauService.lichSu(h1.getId())).hasSize(2);
+            assertThat(hoService.chiTiet(h1.getId()).lichSu()).hasSize(2);
         }
 
         @Test
@@ -252,7 +252,7 @@ class CuDanTest {
             Ho h = taoHo("A1203", "H001");
             NhanKhau nk = nhanKhauService.them(h.getId(), nhanKhau("NK001", "Nguyễn Văn An", "1980-05-20"), "canbo1");
             nhanKhauService.chuyenDi(h.getId(), nk.getId(), chuyenDi(HOM_NAY), "canbo2");
-            BienDong moiNhat = nhanKhauService.lichSu(h.getId()).getFirst();
+            BienDong moiNhat = hoService.chiTiet(h.getId()).lichSu().getFirst();
             assertThat(moiNhat.getLoai()).isEqualTo(LoaiBienDong.CHUYEN_DI);
             assertThat(moiNhat.getNgayHieuLuc()).isEqualTo(LocalDate.parse(HOM_NAY));
             assertThat(moiNhat.getNguoiGhi()).isEqualTo("canbo2");

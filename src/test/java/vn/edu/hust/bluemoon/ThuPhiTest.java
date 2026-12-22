@@ -145,7 +145,7 @@ class ThuPhiTest {
             assertThat(d.nhanDongGop(LocalDate.of(2026, 12, 31))).isTrue();
             assertThat(d.nhanDongGop(LocalDate.of(2026, 11, 30))).isFalse();
             assertThat(d.nhanDongGop(LocalDate.of(2027, 1, 1))).isFalse();
-            assertThat(khoanThuService.dsDot(tn.getId())).hasSize(1);
+            assertThat(khoanThuService.chiTiet(tn.getId()).dsDot()).hasSize(1);
         }
 
         @Test
@@ -232,7 +232,7 @@ class ThuPhiTest {
             assertThat(lapTrungThang.kyMoi()).isFalse();
             assertThat(lapTrungThang.soLapMoi()).isZero();
             assertThat(lapTrungThang.kyThu().getId()).isEqualTo(lan1.kyThu().getId());
-            assertThat(kyThuService.dsKy(k.getId())).hasSize(1);
+            assertThat(khoanThuService.chiTiet(k.getId()).dsKy()).hasSize(1);
             assertThat(kyThuService.dsPhaiThu(lan1.kyThu().getId())).extracting(p -> p.getHo().getMaHo())
                     .containsExactly("H001", "H002");
         }

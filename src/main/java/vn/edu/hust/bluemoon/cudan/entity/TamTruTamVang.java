@@ -4,6 +4,7 @@ package vn.edu.hust.bluemoon.cudan.entity;
 import jakarta.persistence.*;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import vn.edu.hust.bluemoon.chung.KhoaCung;
 import vn.edu.hust.bluemoon.chung.ThucThe;
 
 /**
@@ -22,8 +23,10 @@ public class TamTruTamVang implements ThucThe {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    /** Ghi đợt mới và chuyển đi cũng khóa nhân khẩu, nên hai thao tác trên cùng một người phải chờ nhau. */
+    @KhoaCung(ghi = true)
     @ManyToOne(optional = false, fetch = FetchType.LAZY)
-    @JoinColumn(name = "nhan_khau_id", nullable = false)
+    @JoinColumn(name = "nhan_khau_id", nullable = false, updatable = false)
     private NhanKhau nhanKhau;
 
     /** Hộ lúc ghi, để lịch sử của hộ không đổi khi người này chuyển sang hộ khác. */

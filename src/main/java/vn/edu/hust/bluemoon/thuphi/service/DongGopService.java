@@ -70,11 +70,6 @@ public class DongGopService {
     }
 
     @Transactional(readOnly = true)
-    public BigDecimal tongCuaDot(Long dotId) {
-        return db.doc(DongGop.class, () -> dongGopRepo.tongCuaDot(dotId));
-    }
-
-    @Transactional(readOnly = true)
     public List<DongGopDto> dongGopDtoCuaHo(Long hoId) {
         return db.doc(DongGop.class, () -> dongGopRepo.cuaHoDto(hoId)).stream().map(quyTac::voiQuyen).toList();
     }

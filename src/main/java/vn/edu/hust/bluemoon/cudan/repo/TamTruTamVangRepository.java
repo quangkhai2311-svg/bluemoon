@@ -28,16 +28,9 @@ public interface TamTruTamVangRepository extends JpaRepository<TamTruTamVang, Lo
             where t.nhanKhau.id in :nk and t.ho.id = :ho and t.ngayDung is null and t.denNgay >= :ngay""")
     int dungKhiChuyenDi(Collection<Long> nk, Long ho, LocalDate ngay);
 
-    List<TamTruTamVang> findByNhanKhauIdInOrderByTuNgayDescIdDesc(Collection<Long> nhanKhauIds);
-
     /** Các đợt của người này giao với khoảng [tu, den]. */
     @Query("select t from TamTruTamVang t where t.nhanKhau.id = :nhanKhauId and t.ho.id = :hoId and (t.ngayDung is null or (t.ngayDung > :tu and t.ngayDung > t.tuNgay)) and t.tuNgay <= :den and t.denNgay >= :tu")
     List<TamTruTamVang> giaoNhau(Long nhanKhauId, Long hoId, LocalDate tu, LocalDate den);
-
-    /** US-007: các đợt tạm trú, tạm vắng còn hiệu lực vào ngày này. */
-    @EntityGraph(attributePaths = "nhanKhau")
-    @Query("select t from TamTruTamVang t where (t.ngayDung is null or t.ngayDung > :ngay) and t.tuNgay <= :ngay and t.denNgay >= :ngay")
-    List<TamTruTamVang> conHieuLuc(LocalDate ngay);
 
     /** Các đợt tạm trú/tạm vắng đang hiệu lực và sắp hết hạn trong khoảng [tuNgay, denNgay]. */
     @EntityGraph(attributePaths = {"nhanKhau", "ho", "ho.canHo"})

@@ -173,6 +173,23 @@ class QuyTacDongThoiTest {
         }
     }
 
+    /** Khóa một dòng phải qua DbGateway để có thứ tự, dòng cha và dữ liệu mới nhất; repository chỉ chứa câu lệnh CSDL. */
+    @Test
+    void repositoryChiCoCauLenhVaKhongTuKhoaMotDong() {
+        var loi = new ArrayList<String>();
+        for (var repo : context.getBeansOfType(Repository.class).values()) {
+            for (Class<?> giaoDien : repo.getClass().getInterfaces()) {
+                if (!giaoDien.getName().startsWith("vn.edu.hust.bluemoon.")) continue;
+                for (Method m : giaoDien.getDeclaredMethods()) {
+                    boolean khoaMotDong = AnnotatedElementUtils.hasAnnotation(m, Lock.class)
+                            && !java.util.Collection.class.isAssignableFrom(m.getReturnType());
+                    if (m.isDefault() && !m.isBridge() || khoaMotDong) loi.add(giaoDien.getSimpleName() + "." + m.getName());
+                }
+            }
+        }
+        assertThat(loi).isEmpty();
+    }
+
     @Test
     void chiGiaoDichDocMoiDungRepeatableRead() {
         var loi = new ArrayList<String>();
@@ -287,6 +304,36 @@ class QuyTacDongThoiTest {
             for (var v : viec) v.get(15, TimeUnit.SECONDS);
         }
         assertThat(jdbc.queryForObject("select count(*) from ky_thu", Long.class)).isEqualTo(30);
+    }
+
+    /** Khóa đọc hộ rồi mới nâng lên khóa ghi thì hai yêu cầu này deadlock trên MySQL. */
+    @Test
+    void chuHoCungBamChuyenDiHaiLanKhongDeadlock() throws Exception {
+        for (int i = 0; i < 10; i++) {
+            Long ho = taoHo("U" + i);
+            Long nk = nhanKhauService.them(ho, CuDanTest.nhanKhau("NKU" + i, "Nguyễn Văn Dũng", "2000-01-01"), "canbo").getId();
+            jdbc.update("update ho set chu_ho_id = ? where id = ?", nk, ho);
+            var cung = new CyclicBarrier(2);
+            var viec = new ArrayList<Future<?>>();
+            for (int k = 0; k < 2; k++) {
+                viec.add(chayLuongKhac(() -> {
+                    cung.await(5, TimeUnit.SECONDS);
+                    return nhanKhauService.chuyenDi(ho, nk, CuDanTest.chuyenDi(LocalDate.now().toString()), "canbo");
+                }));
+            }
+            int xong = 0;
+            for (var v : viec) {
+                try {
+                    v.get(10, TimeUnit.SECONDS);
+                    xong++;
+                } catch (java.util.concurrent.ExecutionException e) {
+                    assertThat(e.getCause()).isInstanceOf(vn.edu.hust.bluemoon.chung.NghiepVuException.class);
+                }
+            }
+            assertThat(xong).isEqualTo(1);
+            jdbc.update("update ho set chu_ho_id = null where id = ?", ho);
+        }
+        assertThat((Map<?, ?>) ReflectionTestUtils.getField(dieuTiet, "theoBang")).as("số deadlock đã gặp").isEmpty();
     }
 
     @Test

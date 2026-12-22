@@ -256,7 +256,7 @@ class BienDongHoTest {
 
         assertThat(nhanKhauService.dangO(ho.getId())).isEmpty();
         assertThat(hoService.chiTiet(ho.getId()).lichSu()).hasSize(6);
-        assertThat(kyThuService.phaiThuCuaHo(ho.getId())).hasSize(1);
+        assertThat(nopTienService.thuPhiCuaHo(ho.getId(), true).phaiThu()).hasSize(1);
         Ho sau = hoService.tao(CuDanTest.ho("HBD9", can1, "Người đến sau"));
         assertThat(sau.getId()).as("căn hộ đã được trả").isNotNull();
     }
@@ -273,7 +273,7 @@ class BienDongHoTest {
         hoService.tao(CuDanTest.ho("HBD8", can2, "Hộ khác"));
         var phi = khoanThuService.tao(ThuPhiTest.khoanThu("BD_VS", LoaiKhoanThu.BAT_BUOC, CachTinh.THEO_HO, "30.000"), "admin");
         assertThat(kyThuService.lapKy(phi.getId(), ThuPhiTest.thang(9, 2026), "admin").soLapMoi()).isEqualTo(1);
-        assertThat(kyThuService.phaiThuCuaHo(id)).isEmpty();
+        assertThat(nopTienService.thuPhiCuaHo(id, true).phaiThu()).isEmpty();
     }
 
     @Test
@@ -341,7 +341,7 @@ class BienDongHoTest {
         var b = chenVao(() -> bienDongHoService.dongHo(ho.getId(), dong(), "admin"),
                 () -> kyThuService.lapKy(phi.getId(), ThuPhiTest.thang(9, 2026), "admin"));
         b.get(5, TimeUnit.SECONDS);
-        assertThat(kyThuService.phaiThuCuaHo(ho.getId())).as("hộ đã đóng không được có khoản mới").isEmpty();
+        assertThat(nopTienService.thuPhiCuaHo(ho.getId(), true).phaiThu()).as("hộ đã đóng không được có khoản mới").isEmpty();
         assertThat(jdbc.queryForObject("select count(*) from khoan_phai_thu", Integer.class)).isEqualTo(1);
     }
 

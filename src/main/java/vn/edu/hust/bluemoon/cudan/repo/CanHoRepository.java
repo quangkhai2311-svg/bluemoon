@@ -3,7 +3,6 @@ package vn.edu.hust.bluemoon.cudan.repo;
 
 import java.util.List;
 import java.util.Optional;
-import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
@@ -14,11 +13,7 @@ public interface CanHoRepository extends JpaRepository<CanHo, Long> {
 
     boolean existsByMaCanHoIgnoreCase(String maCanHo);
 
-    Optional<CanHo> findByMaCanHoIgnoreCase(String maCanHo);
-
     List<CanHo> findAllByOrderByMaCanHoAsc();
-
-    Page<CanHo> findByOrderByMaCanHoAsc(Pageable pageable);
 
     @Query("select new vn.edu.hust.bluemoon.cudan.dto.CanHoDto(c.id, c.maCanHo, c.tang, c.dienTich, c.ghiChu, c.phienBan) from CanHo c order by c.maCanHo")
     List<CanHoDto> dsDto(Pageable pageable);

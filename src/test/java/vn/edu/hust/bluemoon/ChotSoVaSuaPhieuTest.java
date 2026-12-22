@@ -28,6 +28,10 @@ import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.core.context.SecurityContextImpl;
 import org.springframework.transaction.support.TransactionTemplate;
+import vn.edu.hust.bluemoon.thuphi.entity.LanNop;
+import vn.edu.hust.bluemoon.thuphi.entity.KhoanPhaiThu;
+import vn.edu.hust.bluemoon.thuphi.repo.KhoanPhaiThuRepository;
+import vn.edu.hust.bluemoon.cauhinh.db.DbGateway;
 import vn.edu.hust.bluemoon.chung.NghiepVuException;
 import vn.edu.hust.bluemoon.cudan.service.CanHoService;
 import vn.edu.hust.bluemoon.cudan.service.HoService;
@@ -58,6 +62,8 @@ class ChotSoVaSuaPhieuTest {
     @Autowired ThongKeService thongKeService;
     @Autowired TransactionTemplate tx;
     @Autowired JdbcTemplate jdbc;
+    @Autowired KhoanPhaiThuRepository phaiThuRepo;
+    @Autowired DbGateway db;
 
     final ExecutorService luongKhac = Executors.newSingleThreadExecutor();
     Long kyId;
@@ -141,7 +147,7 @@ class ChotSoVaSuaPhieuTest {
         assertThatThrownBy(() -> lanNop.get(5, TimeUnit.SECONDS))
                 .isInstanceOf(ExecutionException.class).hasCauseInstanceOf(NghiepVuException.class);
         assertThat(tongDaGhi()).isZero();
-        assertThat(kyThuService.layPhaiThu(phaiThuIds.getFirst()).getSoDaThu()).isEqualByComparingTo("0");
+        assertThat(layPhaiThu(phaiThuIds.getFirst()).getSoDaThu()).isEqualByComparingTo("0");
     }
 
     @Test
@@ -181,6 +187,16 @@ class ChotSoVaSuaPhieuTest {
         assertThat(thongKeService.thongKe(ngay, ngay).tongBatBuoc()).isEqualByComparingTo("250000");
         String nay = LocalDate.now().toString();
         assertThat(thongKeService.thongKe(nay, nay).tongBatBuoc()).isEqualByComparingTo("0");
+    }
+
+    /** Service chỉ khóa phiếu; khoản phải thu của phiếu phải được khóa kèm. */
+    @Test
+    void khoaPhieuThiKhoaLuonKhoanPhaiThu() {
+        Long id = nop(0, "200.000", "admin").lanNop().getId();
+        tx.executeWithoutResult(s -> {
+            db.khoaDeGhi(LanNop.class, id).orElseThrow();
+            dangCho(chayLuongKhac(() -> jdbc.update("update khoan_phai_thu set ly_do = 'x' where id = ?", phaiThuIds.getFirst())));
+        });
     }
 
     private void docKyRoiChotTrenLuongKhac() {
@@ -252,8 +268,13 @@ class ChotSoVaSuaPhieuTest {
         assertThatThrownBy(() -> rr.executeWithoutResult(s -> {
             docKyRoiChotTrenLuongKhac();
             nop(0, "200.000", "admin");
-        })).isInstanceOfAny(NghiepVuException.class, org.springframework.dao.ConcurrencyFailureException.class);
+        })).isInstanceOfAny(NghiepVuException.class, org.springframework.dao.ConcurrencyFailureException.class,
+                jakarta.persistence.LockTimeoutException.class, jakarta.persistence.PessimisticLockException.class);
         assertThat(kyThuService.lay(kyId).isDaChot()).isTrue();
         assertThat(tongDaGhi()).isZero();
+    }
+
+    private KhoanPhaiThu layPhaiThu(Long id) {
+        return db.doc(KhoanPhaiThu.class, () -> phaiThuRepo.findById(id)).orElseThrow();
     }
 }

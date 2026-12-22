@@ -21,7 +21,6 @@ import vn.edu.hust.bluemoon.cudan.entity.LoaiBienDong;
 import vn.edu.hust.bluemoon.cudan.entity.NhanKhau;
 import vn.edu.hust.bluemoon.cudan.entity.TamTruTamVang;
 import vn.edu.hust.bluemoon.cudan.entity.TrangThaiCuTru;
-import vn.edu.hust.bluemoon.cudan.repo.BienDongRepository;
 import vn.edu.hust.bluemoon.cudan.repo.NhanKhauRepository;
 import vn.edu.hust.bluemoon.cudan.repo.TamTruTamVangRepository;
 import vn.edu.hust.bluemoon.taikhoan.service.NhatKyKiemToanService;
@@ -32,7 +31,6 @@ import vn.edu.hust.bluemoon.taikhoan.service.NhatKyKiemToanService;
 public class NhanKhauService {
 
     private final NhanKhauRepository nhanKhauRepo;
-    private final BienDongRepository bienDongRepo;
     private final TamTruTamVangRepository tamTruRepo;
     private final HoService hoService;
     private final SoBienDong soBienDong;
@@ -40,11 +38,10 @@ public class NhanKhauService {
     private final DbGateway db;
     private final Clock clock;
 
-    public NhanKhauService(NhanKhauRepository nhanKhauRepo, BienDongRepository bienDongRepo,
+    public NhanKhauService(NhanKhauRepository nhanKhauRepo,
                            HoService hoService, TamTruTamVangRepository tamTruRepo, SoBienDong soBienDong,
                            NhatKyKiemToanService nhatKy, DbGateway db, Clock clock) {
         this.nhanKhauRepo = nhanKhauRepo;
-        this.bienDongRepo = bienDongRepo;
         this.hoService = hoService;
         this.tamTruRepo = tamTruRepo;
         this.soBienDong = soBienDong;
@@ -56,11 +53,6 @@ public class NhanKhauService {
     @Transactional(readOnly = true)
     public List<NhanKhau> dangO(Long hoId) {
         return db.doc(NhanKhau.class, () -> nhanKhauRepo.findByHoIdAndTrangThaiOrderByMaNhanKhauAsc(hoId, TrangThaiCuTru.DANG_O));
-    }
-
-    @Transactional(readOnly = true)
-    public List<BienDong> lichSu(Long hoId) {
-        return db.doc(BienDong.class, () -> bienDongRepo.findByHoIdOrderByNgayHieuLucDescIdDesc(hoId));
     }
 
     @YeuCauQuyen(ghi = {NhanKhau.class, BienDong.class})
@@ -150,8 +142,8 @@ public class NhanKhauService {
 
     @YeuCauQuyen(ghi = {NhanKhau.class, BienDong.class, TamTruTamVang.class})
     public NhanKhau chuyenDi(Long hoId, Long nhanKhauId, ChuyenDiForm f, String nguoiGhi) {
-        Ho ho = hoService.khoaDoc(hoId);
-        if (nhanKhauId.equals(ho.getChuHoId())) nhuongChuHoTruocKhiDi(hoId, nhanKhauId);
+        Ho ho = hoService.khoaChoNguoiDi(hoId, nhanKhauId);
+        if (nhanKhauId.equals(ho.getChuHoId())) nhuongChuHoTruocKhiDi(ho);
         NhanKhau nk = db.khoaDeGhi(NhanKhau.class, nhanKhauId)
                 .filter(x -> x.getHo().getId().equals(hoId))
                 .orElseThrow(() -> new KhongTimThayException("Không tìm thấy nhân khẩu trong hộ"));
@@ -169,10 +161,8 @@ public class NhanKhauService {
     }
 
     /** Còn người ở lại thì phải có chủ hộ mới trước; người cuối cùng đi thì hộ trống, chỉ còn chờ đóng. */
-    private void nhuongChuHoTruocKhiDi(Long hoId, Long nhanKhauId) {
-        Ho ho = db.khoaDeGhi(Ho.class, hoId).orElseThrow();
-        if (!nhanKhauId.equals(ho.getChuHoId())) return;
-        if (dangO(hoId).size() > 1) {
+    private void nhuongChuHoTruocKhiDi(Ho ho) {
+        if (dangO(ho.getId()).size() > 1) {
             throw new NghiepVuException("maNhanKhau",
                     "Người này đang là chủ hộ, hãy đổi chủ hộ trước (cả hộ cùng chuyển đi thì dùng Đóng hộ)");
         }

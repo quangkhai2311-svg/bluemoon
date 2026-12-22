@@ -6,14 +6,14 @@ Tài liệu ghi lại các quy tắc kỹ thuật cốt lõi được rút ra tr
 
 ## 1. Truy cập CSDL, Phân quyền & Chống đi lách
 - Đi theo đúng 3 tầng: controller → service → repository. Controller nhận request và định dạng response. Service chỉ lo nghiệp vụ, gọi repository theo một kiểu duy nhất `db.doc(X.class, () -> repo...)` hoặc `db.ghi(X.class, () -> repo...)`, không phụ thuộc trực tiếp JPA, JDBC hay HTTP. Không tạo lớp gateway riêng cho từng bảng; `KienTrucTest` chặn.
-- **`DbGateway` là nơi duy nhất lo quyền, khóa và mức cô lập.** Đổi cách kiểm tra quyền hay cách khóa thì sửa ở `cauhinh/db/`, không sửa service. Deadlock do `ThuLaiKhiDeadlockAspect` tự chạy lại. Service chỉ nói cần khóa gì: `khoaDeGhi` theo ID hoặc theo mã, `khoaDeGhiKem` khi quyết định còn dựa vào một điều kiện ở bảng khác.
+- **`DbGateway` là nơi duy nhất lo quyền, khóa và mức cô lập.** Đổi cách kiểm tra quyền hay cách khóa thì sửa ở `cauhinh/db/`, không sửa service. Deadlock do `ThuLaiKhiDeadlockAspect` tự chạy lại. Service chỉ nói sắp sửa dòng nào (`khoaDeGhi` theo ID hoặc theo mã) hoặc chỉ dựa vào dòng nào (`khoaDoc`). Dòng cha cần khóa kèm khai báo một lần ở Entity bằng `@KhoaCung`, `DbGateway` tự lo.
 - Các truy vấn hạ tầng được gọi trong phạm vi `@DocHeThong`. Repository JDBC phải khai báo `@BangJdbc` để kiểm tra đúng bảng và quyền ghi. `DbGateway.themNhatKy` chỉ thêm một bản ghi gắn với phiên và giao dịch hiện tại.
 - `KienTrucTest` dùng `jdeps` trong JDK để rà chiều phụ thuộc khi chạy test.
-- **Mọi lệnh truy cập DB nghiệp vụ phải đi qua `DbGateway`** (`db.doc`, `db.ghi`, `db.thucThi`, `db.docCaNhan`, `db.ghiCaNhan`) đúng Entity (`CanHo.class`, `Ho.class`, … — tự lấy tên bảng từ `@Table(name = "...")` qua `BangEntity`, không lặp enum/map thủ công) và đúng mức đọc/ghi (`HanhDongDb`).
+- **Mọi lệnh truy cập DB nghiệp vụ phải đi qua `DbGateway`** (`db.doc`, `db.ghi`, `db.khoaDeGhi`, `db.khoaDoc`, `db.docCaNhan`, `db.khoaCaNhan`) đúng Entity (`CanHo.class`, `Ho.class`, … — tự lấy tên bảng từ `@Table(name = "...")` qua `BangEntity`, không lặp enum/map thủ công) và đúng mức đọc/ghi (`HanhDongDb`).
 - **Khai báo phân quyền an toàn lúc biên dịch bằng `@YeuCauQuyen`** (`@YeuCauQuyen(ghi = CanHo.class)`, `@YeuCauQuyen(xuat = {LanNop.class, DongGop.class})`, …) — không viết chuỗi `"can_ho:w"` rời rạc trong `@PreAuthorize`.
 - **Luôn tạo backup snapshot trước khi sửa code lớn** (tag `backup/<mô-tả>-<timestamp>` chụp toàn bộ trạng thái hiện tại trước khi thay đổi).
 - **Không hardcode tên hàm ngoại lệ bằng chuỗi** trong `BaoVeTruyCapDbAspect`. Mọi hàm hạ tầng cần đọc nội bộ phải gắn `@DocHeThong` (chỉ mở quyền đọc `!laGhi`, tuyệt đối không cho ghi).
-- **Không tạo cửa sau bỏ qua quyền** (như `ghiNoiBo`). Thao tác cá nhân tự kiểm danh tính `auth.getName()` ngay tại `docCaNhan` / `ghiCaNhan` để chống IDOR.
+- **Không tạo cửa sau bỏ qua quyền** (như `ghiNoiBo`). Thao tác cá nhân tự kiểm danh tính `auth.getName()` ngay tại `docCaNhan` / `khoaCaNhan` để chống IDOR.
 - **Khóa cứng quản trị tối cao:** Vai trò `QUAN_TRI` và tài khoản `admin` gốc luôn giữ `*:rwe`, không thể sửa quyền, hạ vai trò hoặc khóa.
 - **Thống nhất quyền xuất file (`:e`):** Mọi endpoint xuất Excel (`/xuat`) bắt buộc có `@PreAuthorize` đòi quyền `:e` tương ứng, chặn vai trò `CHI_XEM` (`403`).
 
@@ -37,7 +37,7 @@ Tài liệu ghi lại các quy tắc kỹ thuật cốt lõi được rút ra tr
 - **Idempotency (`maPhien`) luôn phải khớp ngữ cảnh:** Khi tìm thấy `maPhien` đã lưu, bắt buộc đối chiếu khớp đầy đủ (`khoanPhaiThuId` / `dotId` + `hoId`, `soTien`, người nộp, ghi chú, người thu). Khớp mới trả `ghiTrung = true`; lệch trả **`409 Conflict`**.
 - **Chứng từ tài chính phải bất biến (Snapshot):** Mọi thông tin in trên biên lai (`chuHo`, `tenNguoiThu`, `soTien`, `donGia`, `dienTich`) phải chụp cứng tại thời điểm phát sinh — không `JOIN` sống về bảng danh mục có thể bị sửa sau này.
 - **Tranh chấp DB không được lọt ra 500:** Khóa bi quan (`@Lock(PESSIMISTIC_WRITE)`) kèm `lock.timeout = 3000ms` và `@Version phienBan`; mọi xung đột khóa hoặc trùng `UNIQUE` đồng thời (`SQLState 23505` / MySQL `1062`) phải trả **`409 Conflict`**.
-- **Chốt sổ và ghi tiền**. `chotKy` khóa kỳ rồi khóa mọi khoản phải thu của kỳ. Giao dịch thu tiền mới dùng `READ_COMMITTED`, khóa khoản trước khi đọc cờ chốt từ CSDL. Khi tham gia giao dịch ngoài với `REPEATABLE_READ` hoặc cao hơn, `DbGateway.khoaDeGhiKem` khóa đọc kỳ trước khi khóa khoản. Cả hai đường lập lại dùng `DbGateway.khoaDeGhi` để làm mới kỳ nếu đã đọc trước đó.
+- **Chốt sổ và ghi tiền**. `chotKy` khóa kỳ rồi khóa mọi khoản phải thu của kỳ. Giao dịch thu tiền mới dùng `READ_COMMITTED`, khóa khoản trước khi đọc cờ chốt từ CSDL. Khi tham gia giao dịch ngoài với `REPEATABLE_READ` hoặc cao hơn, `DbGateway` khóa đọc kỳ trước khi khóa khoản. Service không phải chọn, vì `KhoanPhaiThu.kyThu` đã khai báo `@KhoaCung`. Cả hai đường lập lại dùng `DbGateway.khoaDeGhi` để làm mới kỳ nếu đã đọc trước đó.
 - **Quyền sửa phiếu**. Backend trả `coTheSuaHuy` và `lyDoKhongSuaHuy` theo cùng quy tắc được kiểm tra lại khi ghi. Giao diện dùng `coTheNop` cho khoản phải thu và không tự tính ngày lập phiếu.
 - **Điều chỉnh phiếu giữ ngày thu và người thu gốc** (`LanNop.thayThe`), để doanh thu không nhảy sang tháng sửa phiếu. Người sửa và lúc sửa nằm ở phần hủy của phiếu gốc và nhật ký.
 - **Không khóa rộng 1 dòng nóng không cần thiết:** Khi ràng buộc `UNIQUE(ma_phien)` đã đủ chống ghi trùng (như `DongGopService.ghi`), dùng `DbGateway.ghiNguyenTu` + bắt `DataIntegrityViolationException` thay vì khóa cả dòng cha `dot_dong_gop`.
@@ -45,8 +45,12 @@ Tài liệu ghi lại các quy tắc kỹ thuật cốt lõi được rút ra tr
 ### Đồng thời theo lý thuyết Hệ điều hành
 1. **Miền găng (chống race):** khóa trước, đọc điều kiện sau, rồi mới ghi. Dòng cần khóa là dòng mà quyết định dựa vào. Race không báo lỗi nên không thể trông chờ rollback, bắt buộc phải ngăn từ đầu.
 2. **Mức cô lập:** mặc định `READ_COMMITTED` cho mọi giao dịch ghi (`application.properties`), để đọc được dữ liệu mới nhất sau khi chờ khóa. `REPEATABLE_READ` chỉ dành cho báo cáo `readOnly = true`.
-3. **Thứ tự khóa**. Lập kỳ khóa khoản thu rồi khóa kỳ. Đổi đơn giá và ngừng khoản thu khóa khoản thu. Hủy kỳ khóa kỳ rồi khóa khoản phải thu, giống chốt sổ. Dừng tạm trú khóa nhân khẩu rồi khóa đợt. Chốt sổ khóa kỳ rồi khóa khoản phải thu. Hủy và sửa khóa phiếu trước, sau đó dùng `khoaDeGhiKem` theo mức cô lập ở trên. Khi khóa nhiều dòng cùng bảng, dùng ID tăng dần. Thêm, chuyển đến, chuyển đi khóa đọc hộ rồi khóa nhân khẩu; đổi chủ, tách, đóng hộ khóa ghi hộ rồi khóa nhân khẩu. Lập kỳ khóa đọc từng lô hộ đang ở tới hết giao dịch, để hộ không bị đóng khi đang tính phí.
-4. **Giữ tài nguyên ít nhất:** truy vấn có `@Lock` không dùng hàm (`lower`) hay `like` trên cột; tìm ID trước rồi khóa theo khóa chính.
+3. **Thứ tự khóa: bảng cha trước, bảng con sau.** `ThuTuKhoa` tính bậc của từng bảng một lần lúc khởi động từ các quan hệ `@ManyToOne(optional = false)`: `can_ho` → `ho` → `nhan_khau` → `tam_tru_tam_vang`, và `khoan_thu` → `ky_thu` → `khoan_phai_thu` → `lan_nop`. Khóa ngược bậc, hoặc đang giữ khóa đọc rồi mới xin khóa ghi cùng một dòng, thì test báo lỗi (`bluemoon.khoa.nghiem-ngat=true`), còn khi chạy thật thì ghi log.
+   - `@KhoaCung` trên quan hệ: khóa dòng con thì `DbGateway` bảo đảm luôn dòng cha. Chỉ gắn khi quyết định dựa vào cha, và quan hệ phải `updatable = false`. Đừng gắn tràn lan: gắn `khoan_thu` vào `ky_thu` chẳng hạn thì sửa đơn giá phải chờ mọi lần nộp tiền. `NhanKhau.ho` đổi được khi chuyển hộ nên không gắn; service tự khóa hộ trước.
+   - Đổi trạng thái của cha mà con dựa vào (chốt sổ, hủy kỳ) thì khóa ghi cha rồi khóa các dòng con.
+   - Máy không tự kiểm tra được, phải tự giữ: nhiều dòng trong một bảng thì khóa theo ID tăng dần; hai bảng cùng bậc (`ky_thu` và `ho`) thì khóa kỳ trước, hộ sau như lúc lập kỳ.
+   - Thêm người, người thường chuyển đi: khóa đọc hộ. Đổi chủ, tách, đóng hộ, chủ hộ chuyển đi: khóa ghi hộ ngay từ đầu. Lập kỳ khóa đọc từng lô hộ tới hết giao dịch, để hộ không bị đóng khi đang tính phí.
+4. **Giữ tài nguyên ít nhất:** truy vấn có `@Lock` không dùng hàm (`lower`) hay `like` trên cột; tìm ID trước rồi khóa theo khóa chính. Khóa một dòng luôn qua `DbGateway`; repository chỉ giữ truy vấn khóa cả nhóm dòng, và chỉ chứa câu lệnh CSDL, không có logic.
 5. **Phát hiện và phục hồi**. Khi CSDL báo deadlock và rollback, `ThuLaiKhiDeadlockAspect` chỉ chạy lại thao tác ghi ngoài cùng có khai báo bảng, tối đa 3 lần tính cả lần đầu. Bỏ qua giao dịch chỉ đọc, xuất báo cáo và lỗi hết giờ chờ khóa. Không tự chạy lại callback đã ghi dữ liệu ra HTTP.
 6. **Đổi cách xử lý theo tần suất:** `DieuTietDeadlock` đếm deadlock riêng từng bảng. Điểm = 0,5 × (số trong 1 giờ) + 0,3 × (số trong 12 giờ ÷ 12) + 0,2 × (số trong 24 giờ ÷ 24). Từ 3 điểm thì các thao tác ghi bảng đó xếp hàng trước khi mở giao dịch; dưới 1 điểm thì trở lại chạy song song. Lấy bảng ghi từ `@YeuCauQuyen` qua `ghi` và `ghiXuat`. Với thao tác cá nhân hoặc ghi nhật ký dùng cơ chế riêng, đánh dấu `@BangGhiBoSung` trên phương thức ghi. Annotation này chỉ phục vụ điều tiết và thử lại. Quyền truy cập vẫn do DbGateway kiểm tra.
 
@@ -82,7 +86,7 @@ Giữ tên package chuẩn Java (không gắn tiền tố số). Khi đọc ho�
 
 1. **`chung/`** (+ `chung/rangbuoc/`): Tầng nền **0 phụ thuộc** — helper chuẩn hóa (`KiemTra`, `SoTien`, `MaGiaoDich`, `XuatExcel`), exception, custom validation annotation.
 2. **`cauhinh/`**: Hạ tầng hệ thống chia 3 nhóm con (`ThoiGianConfig` ở gốc):
-   - `cauhinh/db/`: `BangEntity`, `HanhDongDb`, `DbGateway`, `DocHeThong`, `BaoVeTruyCapDbAspect`.
+   - `cauhinh/db/`: `HanhDongDb`, `DbGateway`, `ThuTuKhoa`, `DocHeThong`, `BaoVeTruyCapDbAspect`.
    - `cauhinh/baomat/`: `SecurityConfig`, `JwtService`, `JwtAuthFilter`, `BoKiemTraQuyen`, `QuyenChuoi`.
    - `cauhinh/cache/`: `CacheConfig`, `RedisCacheConfig`, `KhaiBaoCache`, `TuDongXoaCacheAspect`.
    - Không được biết module nghiệp vụ nào; `KienTrucTest` chặn.

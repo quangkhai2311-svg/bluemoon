@@ -81,8 +81,7 @@ public class KhoanThuService {
                 .orElseThrow(() -> new KhongTimThayException("Không tìm thấy khoản thu"));
     }
 
-    @Transactional(readOnly = true)
-    public List<DotDongGop> dsDot(Long khoanThuId) {
+    private List<DotDongGop> dsDot(Long khoanThuId) {
         return db.doc(DotDongGop.class, () -> dotRepo.findByKhoanThuIdOrderByNgayBatDauDescIdDesc(khoanThuId));
     }
 

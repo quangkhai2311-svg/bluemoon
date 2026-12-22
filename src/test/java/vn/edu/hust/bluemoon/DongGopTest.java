@@ -12,6 +12,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.annotation.Transactional;
+import vn.edu.hust.bluemoon.thuphi.service.NopTienService;
 import vn.edu.hust.bluemoon.cauhinh.db.DbGateway;
 import vn.edu.hust.bluemoon.chung.NghiepVuException;
 import vn.edu.hust.bluemoon.cudan.entity.Ho;
@@ -42,6 +43,7 @@ class DongGopTest {
     @Autowired KhoanThuService khoanThuService;
     @Autowired KyThuService kyThuService;
     @Autowired DongGopService dongGopService;
+    @Autowired NopTienService nopTienService;
     @Autowired DongGopRepository dongGopRepo;
     @Autowired CongNoService congNoService;
     @Autowired DbGateway db;
@@ -104,7 +106,7 @@ class DongGopTest {
             assertThat(d.dotId()).isEqualTo(dot.getId());
             assertThat(d.soTien()).isEqualByComparingTo("200000");
             assertThat(d.nguoiThu()).isEqualTo("thuquy");
-            assertThat(dongGopService.tongCuaDot(dot.getId())).isEqualByComparingTo("200000");
+            assertThat(jdbc.queryForObject("select sum(so_tien) from dong_gop where dot_dong_gop_id = ?", java.math.BigDecimal.class, dot.getId())).isEqualByComparingTo("200000");
             assertThat(db.doc(DongGop.class, () -> dongGopRepo.cuaHoDto(h001.getId()))).hasSize(1);
         }
 
@@ -114,7 +116,7 @@ class DongGopTest {
             dongGopService.ghi(dongGop(dot, h001, "200.000"), "thuquy");
             // đóng góp không tạo khoản phải thu cho bất kỳ hộ nào
             assertThat(jdbc.queryForObject("select count(*) from khoan_phai_thu", Long.class)).isZero();
-            assertThat(kyThuService.phaiThuCuaHo(h002.getId())).isEmpty();
+            assertThat(nopTienService.thuPhiCuaHo(h002.getId(), true).phaiThu()).isEmpty();
             assertThat(db.doc(DongGop.class, () -> dongGopRepo.cuaHoDto(h002.getId()))).isEmpty();
             CongNoService.KetQuaCongNo kq = congNoService.locConThieu(HOM_NAY.getMonthValue(), HOM_NAY.getYear(), null);
             assertThat(kq.ds()).isEmpty();

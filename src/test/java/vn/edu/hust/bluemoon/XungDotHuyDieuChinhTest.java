@@ -11,6 +11,9 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
+import vn.edu.hust.bluemoon.thuphi.entity.KhoanPhaiThu;
+import vn.edu.hust.bluemoon.thuphi.repo.KhoanPhaiThuRepository;
+import vn.edu.hust.bluemoon.cauhinh.db.DbGateway;
 import vn.edu.hust.bluemoon.chung.NghiepVuException;
 import vn.edu.hust.bluemoon.cudan.entity.CanHo;
 import vn.edu.hust.bluemoon.cudan.entity.Ho;
@@ -43,6 +46,8 @@ class XungDotHuyDieuChinhTest {
     @Autowired KyThuService kyThuService;
     @Autowired NopTienService nopTienService;
     @Autowired JdbcTemplate jdbc;
+    @Autowired KhoanPhaiThuRepository phaiThuRepo;
+    @Autowired DbGateway db;
 
     Long phaiThuId;
     Long lanNopId;
@@ -81,7 +86,7 @@ class XungDotHuyDieuChinhTest {
         assertThat(thanhCong).isEqualTo(1);
         assertThat(biTuChoi).isEqualTo(3);
 
-        BigDecimal soDaThu = kyThuService.layPhaiThu(phaiThuId).getSoDaThu();
+        BigDecimal soDaThu = layPhaiThu(phaiThuId).getSoDaThu();
         BigDecimal tongHopLe = jdbc.queryForObject(
                 "select coalesce(sum(so_tien), 0) from lan_nop where khoan_phai_thu_id = ? and trang_thai = 'HOP_LE'",
                 BigDecimal.class, phaiThuId);
@@ -129,7 +134,7 @@ class XungDotHuyDieuChinhTest {
             assertThat(thanhCong).isEqualTo(1);
             assertThat(biTuChoi).isEqualTo(1);
 
-            BigDecimal soDaThu = kyThuService.layPhaiThu(phaiThuId).getSoDaThu();
+            BigDecimal soDaThu = layPhaiThu(phaiThuId).getSoDaThu();
             BigDecimal tongHopLe = jdbc.queryForObject(
                     "select coalesce(sum(so_tien), 0) from lan_nop where khoan_phai_thu_id = ? and trang_thai = 'HOP_LE'",
                     BigDecimal.class, phaiThuId);
@@ -140,5 +145,9 @@ class XungDotHuyDieuChinhTest {
         } finally {
             pool.shutdownNow();
         }
+    }
+
+    private KhoanPhaiThu layPhaiThu(Long id) {
+        return db.doc(KhoanPhaiThu.class, () -> phaiThuRepo.findById(id)).orElseThrow();
     }
 }

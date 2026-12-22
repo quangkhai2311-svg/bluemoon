@@ -145,19 +145,31 @@ public class HoService {
                 KiemTra.chuanHoa(f.getNguoiDaiDien()), KiemTra.chuanHoa(f.getSoDienThoai()), ngayLap)));
     }
 
-    /** Khóa đọc hộ trước khi đổi người trong hộ; đổi chủ, tách và đóng hộ phải chờ thao tác này xong. */
-    public Ho khoaDoc(Long id) {
-        return db.doc(Ho.class, () -> hoRepo.khoaDoc(id)).orElseThrow(() -> new KhongTimThayException("Không tìm thấy hộ"));
+    /** Khóa đọc hộ trước khi thêm người; đổi chủ, tách và đóng hộ phải chờ thao tác này xong. */
+    public Ho khoaDocDangO(Long id) {
+        return kiemTraChuaDong(db.khoaDoc(Ho.class, id)
+                .orElseThrow(() -> new KhongTimThayException("Không tìm thấy hộ")));
     }
 
-    public Ho khoaDocDangO(Long id) {
-        return kiemTraChuaDong(khoaDoc(id));
+    /**
+     * Người thường đi thì chỉ cần khóa đọc hộ. Chủ hộ đi thì hộ cũng bị sửa, nên khóa ghi ngay từ đầu:
+     * nâng từ khóa đọc lên thì hai yêu cầu cùng lúc sẽ chờ nhau.
+     */
+    public Ho khoaChoNguoiDi(Long id, Long nhanKhauId) {
+        boolean laChuHo = db.doc(Ho.class, () -> hoRepo.existsByIdAndChuHo_Id(id, nhanKhauId));
+        Ho ho = (laChuHo ? db.khoaDeGhi(Ho.class, id) : db.khoaDoc(Ho.class, id))
+                .orElseThrow(() -> new KhongTimThayException("Không tìm thấy hộ"));
+        if (!laChuHo && nhanKhauId.equals(ho.getChuHoId())) {
+            throw new NghiepVuException("chung", "Hộ vừa đổi chủ hộ, hãy tải lại trang");
+        }
+        return ho;
     }
 
     /** Khóa ghi hộ, đối chiếu phiên bản người dùng đang xem và chặn hộ đã đóng. */
     @YeuCauQuyen(ghi = Ho.class)
     public Ho khoaDeSua(Long id, Long phienBan) {
-        Ho ho = db.ghi(Ho.class, () -> hoRepo.khoaDeGhi(id))
+        lay(id); // nạp kèm căn hộ để trả ra ngoài giao dịch
+        Ho ho = db.khoaDeGhi(Ho.class, id)
                 .orElseThrow(() -> new KhongTimThayException("Không tìm thấy hộ"));
         if (phienBan != null && !Objects.equals(ho.getPhienBan(), phienBan)) {
             throw new NghiepVuException("chung", "Dữ liệu hộ đã được người khác cập nhật, hãy tải lại trang trước khi lưu");

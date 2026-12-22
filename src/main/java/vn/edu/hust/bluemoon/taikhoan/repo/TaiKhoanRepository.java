@@ -1,13 +1,10 @@
 package vn.edu.hust.bluemoon.taikhoan.repo;
 
 
-import jakarta.persistence.LockModeType;
 import java.util.List;
 import java.util.Optional;
-import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
-import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import vn.edu.hust.bluemoon.taikhoan.dto.TaiKhoanDto;
 import vn.edu.hust.bluemoon.taikhoan.entity.TaiKhoan;
@@ -18,10 +15,6 @@ public interface TaiKhoanRepository extends JpaRepository<TaiKhoan, Long> {
     Optional<TaiKhoan> findByTenDangNhapIgnoreCase(String tenDangNhap);
 
     boolean existsByTenDangNhapIgnoreCase(String tenDangNhap);
-
-    List<TaiKhoan> findAllByOrderByTenDangNhapAsc();
-
-    Page<TaiKhoan> findByOrderByTenDangNhapAsc(Pageable pageable);
 
     @Query("""
             select new vn.edu.hust.bluemoon.taikhoan.dto.TaiKhoanDto(
@@ -36,10 +29,6 @@ public interface TaiKhoanRepository extends JpaRepository<TaiKhoan, Long> {
             from TaiKhoan t left join VaiTroEntity v on v.maVaiTro = t.maVaiTro
             where lower(t.tenDangNhap) = lower(:tenDangNhap)""")
     Optional<TaiKhoanDto> layDtoTheoTenDangNhap(String tenDangNhap);
-    @Lock(LockModeType.PESSIMISTIC_WRITE)
-    @Query("select t from TaiKhoan t where t.id = :id")
-    Optional<TaiKhoan> khoaTheoId(Long id);
-
     @Query("select t.id from TaiKhoan t where lower(t.tenDangNhap) = lower(:tenDangNhap)")
     Optional<Long> timIdTheoTenDangNhap(String tenDangNhap);
 }

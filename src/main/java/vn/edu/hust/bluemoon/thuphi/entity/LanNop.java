@@ -4,6 +4,7 @@ import jakarta.persistence.*;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import vn.edu.hust.bluemoon.chung.MaGiaoDich;
+import vn.edu.hust.bluemoon.chung.KhoaCung;
 import vn.edu.hust.bluemoon.chung.ThucThe;
 
 /**
@@ -24,8 +25,10 @@ public class LanNop implements ThucThe {
     @Column(name = "ma_phien", nullable = false, unique = true, length = 36)
     private String maPhien;
 
+    /** Hủy hay sửa phiếu đều đổi số đã thu của khoản. */
+    @KhoaCung(ghi = true)
     @ManyToOne(optional = false, fetch = FetchType.LAZY)
-    @JoinColumn(name = "khoan_phai_thu_id", nullable = false)
+    @JoinColumn(name = "khoan_phai_thu_id", nullable = false, updatable = false)
     private KhoanPhaiThu khoanPhaiThu;
 
     @Column(name = "so_tien", nullable = false, precision = 15)

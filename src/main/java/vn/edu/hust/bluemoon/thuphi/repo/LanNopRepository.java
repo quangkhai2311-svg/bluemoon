@@ -4,7 +4,6 @@ package vn.edu.hust.bluemoon.thuphi.repo;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.data.domain.Pageable;
-import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import vn.edu.hust.bluemoon.thuphi.dto.DongThongKe;
@@ -14,28 +13,10 @@ import vn.edu.hust.bluemoon.thuphi.entity.LanNop;
 
 public interface LanNopRepository extends JpaRepository<LanNop, Long> {
 
-    @EntityGraph(attributePaths = {"khoanPhaiThu", "khoanPhaiThu.ho", "khoanPhaiThu.ho.canHo", "khoanPhaiThu.kyThu", "khoanPhaiThu.kyThu.khoanThu"})
-    @Override
-    Optional<LanNop> findById(Long id);
-
     Optional<LanNop> findByMaPhien(String maPhien);
-
-    @EntityGraph(attributePaths = {"khoanPhaiThu", "khoanPhaiThu.ho", "khoanPhaiThu.ho.canHo", "khoanPhaiThu.kyThu", "khoanPhaiThu.kyThu.khoanThu"})
-    List<LanNop> findTop200ByOrderByThoiDiemDescIdDesc();
-
-    @Query("""
-            select l from LanNop l
-            join fetch l.khoanPhaiThu p join fetch p.ho h join fetch h.canHo join fetch p.kyThu ky join fetch ky.khoanThu
-            where h.id = :hoId order by l.thoiDiem desc, l.id desc""")
-    List<LanNop> cuaHo(Long hoId);
-
-    @EntityGraph(attributePaths = {"khoanPhaiThu", "khoanPhaiThu.ho", "khoanPhaiThu.kyThu", "khoanPhaiThu.kyThu.khoanThu"})
-    List<LanNop> findByKhoanPhaiThuIdOrderByThoiDiemDescIdDesc(Long khoanPhaiThuId);
 
     @Query("select count(l) > 0 from LanNop l where l.khoanPhaiThu.kyThu.id = :kyThuId")
     boolean coPhieuCuaKy(Long kyThuId);
-
-    long countByKhoanPhaiThuId(Long khoanPhaiThuId);
 
     /** US-015: thực thu phí bắt buộc theo khoản trong khoảng [tu, den) (chỉ tính phiếu hợp lệ). */
     @Query("""

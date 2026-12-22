@@ -30,26 +30,9 @@ public interface KhoanPhaiThuRepository extends JpaRepository<KhoanPhaiThu, Long
     @Query("select k from KhoanPhaiThu k where k.kyThu.id = :kyThuId and k.ho.id in :hoIds")
     List<KhoanPhaiThu> findByKyThuIdAndHoIdIn(Long kyThuId, Collection<Long> hoIds);
 
-    String TRANG_THAI_KY = """
-            select ky.daChot from KyThu ky
-            where ky.id = (select p.kyThu.id from KhoanPhaiThu p where p.id = :id)
-            """;
-
-    @Query(TRANG_THAI_KY)
-    Optional<Boolean> kyDaChot(Long id);
-
-    @Lock(LockModeType.PESSIMISTIC_READ)
-    @Query(TRANG_THAI_KY)
-    Optional<Boolean> khoaDocTrangThaiKy(Long id);
-
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select k from KhoanPhaiThu k where k.kyThu.id = :kyThuId order by k.id")
     List<KhoanPhaiThu> khoaCuaKy(Long kyThuId);
-
-    @Query("""
-            select k from KhoanPhaiThu k join fetch k.ho h join fetch h.canHo join fetch k.kyThu ky join fetch ky.khoanThu kt
-            where h.id = :hoId order by ky.nam desc, ky.thang desc, kt.maKhoanThu""")
-    List<KhoanPhaiThu> cuaHo(Long hoId);
 
     @Query("select count(k) from KhoanPhaiThu k where k.ho.id = :hoId and k.soDaThu < k.soPhaiThu")
     long demConNo(Long hoId);

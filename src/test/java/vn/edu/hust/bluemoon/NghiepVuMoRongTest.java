@@ -11,6 +11,8 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
+import vn.edu.hust.bluemoon.thuphi.repo.KhoanPhaiThuRepository;
+import vn.edu.hust.bluemoon.cauhinh.db.DbGateway;
 import vn.edu.hust.bluemoon.chung.NghiepVuException;
 import vn.edu.hust.bluemoon.cudan.dto.HoForm;
 import vn.edu.hust.bluemoon.cudan.dto.TamTruForm;
@@ -58,6 +60,8 @@ class NghiepVuMoRongTest {
     @Autowired CongNoService congNoService;
     @Autowired ThongKeService thongKeService;
     @Autowired NhatKyKiemToanService nhatKyService;
+    @Autowired KhoanPhaiThuRepository phaiThuRepo;
+    @Autowired DbGateway db;
 
     private static KyThuForm kyForm(int thang, int nam, String hanNop) {
         KyThuForm f = new KyThuForm();
@@ -83,7 +87,7 @@ class NghiepVuMoRongTest {
         f.setHinhThuc("CHUYEN_KHOAN");
         var lan = nopTienService.ghi(f, "admin").lanNop();
 
-        assertThat(kyThuService.layPhaiThu(pt.getId()).getSoDaThu()).isEqualByComparingTo("300000");
+        assertThat(layPhaiThu(pt.getId()).getSoDaThu()).isEqualByComparingTo("300000");
 
         // Hủy thiếu lý do bị từ chối
         assertThatThrownBy(() -> nopTienService.huy(lan.getId(), new HuyGiaoDichForm("   "), "admin"))
@@ -93,7 +97,7 @@ class NghiepVuMoRongTest {
         var sauHuy = nopTienService.huy(lan.getId(), new HuyGiaoDichForm("Gõ nhầm số tiền"), "admin");
         assertThat(sauHuy.trangThai()).isEqualTo("DA_HUY");
         assertThat(sauHuy.lyDoHuy()).isEqualTo("Gõ nhầm số tiền");
-        assertThat(kyThuService.layPhaiThu(pt.getId()).getSoDaThu()).isEqualByComparingTo("0");
+        assertThat(layPhaiThu(pt.getId()).getSoDaThu()).isEqualByComparingTo("0");
 
         // Hủy lần 2 bị từ chối
         assertThatThrownBy(() -> nopTienService.huy(lan.getId(), new HuyGiaoDichForm("Hủy lại"), "admin"))
@@ -104,7 +108,7 @@ class NghiepVuMoRongTest {
                 .isInstanceOf(NghiepVuException.class);
 
         // Nếu huyGhiNhan làm số đã thu bị âm phải fail-fast IllegalStateException
-        assertThatThrownBy(() -> kyThuService.layPhaiThu(pt.getId()).huyGhiNhan(new java.math.BigDecimal("1000")))
+        assertThatThrownBy(() -> layPhaiThu(pt.getId()).huyGhiNhan(new java.math.BigDecimal("1000")))
                 .isInstanceOf(IllegalStateException.class);
 
         // Thống kê không cộng phiếu đã hủy
@@ -249,7 +253,7 @@ class NghiepVuMoRongTest {
         assertThat(phieuMoi.soTien()).isEqualByComparingTo("250000");
         assertThat(phieuMoi.hinhThuc()).isEqualTo("CHUYEN_KHOAN");
         assertThat(nopTienService.layLanNopDto(phieuCu.getId()).trangThai()).isEqualTo("DA_HUY");
-        assertThat(kyThuService.layPhaiThu(pt.getId()).getSoDaThu()).isEqualByComparingTo("250000");
+        assertThat(layPhaiThu(pt.getId()).getSoDaThu()).isEqualByComparingTo("250000");
 
         // Chốt sổ kỳ thu -> chặn lập lại, ghi thêm, điều chỉnh và hủy phiếu
         var kyDaChot = kyThuService.chotKy(ky.getId(), "admin");
@@ -270,6 +274,10 @@ class NghiepVuMoRongTest {
         // Quản trị viên mở chốt sổ -> ghi thêm lại hoạt động bình thường
         kyThuService.moChotKy(ky.getId(), "admin");
         assertThat(nopTienService.ghi(f2, "admin").lanNop().getSoTien()).isEqualByComparingTo("100000");
-        assertThat(kyThuService.layPhaiThu(pt.getId()).getSoDaThu()).isEqualByComparingTo("350000");
+        assertThat(layPhaiThu(pt.getId()).getSoDaThu()).isEqualByComparingTo("350000");
+    }
+
+    private KhoanPhaiThu layPhaiThu(Long id) {
+        return db.doc(KhoanPhaiThu.class, () -> phaiThuRepo.findById(id)).orElseThrow();
     }
 }

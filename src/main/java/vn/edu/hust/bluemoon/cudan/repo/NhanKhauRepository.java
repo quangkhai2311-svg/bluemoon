@@ -14,8 +14,6 @@ import vn.edu.hust.bluemoon.cudan.entity.TrangThaiCuTru;
 
 public interface NhanKhauRepository extends JpaRepository<NhanKhau, Long> {
 
-    Optional<NhanKhau> findByMaNhanKhauIgnoreCase(String maNhanKhau);
-
     boolean existsByMaNhanKhauIgnoreCase(String maNhanKhau);
     @Query("select n.id from NhanKhau n where lower(n.maNhanKhau) = lower(:maNhanKhau)")
     Optional<Long> timIdTheoMa(String maNhanKhau);
@@ -24,8 +22,6 @@ public interface NhanKhauRepository extends JpaRepository<NhanKhau, Long> {
 
     @Query("select n.maNhanKhau from NhanKhau n where n.soCccd = :soCccd and (:tru is null or n.id <> :tru)")
     List<String> maTheoCccd(String soCccd, Long tru);
-
-    long countByHoIdAndTrangThai(Long hoId, TrangThaiCuTru trangThai);
 
     long countByTrangThai(TrangThaiCuTru trangThai);
 

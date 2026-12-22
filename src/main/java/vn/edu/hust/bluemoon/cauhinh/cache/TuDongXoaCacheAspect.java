@@ -15,7 +15,6 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 import vn.edu.hust.bluemoon.cauhinh.db.DbGateway;
-import vn.edu.hust.bluemoon.cauhinh.db.HanhDongDb;
 import vn.edu.hust.bluemoon.chung.ThucThe;
 
 /**
@@ -37,7 +36,7 @@ public class TuDongXoaCacheAspect {
     }
 
     @EventListener
-    public void sauKhiKhoaVaGhi(DbGateway.DaCapNhat thayDoi) {
+    public void sauKhiKhoaDongCha(DbGateway.DaCapNhat thayDoi) {
         lenLichTheoThayDoi(thayDoi.bang(), Optional.of(thayDoi.dong()));
     }
 
@@ -51,16 +50,9 @@ public class TuDongXoaCacheAspect {
         lenLichTheoThayDoi(entityClass, ketQua);
     }
 
-    @AfterReturning(pointcut = "execution(* vn.edu.hust.bluemoon.cauhinh.db.DbGateway.ghiCaNhan(..)) && args(entityClass, ..)", returning = "ketQua")
-    public void sauKhiGhiCaNhan(Class<? extends ThucThe> entityClass, Object ketQua) {
+    @AfterReturning(pointcut = "execution(* vn.edu.hust.bluemoon.cauhinh.db.DbGateway.khoaCaNhan(..)) && args(entityClass, ..)", returning = "ketQua")
+    public void sauKhiKhoaCaNhan(Class<? extends ThucThe> entityClass, Object ketQua) {
         lenLichTheoThayDoi(entityClass, ketQua);
-    }
-
-    @AfterReturning(pointcut = "execution(* vn.edu.hust.bluemoon.cauhinh.db.DbGateway.thucThi(..)) && args(entityClass, hanhDong, ..)", returning = "ketQua")
-    public void sauKhiThucThi(Class<? extends ThucThe> entityClass, HanhDongDb hanhDong, Object ketQua) {
-        if (hanhDong == HanhDongDb.W) {
-            lenLichTheoThayDoi(entityClass, ketQua);
-        }
     }
 
     private void lenLichTheoThayDoi(Class<? extends ThucThe> entityClass, Object ketQua) {

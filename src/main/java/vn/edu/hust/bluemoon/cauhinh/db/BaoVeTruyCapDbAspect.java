@@ -41,6 +41,13 @@ public class BaoVeTruyCapDbAspect {
     private final Map<Method, Boolean> boNhoLaGhi = new ConcurrentHashMap<>();
     private final Map<Class<?>, String> boNhoBang = new ConcurrentHashMap<>();
 
+    private final Map<Method, Boolean> boNhoCoKhoa = new ConcurrentHashMap<>();
+    private final ThuTuKhoa thuTuKhoa;
+
+    public BaoVeTruyCapDbAspect(ThuTuKhoa thuTuKhoa) {
+        this.thuTuKhoa = thuTuKhoa;
+    }
+
     static boolean dangDocHeThong() {
         return DOC_HE_THONG.get() > 0;
     }
@@ -74,6 +81,8 @@ public class BaoVeTruyCapDbAspect {
 
         // Đi đúng qua DbGateway cho đúng bảng VÀ đúng mức đọc/ghi -> cho qua O(1), không kiểm tra lặp lại
         if (DbGateway.daDuyetCho(bang, laGhi)) {
+            // Truy vấn khóa cả nhóm dòng nằm ở repository, cũng phải theo đúng thứ tự khóa.
+            if (coKhoa(jp)) thuTuKhoa.sapKhoa(bang);
             return;
         }
 
@@ -87,6 +96,11 @@ public class BaoVeTruyCapDbAspect {
             return true; // fail-closed
         }
         return boNhoLaGhi.computeIfAbsent(sig.getMethod(), BaoVeTruyCapDbAspect::phanTichLaGhi);
+    }
+
+    private boolean coKhoa(JoinPoint jp) {
+        return jp.getSignature() instanceof MethodSignature sig && boNhoCoKhoa.computeIfAbsent(sig.getMethod(),
+                m -> AnnotatedElementUtils.hasAnnotation(m, Modifying.class) || AnnotatedElementUtils.hasAnnotation(m, Lock.class));
     }
 
     static boolean phanTichLaGhi(Method method) {

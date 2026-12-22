@@ -7,6 +7,10 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.Callable;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicLong;
+import java.util.stream.Collectors;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.cache.Cache;
 import org.springframework.cache.CacheManager;
@@ -31,10 +35,13 @@ import org.springframework.data.redis.listener.RedisMessageListenerContainer;
 @ConditionalOnProperty(name = "bluemoon.redis.enabled", havingValue = "true")
 public class RedisCacheConfig {
 
+    private static final Logger log = LoggerFactory.getLogger(RedisCacheConfig.class);
+
     public static final String KENH_XOA_CACHE = "bluemoon:cache-evict";
 
     @Bean
-    public CacheManager redisTwoLevelCacheManager(RedisConnectionFactory factory, StringRedisTemplate redis) {
+    public CacheManager redisTwoLevelCacheManager(RedisConnectionFactory factory, StringRedisTemplate redis,
+                                                  List<KhaiBaoCache> khaiBao) {
         RedisCacheConfiguration macDinh = RedisCacheConfiguration.defaultCacheConfig()
                 .prefixCacheNameWith("bluemoon:")
                 .disableCachingNullValues()
@@ -43,26 +50,14 @@ public class RedisCacheConfig {
         RedisCacheWriter writer = RedisCacheWriter.create(factory, RedisCacheWriter.RedisCacheWriterConfigurer::immediateWrites);
         RedisCacheManager l2Manager = RedisCacheManager.builder(writer)
                 .cacheDefaults(macDinh)
-                .withInitialCacheConfigurations(Map.of(
-                        CacheConfig.TAI_KHOAN_AUTH, macDinh.entryTtl(Duration.ofMinutes(5)),
-                        CacheConfig.TONG_QUAN, macDinh.entryTtl(Duration.ofMinutes(2))))
+                .withInitialCacheConfigurations(khaiBao.stream().collect(
+                        Collectors.toMap(KhaiBaoCache::ten, k -> macDinh.entryTtl(k.motMay().ghi()))))
                 .build();
         l2Manager.initializeCaches();
 
         // L1 Caffeine TTL ngắn có Jitter + Idle TTL; L2 Redis TTL dài
-        Map<String, CacheHaiTang> caches = Map.of(
-                CacheConfig.TAI_KHOAN_AUTH, new CacheHaiTang(
-                        CacheConfig.TAI_KHOAN_AUTH,
-                        CacheConfig.taoCaffeineCache(CacheConfig.TAI_KHOAN_AUTH, 500,
-                                Duration.ofSeconds(30), Duration.ofSeconds(15), Duration.ofSeconds(20)),
-                        l2Manager.getCache(CacheConfig.TAI_KHOAN_AUTH),
-                        redis),
-                CacheConfig.TONG_QUAN, new CacheHaiTang(
-                        CacheConfig.TONG_QUAN,
-                        CacheConfig.taoCaffeineCache(CacheConfig.TONG_QUAN, 10,
-                                Duration.ofSeconds(15), Duration.ofSeconds(10), Duration.ofSeconds(15)),
-                        l2Manager.getCache(CacheConfig.TONG_QUAN),
-                        redis));
+        Map<String, CacheHaiTang> caches = khaiBao.stream().collect(Collectors.toMap(KhaiBaoCache::ten,
+                k -> new CacheHaiTang(k.ten(), CacheConfig.taoCaffeineCache(k, k.l1()), l2Manager.getCache(k.ten()), redis)));
 
         return new CacheHaiTangManager(caches);
     }
@@ -117,6 +112,8 @@ public class RedisCacheConfig {
         private final Cache l2;
         private final StringRedisTemplate redis;
         private final ConcurrentHashMap<Object, Object> khoaTheoKey = new ConcurrentHashMap<>();
+        /** Tăng ở mỗi lần xóa; giá trị nạp từ trước lần xóa thì không được giữ lại. */
+        private final AtomicLong dotXoa = new AtomicLong();
 
         CacheHaiTang(String name, CaffeineCache l1, Cache l2, StringRedisTemplate redis) {
             this.name = name;
@@ -139,7 +136,7 @@ public class RedisCacheConfig {
         public ValueWrapper get(Object key) {
             ValueWrapper v = l1.get(key);
             if (v != null) return v;
-            v = l2.get(key);
+            v = docL2(key);
             if (v != null) {
                 l1.put(key, v.get());
             }
@@ -163,11 +160,12 @@ public class RedisCacheConfig {
                 synchronized (lock) {
                     v = l1.get(key);
                     if (v != null) return (T) v.get();
-                    v = l2.get(key);
+                    v = docL2(key);
                     if (v != null) {
                         l1.put(key, v.get());
                         return (T) v.get();
                     }
+                    long truoc = dotXoa.get();
                     T val;
                     try {
                         val = valueLoader.call();
@@ -175,8 +173,12 @@ public class RedisCacheConfig {
                         throw new ValueRetrievalException(key, valueLoader, ex);
                     }
                     if (val != null) {
-                        l2.put(key, val);
+                        ghiL2(() -> l2.put(key, val));
                         l1.put(key, val);
+                        if (dotXoa.get() != truoc) {
+                            l1.evict(key);
+                            ghiL2(() -> l2.evict(key));
+                        }
                     }
                     return val;
                 }
@@ -191,29 +193,56 @@ public class RedisCacheConfig {
                 l1.evict(key);
                 return;
             }
-            l2.put(key, value);
+            ghiL2(() -> l2.put(key, value));
             l1.put(key, value);
         }
 
         @Override
         public void evict(Object key) {
+            dotXoa.incrementAndGet();
             l1.evict(key);
-            l2.evict(key);
-            redis.convertAndSend(KENH_XOA_CACHE, name + "|" + key);
+            ghiL2(() -> {
+                l2.evict(key);
+                redis.convertAndSend(KENH_XOA_CACHE, name + "|" + key);
+            });
         }
 
         @Override
         public void clear() {
+            dotXoa.incrementAndGet();
             l1.clear();
-            l2.clear();
-            redis.convertAndSend(KENH_XOA_CACHE, name + "|*");
+            ghiL2(() -> {
+                l2.clear();
+                redis.convertAndSend(KENH_XOA_CACHE, name + "|*");
+            });
+        }
+
+        /** Redis lỗi thì coi như chưa có trong cache và đọc CSDL, để cụm vẫn chạy được khi mất Redis. */
+        private ValueWrapper docL2(Object key) {
+            try {
+                return l2.get(key);
+            } catch (RuntimeException e) {
+                log.warn("Không đọc được cache '{}' trên Redis: {}", name, e.getMessage());
+                return null;
+            }
+        }
+
+        /** Xóa hỏng thì mục cũ còn trên Redis tối đa bằng thời hạn của cache. */
+        private void ghiL2(Runnable lenh) {
+            try {
+                lenh.run();
+            } catch (RuntimeException e) {
+                log.error("Không ghi/xóa được cache '{}' trên Redis: {}", name, e.getMessage());
+            }
         }
 
         void xoaL1Key(Object key) {
+            dotXoa.incrementAndGet();
             l1.evict(key);
         }
 
         void xoaL1TatCa() {
+            dotXoa.incrementAndGet();
             l1.clear();
         }
     }

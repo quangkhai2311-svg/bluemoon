@@ -13,14 +13,15 @@ import org.springframework.cache.CacheManager;
 import org.springframework.cache.caffeine.CaffeineCache;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.support.TransactionTemplate;
-import vn.edu.hust.bluemoon.api.TongQuanCacheService;
-import vn.edu.hust.bluemoon.cauhinh.cache.CacheConfig;
 import vn.edu.hust.bluemoon.cudan.service.CanHoService;
-import vn.edu.hust.bluemoon.taikhoan.entity.TaiKhoan;
-import vn.edu.hust.bluemoon.taikhoan.service.TaiKhoanCacheService;
 import vn.edu.hust.bluemoon.taikhoan.dto.TaiKhoanForm;
-import vn.edu.hust.bluemoon.taikhoan.service.TaiKhoanService;
+import vn.edu.hust.bluemoon.taikhoan.entity.TaiKhoan;
 import vn.edu.hust.bluemoon.taikhoan.entity.VaiTro;
+import vn.edu.hust.bluemoon.taikhoan.service.CacheXacThuc;
+import vn.edu.hust.bluemoon.taikhoan.service.TaiKhoanCacheService;
+import vn.edu.hust.bluemoon.taikhoan.service.TaiKhoanService;
+import vn.edu.hust.bluemoon.tongquan.service.CacheTongQuan;
+import vn.edu.hust.bluemoon.tongquan.service.TongQuanService;
 
 /**
  * Kiểm thử Caffeine Cache (W-TinyLFU) + TuDongXoaCacheAspect:
@@ -35,7 +36,7 @@ class CacheCaffeineTest {
     @Autowired CacheManager cacheManager;
     @Autowired TaiKhoanCacheService taiKhoanCache;
     @Autowired TaiKhoanService taiKhoanService;
-    @Autowired TongQuanCacheService tongQuanCache;
+    @Autowired TongQuanService tongQuanCache;
     @Autowired CanHoService canHoService;
     @Autowired TransactionTemplate txTemplate;
     @Autowired JdbcTemplate jdbc;
@@ -59,7 +60,7 @@ class CacheCaffeineTest {
 
     @Test
     void xacThucJwtHitCacheVaAopChiXoaSauKhiCommit() {
-        Cache authCache = cacheManager.getCache(CacheConfig.TAI_KHOAN_AUTH);
+        Cache authCache = cacheManager.getCache(CacheXacThuc.TEN);
         long hitTruoc = nativeL1(authCache).stats().hitCount();
 
         TaiKhoanForm f = new TaiKhoanForm();
@@ -95,7 +96,7 @@ class CacheCaffeineTest {
 
     @Test
     void tongQuanDashboardHitCacheVaAopTuXoaSauCommitKhiGhiCanHo() {
-        Cache tqCache = cacheManager.getCache(CacheConfig.TONG_QUAN);
+        Cache tqCache = cacheManager.getCache(CacheTongQuan.TEN);
         long hitTruoc = nativeL1(tqCache).stats().hitCount();
 
         tongQuanCache.lay();
@@ -122,7 +123,7 @@ class CacheCaffeineTest {
 
     @Test
     void chongBaoCacheSingleFlightKhiNhieuLuongMissCungLuc() throws Exception {
-        Cache tqCache = cacheManager.getCache(CacheConfig.TONG_QUAN);
+        Cache tqCache = cacheManager.getCache(CacheTongQuan.TEN);
         tqCache.clear();
         long missTruoc = nativeL1(tqCache).stats().missCount();
         long hitTruoc = nativeL1(tqCache).stats().hitCount();

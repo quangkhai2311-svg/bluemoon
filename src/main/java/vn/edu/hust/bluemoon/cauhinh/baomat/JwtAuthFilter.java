@@ -10,12 +10,12 @@ import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.slf4j.MDC;
+import org.springframework.context.annotation.Lazy;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
-import vn.edu.hust.bluemoon.taikhoan.service.TaiKhoanCacheService;
 
 /**
  * Xác thực Bearer JWT cho /api/** (hỗ trợ thêm query ?token=... cho SSE EventSource),
@@ -29,9 +29,10 @@ public class JwtAuthFilter extends OncePerRequestFilter {
     private static final long NGUONG_CHAM_MS = 500;
 
     private final JwtService jwtService;
-    private final TaiKhoanCacheService taiKhoanCache;
+    private final NguonXacThuc taiKhoanCache;
 
-    public JwtAuthFilter(JwtService jwtService, TaiKhoanCacheService taiKhoanCache) {
+    // Tomcat khởi tạo filter trước khi JPA sẵn sàng. Chỉ cần dữ liệu phiên khi nhận request.
+    public JwtAuthFilter(JwtService jwtService, @Lazy NguonXacThuc taiKhoanCache) {
         this.jwtService = jwtService;
         this.taiKhoanCache = taiKhoanCache;
     }

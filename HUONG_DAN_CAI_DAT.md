@@ -21,10 +21,10 @@ Giải nén `bluemoon-<phiên bản>.zip` vào một thư mục cố định, v�
 Nhấp đúp `chay-bluemoon.bat` (hoặc `chay-demo.bat`), đợi cửa sổ đen hiện dòng `Started BlueMoonApplication`, rồi mở trình duyệt tại **http://localhost:8080**.
 Đóng cửa sổ đen để tắt phần mềm.
 
-Tài khoản quản trị tạo ở lần chạy đầu: `admin` / `admin12345`. **Đăng nhập rồi tạo tài khoản cho từng thành viên BQT; không dùng chung tài khoản admin.**
-Muốn đặt mật khẩu admin khác ngay từ đầu: trước lần chạy đầu, chạy lệnh `setx BLUEMOON_ADMIN_PASSWORD "mật-khẩu-mới"` rồi mở lại cửa sổ.
+Lần chạy đầu, phần mềm tạo tài khoản `admin` với mật khẩu ngẫu nhiên và hiện **một lần** trong cửa sổ đen, ở dòng `Đã tạo tài khoản quản trị`. Chép lại, đăng nhập và đổi mật khẩu ngay. **Sau đó rồi tạo tài khoản cho từng thành viên BQT; không dùng chung tài khoản admin.**
+Muốn tự chọn mật khẩu admin (8–64 ký tự): trước lần chạy đầu, chạy lệnh `setx BLUEMOON_ADMIN_PASSWORD "mật-khẩu-mới"` rồi mở lại cửa sổ.
 
-Bản demo có thêm các tài khoản `canbo` (cán bộ cư dân), `canbothu` (cán bộ thu phí), `thuquy` (thủ quỹ), `xem` (chỉ xem), mật khẩu `matkhau123`.
+Bản demo dùng `admin` / `admin12345` (mật khẩu công khai, không nhập dữ liệu thật vào bản demo) và có thêm các tài khoản `canbo` (cán bộ cư dân), `canbothu` (cán bộ thu phí), `thuquy` (thủ quỹ), `xem` (chỉ xem), mật khẩu `matkhau123`.
 Muốn nạp lại dữ liệu demo từ đầu: tắt phần mềm, xóa thư mục `data\demo`, chạy lại `chay-demo.bat`.
 
 Khi dùng thật, quản trị viên tạo tài khoản theo vai trò: **Cán bộ thu phí** tạo khoản thu và lập kỳ; **Thủ quỹ** ghi nhận tiền nộp.
@@ -39,7 +39,14 @@ Hai việc này nên giao cho hai người khác nhau.
 ## 5. Sao lưu
 
 - Dùng H2 (mặc định): tắt phần mềm, chép nguyên thư mục `data` sang nơi khác.
-- Dùng MySQL: `mysqldump -u root -p bluemoon > bluemoon-ngay.sql`.
+- Dùng MySQL: `mysqldump -u root -p --single-transaction --set-gtid-purged=OFF --result-file=bluemoon-ngay.sql bluemoon`.
+- Mỗi tháng thử khôi phục một lần vào CSDL khác: `mysql -u root -p -e "CREATE DATABASE bluemoon_thu"`, rồi trong `mysql -u root -p bluemoon_thu` gõ `source bluemoon-ngay.sql`.
+- Chép bản sao lưu sang máy khác hoặc ổ cứng rời.
+
+### Nâng cấp từ bản cũ
+
+Sao lưu trước, rồi thay `bluemoon.jar` và chạy lại. CSDL của bản đầu tiên được chuyển sang cấu trúc mới tự động; với H2, phần mềm tự để lại một tệp `...-truoc-nang-cap-....zip` trong thư mục `data`.
+Nếu cửa sổ hiện `căn hộ có nhiều hộ cùng ở`, dữ liệu chưa bị thay đổi: mở bằng bản cũ, sửa hộ bị trùng rồi nâng cấp lại.
 
 ## 6. Lỗi thường gặp
 

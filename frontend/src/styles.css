@@ -96,6 +96,7 @@ button.secondary, .btn.secondary { background: #fff; color: var(--text); border-
 button.secondary:hover, .btn.secondary:hover { background: #f1f5f9; }
 button.danger { background: var(--danger); }
 button.sm { padding: 5px 10px; font-size: 12px; }
+button:disabled { opacity: 0.45; cursor: not-allowed; }
 
 .alert { padding: 10px 14px; border-radius: 6px; margin-bottom: 14px; font-size: 14px; }
 .alert.error { background: var(--danger-bg); color: var(--danger); border: 1px solid #fecaca; }

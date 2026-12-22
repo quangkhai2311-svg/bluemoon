@@ -189,4 +189,11 @@ class TienIchThuanTest {
                 .contains("perm:ho:r", "perm:ho:w")
                 .noneMatch(a -> a.contains("sai"));
     }
+
+    @Test
+    void tongNhieuKhoanKhongBiGioiHanBoiKieuLong() {
+        BigDecimal tong = new BigDecimal("10000000000000000001");
+        assertThat(SoTien.bangChuTong(tong)).isEqualTo("Mười tỷ tỷ không trăm linh một đồng");
+        assertThatThrownBy(() -> SoTien.bangChuTrenPhieu(tong)).isInstanceOf(IllegalArgumentException.class);
+    }
 }

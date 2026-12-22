@@ -6,12 +6,12 @@ import java.util.List;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import vn.edu.hust.bluemoon.cauhinh.db.DbGateway;
 import vn.edu.hust.bluemoon.cauhinh.baomat.BoKiemTraQuyen;
 import vn.edu.hust.bluemoon.cauhinh.baomat.YeuCauQuyen;
-import vn.edu.hust.bluemoon.cauhinh.db.DbGateway;
+import vn.edu.hust.bluemoon.cauhinh.db.BangGhiBoSung;
 import vn.edu.hust.bluemoon.taikhoan.dto.NhatKyDto;
 import vn.edu.hust.bluemoon.taikhoan.entity.NhatKyKiemToan;
-import vn.edu.hust.bluemoon.taikhoan.repo.NhatKyKiemToanBatchRepository;
 import vn.edu.hust.bluemoon.taikhoan.repo.NhatKyKiemToanRepository;
 
 /**
@@ -23,30 +23,27 @@ import vn.edu.hust.bluemoon.taikhoan.repo.NhatKyKiemToanRepository;
 @Transactional
 public class NhatKyKiemToanService {
 
-    private final NhatKyKiemToanRepository repo;
-    private final NhatKyKiemToanBatchRepository batchRepo;
+    private final NhatKyKiemToanRepository nhatKyKiemToanRepo;
     private final DbGateway db;
     private final BoKiemTraQuyen quyen;
     private final Clock clock;
 
-    public NhatKyKiemToanService(NhatKyKiemToanRepository repo, NhatKyKiemToanBatchRepository batchRepo,
-                                 DbGateway db, BoKiemTraQuyen quyen, Clock clock) {
-        this.repo = repo;
-        this.batchRepo = batchRepo;
+    public NhatKyKiemToanService(NhatKyKiemToanRepository nhatKyKiemToanRepo, DbGateway db, BoKiemTraQuyen quyen, Clock clock) {
+        this.nhatKyKiemToanRepo = nhatKyKiemToanRepo;
         this.db = db;
         this.quyen = quyen;
         this.clock = clock;
     }
 
+    @BangGhiBoSung(NhatKyKiemToan.class)
     public void ghi(String hanhDong, String doiTuong, String chiTiet) {
-        String nguoi = quyen.tenNguoiDungHienTai();
-        String ct = chiTiet != null && chiTiet.length() > 255 ? chiTiet.substring(0, 255) : chiTiet;
-        batchRepo.them(LocalDateTime.now(clock), nguoi, hanhDong, doiTuong, ct);
+        db.themNhatKy(new NhatKyKiemToan(
+                LocalDateTime.now(clock), quyen.tenNguoiDungHienTai(), hanhDong, doiTuong, chiTiet));
     }
 
     @Transactional(readOnly = true)
     @YeuCauQuyen(doc = NhatKyKiemToan.class)
     public List<NhatKyDto> dsDto(Pageable pageable) {
-        return db.doc(NhatKyKiemToan.class, () -> repo.dsDto(pageable));
+        return db.doc(NhatKyKiemToan.class, () -> nhatKyKiemToanRepo.dsDto(pageable));
     }
 }

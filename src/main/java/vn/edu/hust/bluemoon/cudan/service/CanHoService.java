@@ -1,7 +1,5 @@
 package vn.edu.hust.bluemoon.cudan.service;
 
-
-import java.math.BigDecimal;
 import java.util.List;
 import java.util.Objects;
 import org.springframework.data.domain.Pageable;
@@ -16,7 +14,6 @@ import vn.edu.hust.bluemoon.cudan.dto.CanHoDto;
 import vn.edu.hust.bluemoon.cudan.dto.CanHoForm;
 import vn.edu.hust.bluemoon.cudan.entity.CanHo;
 import vn.edu.hust.bluemoon.cudan.repo.CanHoRepository;
-import vn.edu.hust.bluemoon.cauhinh.baomat.YeuCauQuyen;
 
 /** US-001: danh mục căn hộ kèm diện tích. */
 @Service
@@ -44,7 +41,7 @@ public class CanHoService {
 
     @Transactional(readOnly = true)
     public List<CanHo> danhSach() {
-        return db.doc(CanHo.class, canHoRepo::findAllByOrderByMaCanHoAsc);
+        return db.doc(CanHo.class, () -> canHoRepo.findAllByOrderByMaCanHoAsc());
     }
 
     @Transactional(readOnly = true)
@@ -57,9 +54,11 @@ public class CanHoService {
     public CanHo tao(CanHoForm f) {
         String ma = KiemTra.chuanHoa(f.getMaCanHo());
         KiemTra kt = KiemTra.tu(f, KiemTra.TaoMoi.class);
-        if (!kt.coLoi("maCanHo")) kt.neu(db.doc(CanHo.class, () -> canHoRepo.existsByMaCanHoIgnoreCase(ma)), "maCanHo", "Mã căn hộ đã tồn tại");
+        if (!kt.coLoi("maCanHo")) kt.neu(db.doc(CanHo.class, () -> canHoRepo.existsByMaCanHoIgnoreCase(ma)),
+                "maCanHo", "Mã căn hộ đã tồn tại");
         kt.nemNeuCoLoi();
-        return db.ghi(CanHo.class, () -> canHoRepo.save(new CanHo(ma.toUpperCase(), f.getTang(), f.getDienTich(), KiemTra.chuanHoa(f.getGhiChu()))));
+        return db.ghi(CanHo.class, () -> canHoRepo.save(
+                new CanHo(ma.toUpperCase(), f.getTang(), f.getDienTich(), KiemTra.chuanHoa(f.getGhiChu()))));
     }
 
     /**

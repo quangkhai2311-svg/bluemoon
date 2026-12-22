@@ -2,11 +2,11 @@ package vn.edu.hust.bluemoon.taikhoan.entity;
 
 
 import jakarta.persistence.*;
-import vn.edu.hust.bluemoon.chung.ThucThe;
+import vn.edu.hust.bluemoon.chung.CuaCaNhan;
 
 @Entity
 @Table(name = "tai_khoan")
-public class TaiKhoan implements ThucThe {
+public class TaiKhoan implements CuaCaNhan {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)

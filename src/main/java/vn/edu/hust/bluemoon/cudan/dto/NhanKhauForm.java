@@ -2,17 +2,19 @@ package vn.edu.hust.bluemoon.cudan.dto;
 
 
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Pattern;
+import vn.edu.hust.bluemoon.chung.KiemTra;
 import vn.edu.hust.bluemoon.chung.rangbuoc.NgayHopLe;
 import vn.edu.hust.bluemoon.chung.rangbuoc.ToiDaTrim;
 import vn.edu.hust.bluemoon.cudan.entity.GioiTinh;
 import vn.edu.hust.bluemoon.cudan.entity.NhanKhau;
 import vn.edu.hust.bluemoon.cudan.entity.BienDong;
 
-/** Dùng cho cả "thêm nhân khẩu" (US-004) và "chuyển đến" (US-005). */
+/** Dùng cho thêm nhân khẩu (US-004), chuyển đến (US-005) và sửa; mã nhân khẩu chỉ cần khi tạo mới. */
 public class NhanKhauForm {
 
-    @NotBlank(message = "Chưa nhập mã nhân khẩu")
-    @ToiDaTrim(entity = NhanKhau.class, field = "maNhanKhau", tenHienThi = "Mã nhân khẩu")
+    @NotBlank(groups = KiemTra.TaoMoi.class, message = "Chưa nhập mã nhân khẩu")
+    @ToiDaTrim(groups = KiemTra.TaoMoi.class, entity = NhanKhau.class, field = "maNhanKhau", tenHienThi = "Mã nhân khẩu")
     private String maNhanKhau;
 
     @NotBlank(message = "Chưa nhập họ tên")
@@ -25,7 +27,7 @@ public class NhanKhauForm {
 
     private GioiTinh gioiTinh;
 
-    @ToiDaTrim(entity = NhanKhau.class, field = "soCccd", tenHienThi = "Số CCCD")
+    @Pattern(regexp = "\\s*(\\d{12}|\\d{9})?\\s*", message = "Số CCCD gồm 12 chữ số (CMND cũ 9 chữ số)")
     private String soCccd;
 
     @ToiDaTrim(entity = NhanKhau.class, field = "quanHeChuHo", tenHienThi = "Quan hệ với chủ hộ")
@@ -37,6 +39,11 @@ public class NhanKhauForm {
     @ToiDaTrim(entity = BienDong.class, field = "diaDiem", tenHienThi = "Nơi chuyển từ")
     private String noiChuyenTu;
 
+    /** Chỉ dùng khi sửa: phiên bản hồ sơ người dùng đang xem. */
+    private Long phienBan;
+
+    public Long getPhienBan() { return phienBan; }
+    public void setPhienBan(Long phienBan) { this.phienBan = phienBan; }
     public String getMaNhanKhau() { return maNhanKhau; }
     public void setMaNhanKhau(String maNhanKhau) { this.maNhanKhau = maNhanKhau; }
     public String getHoTen() { return hoTen; }

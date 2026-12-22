@@ -1,0 +1,9 @@
+.git
+.env
+data
+docs
+target
+sao-luu
+frontend/node_modules
+frontend/dist
+**/.DS_Store

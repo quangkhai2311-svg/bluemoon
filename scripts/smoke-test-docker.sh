@@ -2,11 +2,12 @@
 set -euo pipefail
 
 # Smoke test cụm Docker Compose thật: Nginx + 2 node Spring Boot + MySQL 8 + Redis 7
-BASE_URL="${BASE_URL:-http://localhost:8080}"
-ADMIN_PASS="${BLUEMOON_ADMIN_PASSWORD:-admin12345}"
+BASE_URL="${BASE_URL:-http://localhost}"
+ADMIN_PASS="${BLUEMOON_ADMIN_PASSWORD:?Dat BLUEMOON_ADMIN_PASSWORD giong trong .env}"
 
-echo "[1/5] Kiểm tra /actuator/health và X-Request-Id..."
-curl -fsS -D - "${BASE_URL}/actuator/health" | grep -iE "X-Request-Id|\"UP\""
+echo "[1/5] Kiểm tra giao diện và /api/health..."
+curl -fsS "${BASE_URL}/" | grep -q "<div id=\"root\">"
+curl -fsS "${BASE_URL}/api/health" | grep -q "UP"
 
 echo "[2/5] Đăng nhập quản trị viên..."
 TOKEN=$(curl -fsS -X POST "${BASE_URL}/api/auth/login" \
@@ -15,8 +16,7 @@ TOKEN=$(curl -fsS -X POST "${BASE_URL}/api/auth/login" \
   | python3 -c "import sys,json; print(json.load(sys.stdin)['token'])")
 test -n "${TOKEN}" && echo "  OK (đã nhận JWT)"
 
-echo "[3/5] Kiểm tra /actuator/metrics (yêu cầu quyền *:r) và /api/nhat-ky..."
-curl -fsS "${BASE_URL}/actuator/metrics/hikaricp.connections.active" -H "Authorization: Bearer ${TOKEN}" >/dev/null
+echo "[3/5] Kiểm tra /api/nhat-ky..."
 curl -fsS "${BASE_URL}/api/nhat-ky?page=0&size=5" -H "Authorization: Bearer ${TOKEN}" >/dev/null
 echo "  OK"
 

@@ -1,4 +1,4 @@
-package vn.edu.hust.bluemoon.thuphi.dto;
+package vn.edu.hust.bluemoon.chung;
 
 
 /**

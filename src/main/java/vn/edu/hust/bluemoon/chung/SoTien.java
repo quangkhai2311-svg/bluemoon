@@ -50,7 +50,7 @@ public final class SoTien {
     public static final BigDecimal TOI_DA_CSDL = new BigDecimal("999999999999999");
 
     private static final String[] CHU_SO = {"không", "một", "hai", "ba", "bốn", "năm", "sáu", "bảy", "tám", "chín"};
-    private static final String[] DON_VI_NHOM = {"", "nghìn", "triệu", "tỷ", "nghìn tỷ"};
+    private static final String[] DON_VI_NHOM = {"", "nghìn", "triệu"};
 
     /** US-013: số tiền bằng chữ trên giấy xác nhận. 1005000 → "Một triệu không trăm linh năm nghìn đồng". */
     public static String bangChu(BigDecimal x) {
@@ -60,20 +60,27 @@ public final class SoTien {
 
     /** Đọc được cả giao dịch cũ đã lưu đủ 15 chữ số trước khi áp dụng trần ghi mới. */
     public static String bangChuTrenPhieu(BigDecimal x) {
-        long so = lamTron(x).longValueExact();
-        if (so < 0 || so > TOI_DA_CSDL.longValue()) throw new IllegalArgumentException("Ngoài khoảng đọc được: " + x);
-        if (so == 0) return "Không đồng";
-        int[] nhom = new int[DON_VI_NHOM.length];
-        for (int i = 0; i < nhom.length; i++, so /= 1000) nhom[i] = (int) (so % 1000);
-        int cao = nhom.length - 1;
-        while (nhom[cao] == 0) cao--;
+        if (lamTron(x).compareTo(TOI_DA_CSDL) > 0) throw new IllegalArgumentException("Ngoài khoảng đọc được: " + x);
+        return bangChuTong(x);
+    }
+
+    /** Tổng nhiều khoản có thể vượt cả DECIMAL(15) lẫn long. Mỗi ba nhóm tăng thêm một bậc tỷ. */
+    public static String bangChuTong(BigDecimal x) {
+        BigDecimal so = lamTron(x);
+        if (so.signum() < 0) throw new IllegalArgumentException("Ngoài khoảng đọc được: " + x);
+        if (so.signum() == 0) return "Không đồng";
+        String chuSo = so.toPlainString();
         StringBuilder sb = new StringBuilder();
-        for (int i = cao; i >= 0; i--) {
-            if (nhom[i] == 0) continue;
-            if (!sb.isEmpty()) sb.append(' ');
-            // nhóm đứng sau nhóm khác đọc đủ "không trăm", "linh": 1.005.000 = một triệu không trăm linh năm nghìn
-            sb.append(docBaSo(nhom[i], i < cao));
-            if (!DON_VI_NHOM[i].isEmpty()) sb.append(' ').append(DON_VI_NHOM[i]);
+        for (int i = (chuSo.length() - 1) / 3; i >= 0; i--) {
+            int cuoi = chuSo.length() - 3 * i;
+            int nhom = Integer.parseInt(chuSo, Math.max(0, cuoi - 3), cuoi, 10);
+            if (nhom == 0) continue;
+            boolean docDu = !sb.isEmpty();
+            if (docDu) sb.append(' ');
+            sb.append(docBaSo(nhom, docDu));
+            String donVi = DON_VI_NHOM[i % 3];
+            if (!donVi.isEmpty()) sb.append(' ').append(donVi);
+            sb.append(" tỷ".repeat(i / 3));
         }
         return Character.toUpperCase(sb.charAt(0)) + sb.substring(1) + " đồng";
     }

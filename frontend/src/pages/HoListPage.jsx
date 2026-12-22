@@ -1,11 +1,11 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { PhanTrang, useDanhSach } from '../PhanTrang.jsx';
-import { apiFetch } from '../api.js';
+import { apiDownload, apiFetch } from '../api.js';
 
 const EMPTY = { maHo: '', canHoId: '', nguoiDaiDien: '', soDienThoai: '' };
 
-export default function HoListPage({ coQuyenSua, liveTick }) {
+export default function HoListPage({ coQuyenSua, coQuyenXuat, liveTick }) {
   const [kieu, setKieu] = useState('CHUA');
   const [query, setQuery] = useState('');
   const [q, setQ] = useState('');
@@ -23,6 +23,15 @@ export default function HoListPage({ coQuyenSua, liveTick }) {
     setQuery('?' + new URLSearchParams({ q: q.trim(), kieu }));
     data.changePage(0);
   }
+
+  const xuat = async () => {
+    setErr('');
+    try {
+      await apiDownload('/api/ho/xuat' + query, 'danh-sach-ho.xlsx');
+    } catch (e) {
+      setErr(e.message);
+    }
+  };
 
   const submit = async (e) => {
     e.preventDefault();
@@ -65,6 +74,7 @@ export default function HoListPage({ coQuyenSua, liveTick }) {
             style={{ padding: '7px 10px', borderRadius: 6, border: '1px solid #cbd5e1', minWidth: 250 }}
           />
           <button type="submit" className="secondary">Tìm</button>
+          {coQuyenXuat && <button type="button" onClick={xuat}>Xuất Excel (.xlsx)</button>}
         </form>
       </div>
 
@@ -125,7 +135,7 @@ export default function HoListPage({ coQuyenSua, liveTick }) {
           <tbody>
             {list.map((h) => (
               <tr key={h.id}>
-                <td><strong>{h.maHo}</strong></td>
+                <td><strong>{h.maHo}</strong>{h.ngayDong && <> <span className="badge">Đã đóng</span></>}</td>
                 <td>{h.maCanHo}</td>
                 <td>{h.dienTich} m²</td>
                 <td>{h.nguoiDaiDien}</td>

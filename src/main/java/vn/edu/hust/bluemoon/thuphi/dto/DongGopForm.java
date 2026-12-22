@@ -1,5 +1,6 @@
 package vn.edu.hust.bluemoon.thuphi.dto;
 
+import jakarta.validation.constraints.NotBlank;
 import vn.edu.hust.bluemoon.chung.rangbuoc.ToiDaTrim;
 import vn.edu.hust.bluemoon.thuphi.entity.DongGop;
 
@@ -9,6 +10,7 @@ public class DongGopForm {
     private Long hoId;
     /** Sinh khi mở form; gửi lại cùng mã này nghĩa là lưu lại cùng một lần đóng góp. */
     @ToiDaTrim(entity = DongGop.class, field = "maPhien", tenHienThi = "Mã phiên")
+    @NotBlank(message = "Phiên giao dịch không hợp lệ")
     private String maPhien;
     private String soTien;
 

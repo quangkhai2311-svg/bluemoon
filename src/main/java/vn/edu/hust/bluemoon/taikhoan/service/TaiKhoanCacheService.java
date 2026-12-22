@@ -1,14 +1,15 @@
 package vn.edu.hust.bluemoon.taikhoan.service;
 
-
 import java.util.List;
 import java.util.Optional;
 import org.springframework.cache.annotation.Cacheable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import vn.edu.hust.bluemoon.cauhinh.cache.CacheConfig;
-import vn.edu.hust.bluemoon.cauhinh.db.DocHeThong;
+import vn.edu.hust.bluemoon.taikhoan.entity.TaiKhoan;
+import vn.edu.hust.bluemoon.cauhinh.db.DbGateway;
+import vn.edu.hust.bluemoon.cauhinh.baomat.NguonXacThuc;
 import vn.edu.hust.bluemoon.cauhinh.baomat.QuyenChuoi;
+import vn.edu.hust.bluemoon.cauhinh.db.DocHeThong;
 import vn.edu.hust.bluemoon.taikhoan.entity.VaiTro;
 import vn.edu.hust.bluemoon.taikhoan.entity.VaiTroEntity;
 import vn.edu.hust.bluemoon.taikhoan.repo.TaiKhoanRepository;
@@ -19,23 +20,26 @@ import vn.edu.hust.bluemoon.taikhoan.repo.VaiTroRepository;
  * Việc xóa cache khi dữ liệu đổi do TuDongXoaCacheAspect tự động xử lý sau COMMIT — tầng Service không cần gọi thủ công.
  */
 @Service
-public class TaiKhoanCacheService {
+public class TaiKhoanCacheService implements NguonXacThuc {
 
     private final TaiKhoanRepository taiKhoanRepo;
     private final VaiTroRepository vaiTroRepo;
+    private final DbGateway db;
 
-    public TaiKhoanCacheService(TaiKhoanRepository taiKhoanRepo, VaiTroRepository vaiTroRepo) {
+    public TaiKhoanCacheService(TaiKhoanRepository taiKhoanRepo, VaiTroRepository vaiTroRepo, DbGateway db) {
         this.taiKhoanRepo = taiKhoanRepo;
         this.vaiTroRepo = vaiTroRepo;
+        this.db = db;
     }
 
+    @Override
     @DocHeThong
     @Transactional(readOnly = true)
-    @Cacheable(cacheNames = CacheConfig.TAI_KHOAN_AUTH, key = "#tenDangNhap.toLowerCase()", sync = true)
+    @Cacheable(cacheNames = CacheXacThuc.TEN, key = "#tenDangNhap.toLowerCase()", sync = true)
     public Optional<ThongTinXacThuc> lay(String tenDangNhap) {
-        return taiKhoanRepo.findByTenDangNhapIgnoreCase(tenDangNhap).map(tk -> {
-            VaiTroEntity vt = vaiTroRepo.findByMaVaiTroIgnoreCase(tk.getMaVaiTro()).orElse(null);
-            String tenVt = vt != null ? vt.getTenVaiTro() : (tk.getVaiTro() != null ? tk.getVaiTro().getTen() : tk.getMaVaiTro());
+        return db.docHeThong(TaiKhoan.class, () -> taiKhoanRepo.findByTenDangNhapIgnoreCase(tenDangNhap)).map(tk -> {
+            VaiTroEntity vt = db.docHeThong(VaiTroEntity.class, () -> vaiTroRepo.findByMaVaiTroIgnoreCase(tk.getMaVaiTro())).orElse(null);
+            String tenVt = vt != null ? vt.getTenVaiTro() : tk.getMaVaiTro();
             // Quản trị tối cao (QUAN_TRI) luôn luôn có toàn quyền *:rwe
             boolean laQuanTri = VaiTro.QUAN_TRI.name().equalsIgnoreCase(tk.getMaVaiTro());
             String quyenChuoi = laQuanTri ? QuyenChuoi.TOAN_QUYEN : (vt != null ? vt.getQuyenChuoi() : "");
@@ -49,7 +53,7 @@ public class TaiKhoanCacheService {
     }
 
     public record ThongTinXacThuc(Long id, String tenDangNhap, String hoTen, String vaiTro,
-                                  String tenVaiTro, String quyenChuoi, boolean hoatDong, long phienBan,
-                                  List<String> quyen) implements java.io.Serializable {
+                           String tenVaiTro, String quyenChuoi, boolean hoatDong, long phienBan,
+                           List<String> quyen) implements NguonXacThuc.Phien, java.io.Serializable {
     }
 }

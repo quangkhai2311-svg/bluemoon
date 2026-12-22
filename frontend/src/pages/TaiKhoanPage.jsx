@@ -12,6 +12,7 @@ export default function TaiKhoanPage({ currentUser, coQuyenVaiTro, liveTick }) {
   const [form, setForm] = useState(EMPTY);
   const [vtForm, setVtForm] = useState(EMPTY_VT);
   const [suaVtId, setSuaVtId] = useState(null);
+  const [capLai, setCapLai] = useState(null);
   const [msg, setMsg] = useState('');
   const [err, setErr] = useState('');
   const [fieldErr, setFieldErr] = useState({});
@@ -97,6 +98,21 @@ export default function TaiKhoanPage({ currentUser, coQuyenVaiTro, liveTick }) {
     }
   };
 
+  const luuMatKhau = async (e) => {
+    e.preventDefault();
+    setMsg('');
+    setErr('');
+    setFieldErr({});
+    try {
+      await apiFetch(`/api/tai-khoan/${capLai.id}/mat-khau`, { method: 'POST', body: JSON.stringify({ matKhauMoi: capLai.matKhauMoi }) });
+      setMsg(`Đã cấp lại mật khẩu cho ${capLai.tenDangNhap}. Hãy nhắc người này đổi lại ở trang Cá nhân`);
+      setCapLai(null);
+    } catch (e2) {
+      setErr(e2.message);
+      setFieldErr(e2.loi || {});
+    }
+  };
+
   const submitVaiTro = async (e) => {
     e.preventDefault();
     setMsg('');
@@ -106,7 +122,7 @@ export default function TaiKhoanPage({ currentUser, coQuyenVaiTro, liveTick }) {
       if (suaVtId) {
         await apiFetch(`/api/vai-tro/${suaVtId}`, {
           method: 'PUT',
-          body: JSON.stringify({ tenVaiTro: vtForm.tenVaiTro, quyenChuoi: vtForm.quyenChuoi }),
+          body: JSON.stringify({ tenVaiTro: vtForm.tenVaiTro, quyenChuoi: vtForm.quyenChuoi, phienBan: vtForm.phienBan }),
         });
         setMsg(`Đã cập nhật vai trò ${vtForm.maVaiTro}`);
       } else {
@@ -170,6 +186,20 @@ export default function TaiKhoanPage({ currentUser, coQuyenVaiTro, liveTick }) {
 
       <div className="card">
         <h2>Danh sách tài khoản ({list.length})</h2>
+        {capLai && (
+          <form onSubmit={luuMatKhau} style={{ marginBottom: 16 }}>
+            <div className="field" style={{ maxWidth: 360 }}>
+              <label htmlFor="mat-khau-moi">Mật khẩu mới cho {capLai.tenDangNhap} (8–64 ký tự) *</label>
+              <input id="mat-khau-moi" type="password" autoComplete="new-password" value={capLai.matKhauMoi}
+                     onChange={(e) => setCapLai({ ...capLai, matKhauMoi: e.target.value })} />
+              {fieldErr.matKhauMoi && <span className="err">{fieldErr.matKhauMoi}</span>}
+            </div>
+            <div className="actions">
+              <button type="submit">Lưu mật khẩu mới</button>
+              <button type="button" className="secondary" onClick={() => setCapLai(null)}>Bỏ qua</button>
+            </div>
+          </form>
+        )}
         <table>
           <thead>
             <tr>
@@ -204,12 +234,15 @@ export default function TaiKhoanPage({ currentUser, coQuyenVaiTro, liveTick }) {
                 </td>
                 <td>
                   {tk.tenDangNhap !== currentUser && tk.tenDangNhap !== 'admin' && (
-                    <button
+                    <><button type="button" className="secondary sm"
+                              onClick={() => { setFieldErr({}); setCapLai({ id: tk.id, tenDangNhap: tk.tenDangNhap, matKhauMoi: '' }); }}>
+                      Cấp lại mật khẩu
+                    </button>{' '}<button
                       className={tk.hoatDong ? 'danger sm' : 'secondary sm'}
                       onClick={() => toggleKhoa(tk)}
                     >
                       {tk.hoatDong ? 'Khóa' : 'Mở khóa'}
-                    </button>
+                    </button></>
                   )}
                 </td>
               </tr>
@@ -280,7 +313,7 @@ export default function TaiKhoanPage({ currentUser, coQuyenVaiTro, liveTick }) {
                         className="secondary sm"
                         onClick={() => {
                           setSuaVtId(vt.id);
-                          setVtForm({ maVaiTro: vt.maVaiTro, tenVaiTro: vt.tenVaiTro, quyenChuoi: vt.quyenChuoi });
+                          setVtForm({ maVaiTro: vt.maVaiTro, tenVaiTro: vt.tenVaiTro, quyenChuoi: vt.quyenChuoi, phienBan: vt.phienBan });
                         }}
                       >
                         Sửa quyền

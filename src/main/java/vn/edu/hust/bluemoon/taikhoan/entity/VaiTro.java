@@ -6,19 +6,5 @@ package vn.edu.hust.bluemoon.taikhoan.entity;
  * QUAN_TRI là quản trị tối cao, luôn giữ toàn quyền {@code "*:rwe"}.
  */
 public enum VaiTro {
-    QUAN_TRI("Quản trị viên"),
-    CAN_BO_CU_DAN("Cán bộ cư dân"),
-    CAN_BO_THU_PHI("Cán bộ thu phí"),
-    THU_QUY("Thủ quỹ"),
-    CHI_XEM("Chỉ xem");
-
-    private final String ten;
-
-    VaiTro(String ten) {
-        this.ten = ten;
-    }
-
-    public String getTen() {
-        return ten;
-    }
+    QUAN_TRI, CAN_BO_CU_DAN, CAN_BO_THU_PHI, THU_QUY, CHI_XEM
 }

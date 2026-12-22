@@ -1,8 +1,5 @@
 package vn.edu.hust.bluemoon.cauhinh.db;
 
-import vn.edu.hust.bluemoon.chung.BangEntity;
-import vn.edu.hust.bluemoon.chung.ThucThe;
-
 import jakarta.persistence.LockModeType;
 import java.lang.reflect.Method;
 import java.util.Locale;
@@ -21,10 +18,9 @@ import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.Repository;
 import org.springframework.security.access.AccessDeniedException;
-import org.springframework.security.authentication.AnonymousAuthenticationToken;
-import org.springframework.security.core.Authentication;
-import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
+import vn.edu.hust.bluemoon.chung.BangEntity;
+import vn.edu.hust.bluemoon.chung.ThucThe;
 
 /**
  * Hàng rào chống đi lách & kiểm chứng đọc/ghi (Anti-Bypass + Read/Write Guard) trên tầng Repository:
@@ -45,6 +41,10 @@ public class BaoVeTruyCapDbAspect {
     private final Map<Method, Boolean> boNhoLaGhi = new ConcurrentHashMap<>();
     private final Map<Class<?>, String> boNhoBang = new ConcurrentHashMap<>();
 
+    static boolean dangDocHeThong() {
+        return DOC_HE_THONG.get() > 0;
+    }
+
     @Around("@annotation(vn.edu.hust.bluemoon.cauhinh.db.DocHeThong)")
     public Object choPhepDocHeThong(ProceedingJoinPoint pjp) throws Throwable {
         DOC_HE_THONG.set(DOC_HE_THONG.get() + 1);
@@ -57,25 +57,23 @@ public class BaoVeTruyCapDbAspect {
         }
     }
 
-    @Before("execution(* vn.edu.hust.bluemoon..*Repository+.*(..))")
+    @Before("execution(* vn.edu.hust.bluemoon..*Repository+.*(..)) || @within(vn.edu.hust.bluemoon.cauhinh.db.BangJdbc)")
     public void chanGoiLachVaSaiMucQuyen(JoinPoint jp) {
-        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
-        if (auth == null || !auth.isAuthenticated() || auth instanceof AnonymousAuthenticationToken) {
-            return; // Khởi tạo hệ thống / bước đăng nhập chưa có phiên
+        // JDBC không có metadata truy vấn JPA. Luôn yêu cầu phạm vi ghi, kể cả khi khởi tạo.
+        BangJdbc jdbc = AnnotatedElementUtils.findMergedAnnotation(jp.getTarget().getClass(), BangJdbc.class);
+        if (jdbc != null) {
+            if (!DbGateway.daDuyetCho(BangEntity.tenBang(jdbc.value()), true)) {
+                throw new AccessDeniedException("Thao tác JDBC phải qua DbGateway đúng bảng và mức ghi");
+            }
+            return;
         }
-
         String bang = timBang(jp);
-        if (bang == null) return;
+        if (bang == null) throw new AccessDeniedException("Không xác định được bảng của Repository");
 
         boolean laGhi = xacDinhLaGhi(jp);
 
         // Đi đúng qua DbGateway cho đúng bảng VÀ đúng mức đọc/ghi -> cho qua O(1), không kiểm tra lặp lại
         if (DbGateway.daDuyetCho(bang, laGhi)) {
-            return;
-        }
-
-        // Luồng hạ tầng nội bộ được đánh dấu @DocHeThong (chỉ cho phép ĐỌC, tuyệt đối không cho GHI)
-        if (!laGhi && DOC_HE_THONG.get() > 0) {
             return;
         }
 

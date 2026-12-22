@@ -1,12 +1,17 @@
 package vn.edu.hust.bluemoon;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.contains;
+import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.mockingDetails;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
+import java.sql.SQLException;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
@@ -19,18 +24,22 @@ import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.dao.CannotAcquireLockException;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.MockMvc;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
+import vn.edu.hust.bluemoon.thuphi.entity.KhoanPhaiThu;
+import vn.edu.hust.bluemoon.cauhinh.db.DbGateway;
 import vn.edu.hust.bluemoon.thuphi.dto.DongGopForm;
 import vn.edu.hust.bluemoon.thuphi.dto.DotDongGopForm;
-import vn.edu.hust.bluemoon.thuphi.dto.MaGiaoDich;
+import vn.edu.hust.bluemoon.chung.MaGiaoDich;
 import vn.edu.hust.bluemoon.thuphi.dto.NopTienForm;
 import vn.edu.hust.bluemoon.thuphi.entity.CachTinh;
 import vn.edu.hust.bluemoon.thuphi.entity.LoaiKhoanThu;
+import vn.edu.hust.bluemoon.thuphi.repo.KhoanPhaiThuRepository;
 
 /** Qua JWT + MockMvc, mỗi yêu cầu có giao dịch riêng để kiểm tra cả commit và rollback. */
 @SpringBootTest(properties = "spring.datasource.url=jdbc:h2:mem:hoi-quy-phi;MODE=MySQL;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1")
@@ -38,7 +47,9 @@ import vn.edu.hust.bluemoon.thuphi.entity.LoaiKhoanThu;
 class HoiQuyThuPhiTest {
     @Autowired MockMvc mvc;
     @Autowired ObjectMapper json;
+    @Autowired DbGateway dbGateway;
     @MockitoSpyBean JdbcTemplate jdbc;
+    @MockitoSpyBean KhoanPhaiThuRepository phaiThu;
     String bearer;
 
     @BeforeEach
@@ -67,10 +78,10 @@ class HoiQuyThuPhiTest {
         var ho = new ArrayList<Object[]>();
         for (int i = 1; i <= n; i++) {
             can.add(new Object[]{i, "A" + i, 1, 80});
-            ho.add(new Object[]{i, "H%04d".formatted(i), i, "Chủ hộ " + i, LocalDate.now()});
+            ho.add(new Object[]{i, "H%04d".formatted(i), i, i, "Chủ hộ " + i, LocalDate.now()});
         }
         jdbc.batchUpdate("insert into can_ho (id,ma_can_ho,tang,dien_tich) values (?,?,?,?)", can);
-        jdbc.batchUpdate("insert into ho (id,ma_ho,can_ho_id,nguoi_dai_dien,ngay_lap) values (?,?,?,?,?)", ho);
+        jdbc.batchUpdate("insert into ho (id,ma_ho,can_ho_id,can_ho_dang_o_id,nguoi_dai_dien,ngay_lap) values (?,?,?,?,?,?)", ho);
     }
 
     String taoPhi(String gia) throws Exception {
@@ -122,6 +133,11 @@ class HoiQuyThuPhiTest {
         long phieu = gui("/nop-tien", f, 201).get("lanNop").get("id").asLong();
         f.setSoTien("100000");
         assertThat(gui("/nop-tien", f, 201).get("ghiTrung").asBoolean()).isTrue();
+        f.setHinhThuc("KHONG_HOP_LE");
+        assertThat(gui("/nop-tien", f, 400).get("loi").has("hinhThuc")).isTrue();
+        f.setHinhThuc("CHUYEN_KHOAN");
+        gui("/nop-tien", f, 409);
+        f.setHinhThuc("TIEN_MAT");
         f.setSoTien("200000");
         gui("/nop-tien", f, 409);
         f.setSoTien("100000");
@@ -133,6 +149,21 @@ class HoiQuyThuPhiTest {
         var xn = gui("/xac-nhan/nop-tien/" + phieu, null, 200);
         assertThat(xn.get("chuHo").asText()).isEqualTo("Chủ hộ 1");
         assertThat(xn.get("maGiaoDich").asText()).isEqualTo(MaGiaoDich.nopTien(phieu));
+    }
+
+    @Test
+    void thongBaoPhiDocDuocTongVuotTranTungKhoan() throws Exception {
+        taoHo(1);
+        jdbc.update("update can_ho set dien_tich=999999 where id=1");
+        var thang = ThuPhiTest.thang(12, 2026);
+        gui(taoPhi("600000000"), thang, 201);
+        var phi = ThuPhiTest.khoanThu("PHI2", LoaiKhoanThu.BAT_BUOC, CachTinh.THEO_DIEN_TICH, "600000000");
+        long id = gui("/khoan-thu", phi, 201).get("id").asLong();
+        gui("/khoan-thu/" + id + "/ky", thang, 201);
+        var tb = gui("/thong-bao-phi/ho/1?thang=12&nam=2026", null, 200);
+        assertThat(tb.get("tongConThieu").asLong()).isEqualTo(1_199_998_800_000_000L);
+        assertThat(tb.get("tongConThieuBangChu").asText()).isEqualTo(
+                "Một triệu tỷ một trăm chín mươi chín nghìn tỷ chín trăm chín mươi tám tỷ tám trăm triệu đồng");
     }
 
     @Test
@@ -175,6 +206,11 @@ class HoiQuyThuPhiTest {
         f.setSoTien("90000");
         long phieu = gui("/dong-gop", f, 201).get("dongGop").get("id").asLong();
         assertThat(gui("/dong-gop", f, 201).get("ghiTrung").asBoolean()).isTrue();
+        f.setHinhThuc("KHONG_HOP_LE");
+        assertThat(gui("/dong-gop", f, 400).get("loi").has("hinhThuc")).isTrue();
+        f.setHinhThuc("CHUYEN_KHOAN");
+        gui("/dong-gop", f, 409);
+        f.setHinhThuc("TIEN_MAT");
         f.setHoId(2L);
         gui("/dong-gop", f, 409);
         f.setHoId(1L);
@@ -185,5 +221,80 @@ class HoiQuyThuPhiTest {
         var xn = gui("/xac-nhan/dong-gop/" + phieu, null, 200);
         assertThat(xn.get("chuHo").asText()).isEqualTo("Chủ hộ 1");
         assertThat(xn.get("maGiaoDich").asText()).isEqualTo(MaGiaoDich.dongGop(phieu));
+    }
+
+    private void taoCongNoNhieuLo() throws Exception {
+        taoHo(201);
+        var thang = ThuPhiTest.thang(12, 2026);
+        gui(taoPhi("7000"), thang, 201);
+        for (String ma : List.of("PHI2", "PHI3")) {
+            var phi = ThuPhiTest.khoanThu(ma, LoaiKhoanThu.BAT_BUOC, CachTinh.THEO_HO, "20000");
+            long id = gui("/khoan-thu", phi, 201).get("id").asLong();
+            gui("/khoan-thu/" + id + "/ky", thang, 201);
+        }
+    }
+
+    @Test
+    void deadlockLoThuHaiKhongPhatLaiCacDongExcelDaGhi() throws Exception {
+        taoCongNoNhieuLo();
+        var soLan = new AtomicInteger();
+        // Repo chỉ nhận lời gọi trong phạm vi DbGateway, kể cả lời gọi để đặt giả lập.
+        dbGateway.doc(KhoanPhaiThu.class, () -> doAnswer(inv -> {
+            if (soLan.incrementAndGet() == 2) {
+                throw new CannotAcquireLockException("giả lập", new SQLException("deadlock", "40001", 1213));
+            }
+            return mockingDetails(inv.getMock()).getMockCreationSettings().getDefaultAnswer().answer(inv);
+        }).when(phaiThu).loConThieu(anyInt(), anyInt(), any(), any(), any(), any(), any()));
+
+        var loi = gui("/cong-no/xuat?thang=12&nam=2026", null, 409);
+        assertThat(loi.get("thongBao").asText()).isNotBlank();
+        assertThat(soLan.get()).isEqualTo(2);
+        // Người dùng tải lại bằng yêu cầu mới, tệp phải đủ đúng 603 dòng dữ liệu.
+        kiemTraTepCongNo();
+    }
+
+    @Test
+    void xuatCongNoQuaNhieuLoKhongMatKhoanCungHo() throws Exception {
+        taoCongNoNhieuLo();
+        kiemTraTepCongNo();
+    }
+
+    private void kiemTraTepCongNo() throws Exception {
+        var file = mvc.perform(get("/api/cong-no/xuat?thang=12&nam=2026").header("Authorization", bearer))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsByteArray();
+        var dong = DocExcel.doc(file);
+        assertThat(dong).hasSize(605);
+        for (int i = 0; i < 603; i++) {
+            assertThat(dong.get(i + 1).getFirst()).isEqualTo("H%04d".formatted(i / 3 + 1));
+        }
+        assertThat(new java.math.BigDecimal(dong.getLast().get(9))).isEqualByComparingTo("120600000");
+    }
+
+    @Test
+    void xuatDongGopNhieuLoCungThoiDiemKhongTrungKhongSot() throws Exception {
+        taoHo(1);
+        var kt = ThuPhiTest.khoanThu("QUY", LoaiKhoanThu.TU_NGUYEN, null, null);
+        long id = gui("/khoan-thu", kt, 201).get("id").asLong();
+        var dot = new DotDongGopForm();
+        dot.setNgayBatDau(LocalDate.now().minusDays(1).toString());
+        dot.setNgayKetThuc(LocalDate.now().plusDays(1).toString());
+        dot.setTenDot("Quỹ thử nghiệm");
+        long dotId = gui("/khoan-thu/" + id + "/dot", dot, 201).get("id").asLong();
+        var ds = new ArrayList<Object[]>();
+        for (int i = 1; i <= 401; i++) {
+            ds.add(new Object[]{"xuat-" + i, dotId, "Người " + i,
+                    LocalDate.now().minusDays(i == 401 ? 1 : 0).atStartOfDay(), i == 201 ? "DA_HUY" : "HOP_LE"});
+        }
+        jdbc.batchUpdate("""
+                insert into dong_gop (ma_phien, dot_dong_gop_id, ho_id, so_tien, nguoi_thu, nguoi_dong, thoi_diem, trang_thai)
+                values (?, ?, 1, 1000, 'admin', ?, ?, ?)
+                """, ds);
+        var res = mvc.perform(get("/api/dong-gop/dot/" + dotId + "/xuat").header("Authorization", bearer))
+                .andExpect(status().isOk()).andReturn().getResponse();
+        var dong = DocExcel.doc(res.getContentAsByteArray());
+        assertThat(dong).hasSize(403);
+        for (int i = 1; i <= 400; i++) assertThat(dong.get(i).get(5)).isEqualTo("Người " + (401 - i));
+        assertThat(dong.get(401).get(5)).isEqualTo("Người 401");
+        assertThat(new java.math.BigDecimal(dong.getLast().get(7))).isEqualByComparingTo("400000");
     }
 }

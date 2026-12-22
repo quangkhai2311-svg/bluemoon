@@ -101,6 +101,8 @@ export default function TraCuuPage({ coQuyenXuat, liveTick }) {
               <th>Họ tên</th>
               <th>Ngày sinh</th>
               <th>Giới tính</th>
+              {coQuyenXuat && <th>Số CCCD</th>}
+              <th>Quan hệ chủ hộ</th>
               <th>Hộ / Căn hộ</th>
               <th>Loại cư trú</th>
               <th>Thời hạn / Địa điểm</th>
@@ -113,13 +115,15 @@ export default function TraCuuPage({ coQuyenXuat, liveTick }) {
                 <td>{n.hoTen}</td>
                 <td>{n.ngaySinh}</td>
                 <td>{n.tenGioiTinh || '—'}</td>
+                {coQuyenXuat && <td>{n.soCccd || '—'}</td>}
+                <td>{n.quanHeChuHo || '—'}</td>
                 <td><Link to={`/ho/${n.hoId}`}>{n.maHo}</Link> ({n.maCanHo})</td>
                 <td><span className="badge">{n.tenLoai}</span></td>
                 <td>{[n.thoiHan, n.diaDiem].filter(Boolean).join(' · ') || '—'}</td>
               </tr>
             ))}
             {list.length === 0 && (
-              <tr><td colSpan={7} style={{ color: '#64748b' }}>Không tìm thấy nhân khẩu nào khớp tiêu chí.</td></tr>
+              <tr><td colSpan={coQuyenXuat ? 9 : 8} style={{ color: '#64748b' }}>Không tìm thấy nhân khẩu nào khớp tiêu chí.</td></tr>
             )}
           </tbody>
         </table>

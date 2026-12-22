@@ -7,7 +7,9 @@ import vn.edu.hust.bluemoon.chung.ThucThe;
 
 @Entity
 @Table(name = "ho",
-        uniqueConstraints = @UniqueConstraint(name = "uk_ho_can_ho", columnNames = "can_ho_id"),
+        uniqueConstraints = {
+                @UniqueConstraint(name = "uk_ho_can_ho_dang_o", columnNames = "can_ho_dang_o_id"),
+                @UniqueConstraint(name = "uk_ho_chu_ho", columnNames = "chu_ho_id")},
         indexes = @Index(name = "ix_ho_nguoi_dai_dien", columnList = "nguoi_dai_dien"))
 public class Ho implements ThucThe {
 
@@ -22,6 +24,16 @@ public class Ho implements ThucThe {
     @JoinColumn(name = "can_ho_id", nullable = false)
     private CanHo canHo;
 
+    /** Căn hộ đang chiếm, null khi hộ đã đóng; UNIQUE trên cột này bảo đảm mỗi căn một hộ đang ở. */
+    @Column(name = "can_ho_dang_o_id")
+    private Long canHoDangOId;
+
+    /** Nhân khẩu đứng chủ hộ; null khi hộ vừa lập, chưa có nhân khẩu. */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "chu_ho_id")
+    private NhanKhau chuHo;
+
+    /** Tên để hiện và tìm kiếm. Đã gắn {@link #chuHo} thì luôn là họ tên của người đó. */
     @Column(name = "nguoi_dai_dien", nullable = false, length = 100)
     private String nguoiDaiDien;
 
@@ -30,6 +42,9 @@ public class Ho implements ThucThe {
 
     @Column(name = "ngay_lap", nullable = false)
     private LocalDate ngayLap;
+
+    @Column(name = "ngay_dong")
+    private LocalDate ngayDong;
 
     @Version
     @Column(name = "phien_ban", nullable = false, columnDefinition = "bigint default 0")
@@ -41,6 +56,7 @@ public class Ho implements ThucThe {
     public Ho(String maHo, CanHo canHo, String nguoiDaiDien, String soDienThoai, LocalDate ngayLap) {
         this.maHo = maHo;
         this.canHo = canHo;
+        this.canHoDangOId = canHo.getId();
         this.nguoiDaiDien = nguoiDaiDien;
         this.soDienThoai = soDienThoai;
         this.ngayLap = ngayLap;
@@ -53,6 +69,24 @@ public class Ho implements ThucThe {
     public String getSoDienThoai() { return soDienThoai; }
     public LocalDate getNgayLap() { return ngayLap; }
     public Long getPhienBan() { return phienBan; }
+    public LocalDate getNgayDong() { return ngayDong; }
+    public Long getChuHoId() { return chuHo == null ? null : chuHo.getId(); }
+
+    public void doiChuHo(NhanKhau chuHoMoi) {
+        this.chuHo = chuHoMoi;
+        this.nguoiDaiDien = chuHoMoi.getHoTen();
+    }
+
+    /** Người cuối cùng (cũng là chủ hộ) rời đi: giữ tên để còn liên hệ thu nợ. */
+    public void boChuHo() {
+        this.chuHo = null;
+    }
+
+    public void dong(LocalDate ngay) {
+        this.ngayDong = ngay;
+        this.canHoDangOId = null;
+        this.chuHo = null;
+    }
 
     /** US-003: mã hộ và căn hộ không sửa vì các kỳ thu đã lập tham chiếu tới. */
     public void capNhat(String nguoiDaiDien, String soDienThoai) {

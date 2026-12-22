@@ -1,10 +1,9 @@
 package vn.edu.hust.bluemoon.thuphi.entity;
 
-
 import jakarta.persistence.*;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
-import vn.edu.hust.bluemoon.thuphi.dto.MaGiaoDich;
+import vn.edu.hust.bluemoon.chung.MaGiaoDich;
 import vn.edu.hust.bluemoon.chung.ThucThe;
 
 /**
@@ -91,6 +90,16 @@ public class LanNop implements ThucThe {
         this.ghiChu = ghiChu;
         this.hinhThuc = hinhThuc == null ? HinhThucThanhToan.TIEN_MAT : hinhThuc;
         this.trangThai = TrangThaiGiaoDich.HOP_LE;
+    }
+
+    /**
+     * Phiếu thay thế khi điều chỉnh: giữ ngày thu, người thu, người nộp và chủ hộ của phiếu gốc, vì tiền đã thu từ lúc đó.
+     * Nhờ vậy doanh thu không bị chuyển sang tháng sửa phiếu. Ai sửa, sửa lúc nào nằm ở phần hủy của phiếu gốc.
+     */
+    public LanNop thayThe(String maPhien, BigDecimal soTienMoi, HinhThucThanhToan hinhThucMoi, String ghiChuMoi) {
+        LanNop moi = new LanNop(maPhien, khoanPhaiThu, soTienMoi, nguoiNop, nguoiThu, thoiDiem, ghiChuMoi, tenNguoiThu, hinhThucMoi);
+        moi.chuHoLucThu = chuHoLucThu;
+        return moi;
     }
 
     public Long getId() { return id; }

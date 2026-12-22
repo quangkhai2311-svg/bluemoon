@@ -60,7 +60,7 @@ public class KyThu implements ThucThe {
         this.khoanThu = khoanThu;
         this.nam = nam;
         this.thang = thang;
-        this.donGia = khoanThu.getDonGia();
+        this.donGia = khoanThu.donGiaTai(LocalDate.of(nam, thang, 1));
         this.cachTinh = khoanThu.getCachTinh();
         this.hanNop = hanNop;
         this.nguoiLap = nguoiLap;

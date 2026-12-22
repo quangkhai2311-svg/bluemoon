@@ -1,10 +1,14 @@
 package vn.edu.hust.bluemoon.taikhoan.dto;
 
+import jakarta.validation.constraints.NotBlank;
 
 public class DoiMatKhauForm {
 
+    @NotBlank(message = "Chưa nhập mật khẩu hiện tại")
     private String matKhauCu;
+    @NotBlank(message = "Chưa nhập mật khẩu mới")
     private String matKhauMoi;
+    @NotBlank(message = "Chưa nhập lại mật khẩu mới")
     private String nhapLai;
 
     public String getMatKhauCu() { return matKhauCu; }

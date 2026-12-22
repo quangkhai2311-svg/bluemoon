@@ -1,17 +1,22 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { apiDownload, apiFetch, formatTien } from '../api.js';
 import { useTrangBaoCao } from '../PhanTrang.jsx';
+import { thuocTinhNutSuaHuy } from '../quyenPhieu.js';
+import DonGiaKhoanThu from './DonGiaKhoanThu.jsx';
 
 const EMPTY_KT = { maKhoanThu: '', tenKhoanThu: '', loai: 'BAT_BUOC', cachTinh: 'THEO_DIEN_TICH', donGia: '', ghiChu: '' };
 
-export default function KhoanThuPage({ coQuyenSua, liveTick }) {
+export default function KhoanThuPage({ coQuyenSua, coQuyenPhaiThu, coQuyenDongGop, liveTick }) {
   const [list, setList] = useState([]);
   const [selected, setSelected] = useState(null);
   const [detail, setDetail] = useState(null);
   const [ktForm, setKtForm] = useState(EMPTY_KT);
   const now = new Date();
   const [kyForm, setKyForm] = useState({ thang: now.getMonth() + 1, nam: now.getFullYear(), hanNop: '' });
+  const [xemTruoc, setXemTruoc] = useState(null);
+  const [dieuChinh, setDieuChinh] = useState(null);
   const [dotForm, setDotForm] = useState({ tenDot: '', ngayBatDau: '', ngayKetThuc: '' });
+  const [dotDangXem, setDotDangXem] = useState(null);
   const [dotDetail, setDotDetail] = useState(null);
   const [msg, setMsg] = useState('');
   const [err, setErr] = useState('');
@@ -37,12 +42,17 @@ export default function KhoanThuPage({ coQuyenSua, liveTick }) {
     if (selection.current?.id !== id) {
       selection.current = { id };
       setSelected(null);
+      setDotDangXem(null);
+      setDotDetail(null);
+      setXemTruoc(null);
+      setDieuChinh(null);
       load(null);
     }
     setDetail({ id });
   }
 
   function loadKy(id) {
+    setDieuChinh(null);
     load(`/api/ky-thu/${id}`);
   }
 
@@ -93,6 +103,7 @@ export default function KhoanThuPage({ coQuyenSua, liveTick }) {
       });
       if (selection.current !== source) return;
       setMsg(`Kỳ ${kq.kyThu.thang}/${kq.kyThu.nam}: lập mới ${kq.lapMoi}, giữ nguyên ${kq.giuNguyen}, chưa lập được ${kq.chuaLapDuoc}`);
+      setXemTruoc(null);
       loadDetail(selected.khoanThu.id);
       loadKy(kq.kyThu.id);
     } catch (e2) {
@@ -117,6 +128,58 @@ export default function KhoanThuPage({ coQuyenSua, liveTick }) {
     }
   };
 
+  const soatKy = async () => {
+    setErr('');
+    setFieldErr({});
+    setXemTruoc(null);
+    const source = selection.current;
+    try {
+      const params = new URLSearchParams({ thang: kyForm.thang, nam: kyForm.nam });
+      const kq = await apiFetch(`/api/khoan-thu/${selected.khoanThu.id}/xem-truoc?${params}`);
+      if (selection.current === source) setXemTruoc(kq);
+    } catch (e) {
+      if (selection.current !== source) return;
+      setErr(e.message);
+      setFieldErr(e.loi || {});
+    }
+  };
+
+  const huyKy = async (ky) => {
+    const lyDo = window.prompt(`Lý do hủy kỳ tháng ${ky.thang}/${ky.nam} (xóa số phải thu của mọi hộ trong kỳ):`);
+    if (!lyDo || !lyDo.trim()) return;
+    setMsg('');
+    setErr('');
+    const source = selection.current;
+    try {
+      await apiFetch(`/api/ky-thu/${ky.id}/huy`, { method: 'POST', body: JSON.stringify({ lyDo }) });
+      if (selection.current !== source) return;
+      setMsg(`Đã hủy kỳ tháng ${ky.thang}/${ky.nam}`);
+      setXemTruoc(null);
+      load(null);
+      loadDetail(selected.khoanThu.id);
+    } catch (e) {
+      if (selection.current === source) setErr(e.message);
+    }
+  };
+
+  const luuDieuChinh = async (e) => {
+    e.preventDefault();
+    setMsg('');
+    setErr('');
+    setFieldErr({});
+    try {
+      await apiFetch(`/api/phai-thu/${dieuChinh.id}/dieu-chinh`, {
+        method: 'POST', body: JSON.stringify({ soPhaiThuMoi: dieuChinh.soPhaiThuMoi, lyDo: dieuChinh.lyDo }),
+      });
+      setMsg(`Đã điều chỉnh số phải thu của hộ ${dieuChinh.maHo}`);
+      setDieuChinh(null);
+      changePage(kyPage);
+    } catch (e2) {
+      setErr(e2.message);
+      setFieldErr(e2.loi || {});
+    }
+  };
+
   const chotKy = async (kyId) => {
     setMsg('');
     setErr('');
@@ -129,14 +192,20 @@ export default function KhoanThuPage({ coQuyenSua, liveTick }) {
     }
   };
 
-  const xemDot = async (dotId) => {
+  function xemDot(id) {
     setErr('');
-    try {
-      setDotDetail(await apiFetch(`/api/dong-gop/dot/${dotId}`));
-    } catch (e) {
-      setErr(e.message);
-    }
-  };
+    setDotDetail(null);
+    setDotDangXem(id == null ? null : { id });
+  }
+
+  useEffect(() => {
+    if (!dotDangXem) return;
+    const ctrl = new AbortController();
+    apiFetch(`/api/dong-gop/dot/${dotDangXem.id}`, { signal: ctrl.signal })
+      .then(data => { if (!ctrl.signal.aborted) setDotDetail(data); })
+      .catch(e => { if (!ctrl.signal.aborted) setErr(e.message); });
+    return () => ctrl.abort();
+  }, [dotDangXem, liveTick]);
 
   const huyDongGop = async (dgId, dotId) => {
     const lyDo = window.prompt('Nhập lý do hủy phiếu đóng góp:');
@@ -146,7 +215,7 @@ export default function KhoanThuPage({ coQuyenSua, liveTick }) {
     try {
       await apiFetch(`/api/dong-gop/${dgId}/huy`, { method: 'POST', body: JSON.stringify({ lyDo }) });
       setMsg(`Đã hủy phiếu đóng góp DG-${String(dgId).padStart(6, '0')}`);
-      await xemDot(dotId);
+      setDotDangXem(current => current?.id === dotId ? { id: dotId } : current);
     } catch (e) {
       setErr(e.message);
     }
@@ -179,6 +248,8 @@ export default function KhoanThuPage({ coQuyenSua, liveTick }) {
       setFieldErr(e2.loi || {});
     }
   };
+
+  const suaDuocKy = coQuyenPhaiThu && kyDetail && !kyDetail.kyThu.daChot;
 
   return (
     <div>
@@ -256,7 +327,7 @@ export default function KhoanThuPage({ coQuyenSua, liveTick }) {
             {list.map((k) => (
               <tr key={k.id}>
                 <td><strong>{k.maKhoanThu}</strong></td>
-                <td>{k.tenKhoanThu}</td>
+                <td>{k.tenKhoanThu}{k.ngungApDung && <> <span className="badge off">Đã ngừng</span></>}</td>
                 <td><span className="badge">{k.tenLoai}</span></td>
                 <td>{k.tenCachTinh || '—'}</td>
                 <td>{k.donGia ? formatTien(k.donGia) : '—'}</td>
@@ -277,9 +348,12 @@ export default function KhoanThuPage({ coQuyenSua, liveTick }) {
             {selected.khoanThu.maKhoanThu} — {selected.khoanThu.tenKhoanThu} ({selected.khoanThu.tenLoai})
           </h2>
 
+          <DonGiaKhoanThu key={selected.khoanThu.id} chiTiet={selected} coQuyenSua={coQuyenSua}
+                          onXong={(thongBao) => { setErr(''); setMsg(thongBao); loadList(); loadDetail(selected.khoanThu.id); }} />
+
           {selected.khoanThu.loai === 'BAT_BUOC' ? (
             <>
-              {coQuyenSua && (
+              {coQuyenSua && !selected.khoanThu.ngungApDung && (
                 <form onSubmit={lapKy} style={{ marginBottom: 16 }}>
                   <div className="grid-2">
                     <div className="field">
@@ -298,8 +372,25 @@ export default function KhoanThuPage({ coQuyenSua, liveTick }) {
                     </div>
                   </div>
                   <div className="actions">
+                    <button type="button" className="secondary" onClick={soatKy}>Xem trước</button>
                     <button type="submit">Lập kỳ thu (US-009)</button>
                   </div>
+                  {xemTruoc && (
+                    <div className="alert" style={{ background: '#f1f5f9', marginTop: 12 }}>
+                      <strong>Dự kiến tháng {xemTruoc.thang}/{xemTruoc.nam}:</strong> đơn giá {formatTien(xemTruoc.donGia)},{' '}
+                      {xemTruoc.soHoLapDuoc} hộ, tổng {formatTien(xemTruoc.tongDuKien)}.
+                      {xemTruoc.kyTruoc && (
+                        <> Tháng trước: đơn giá {formatTien(xemTruoc.kyTruoc.donGia)}, tổng {formatTien(xemTruoc.kyTruoc.phaiThu)}.</>
+                      )}
+                      {xemTruoc.soHoThieuDienTich > 0 && (
+                        <div>
+                          {xemTruoc.soHoThieuDienTich} hộ chưa lập được vì căn hộ thiếu diện tích: {xemTruoc.canThieuDienTich.join(', ')}
+                          {xemTruoc.soHoThieuDienTich > xemTruoc.canThieuDienTich.length && '…'}
+                        </div>
+                      )}
+                      {xemTruoc.daLap && <div>Kỳ này đã lập rồi. Lập nữa chỉ bổ sung hộ còn thiếu, hộ đã lập giữ nguyên.</div>}
+                    </div>
+                  )}
                 </form>
               )}
               <table>
@@ -328,6 +419,7 @@ export default function KhoanThuPage({ coQuyenSua, liveTick }) {
                           <>
                             <button className="sm" onClick={() => lapLai(ky.id)}>Lập lại</button>
                             <button className="secondary sm" onClick={() => chotKy(ky.id)}>Chốt sổ</button>
+                            {coQuyenPhaiThu && <button className="danger sm" onClick={() => huyKy(ky)}>Hủy kỳ</button>}
                           </>
                         )}
                       </td>
@@ -341,7 +433,7 @@ export default function KhoanThuPage({ coQuyenSua, liveTick }) {
             </>
           ) : (
             <>
-              {coQuyenSua && (
+              {coQuyenSua && !selected.khoanThu.ngungApDung && (
                 <form onSubmit={moDot} style={{ marginBottom: 16 }}>
                   <div className="grid-2">
                     <div className="field">
@@ -395,8 +487,8 @@ export default function KhoanThuPage({ coQuyenSua, liveTick }) {
               {dotDetail && (
                 <div style={{ marginTop: 16, paddingTop: 12, borderTop: '1px solid #e2e8f0' }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
-                    <h3>Đợt: {dotDetail.dot.tenDot} — Tổng hợp lệ: {formatTien(dotDetail.tong)}</h3>
-                    <button type="button" className="secondary sm" onClick={() => setDotDetail(null)}>Đóng</button>
+                    <h3 style={{ fontSize: 15 }}>Đợt: {dotDetail.dot.tenDot} — Tổng hợp lệ: {formatTien(dotDetail.tong)}</h3>
+                    <button type="button" className="secondary sm" onClick={() => xemDot(null)}>Đóng</button>
                   </div>
                   <table>
                     <thead>
@@ -405,6 +497,7 @@ export default function KhoanThuPage({ coQuyenSua, liveTick }) {
                     <tbody>
                       {dotDetail.ds.map((dg) => {
                         const daHuy = dg.trangThai === 'DA_HUY';
+                        const nutSuaHuy = thuocTinhNutSuaHuy(dg);
                         return (
                           <tr key={dg.id} style={daHuy ? { opacity: 0.65 } : undefined}>
                             <td>{dg.thoiDiem}</td>
@@ -413,8 +506,8 @@ export default function KhoanThuPage({ coQuyenSua, liveTick }) {
                             <td>{dg.tenHinhThuc}</td>
                             <td>{daHuy ? <span className="badge off" title={dg.lyDoHuy}>Đã hủy</span> : <span className="badge ok">Hợp lệ</span>}</td>
                             <td>
-                              {!daHuy && (
-                                <button type="button" className="secondary sm" onClick={() => huyDongGop(dg.id, dotDetail.dot.id)}>
+                              {coQuyenDongGop && !daHuy && (
+                                <button type="button" className="secondary sm" {...nutSuaHuy} onClick={() => huyDongGop(dg.id, dotDetail.dot.id)}>
                                   Hủy
                                 </button>
                               )}
@@ -439,6 +532,29 @@ export default function KhoanThuPage({ coQuyenSua, liveTick }) {
           <h2>
             Bảng phải thu — {kyDetail.kyThu.tenKhoanThu} (Tháng {kyDetail.kyThu.thang}/{kyDetail.kyThu.nam})
           </h2>
+          {dieuChinh && (
+            <form onSubmit={luuDieuChinh} style={{ marginBottom: 16 }}>
+              <h3 style={{ fontSize: 15 }}>Điều chỉnh số phải thu của hộ {dieuChinh.maHo}</h3>
+              <div className="grid-2">
+                <div className="field">
+                  <label htmlFor="dc-so">Số phải thu mới (đồng) *</label>
+                  <input id="dc-so" value={dieuChinh.soPhaiThuMoi} placeholder="0 nếu miễn toàn bộ"
+                         onChange={(e) => setDieuChinh({ ...dieuChinh, soPhaiThuMoi: e.target.value })} />
+                  {fieldErr.soPhaiThuMoi && <span className="err">{fieldErr.soPhaiThuMoi}</span>}
+                </div>
+                <div className="field">
+                  <label htmlFor="dc-ly-do">Lý do *</label>
+                  <input id="dc-ly-do" value={dieuChinh.lyDo} placeholder="VD: Miễn giảm theo quyết định của BQT"
+                         onChange={(e) => setDieuChinh({ ...dieuChinh, lyDo: e.target.value })} />
+                  {fieldErr.lyDo && <span className="err">{fieldErr.lyDo}</span>}
+                </div>
+              </div>
+              <div className="actions">
+                <button type="submit">Lưu điều chỉnh</button>
+                <button type="button" className="secondary" onClick={() => setDieuChinh(null)}>Bỏ qua</button>
+              </div>
+            </form>
+          )}
           <table>
             <thead>
               <tr>
@@ -449,6 +565,7 @@ export default function KhoanThuPage({ coQuyenSua, liveTick }) {
                 <th>Đã thu</th>
                 <th>Còn thiếu</th>
                 <th>Trạng thái</th>
+                {suaDuocKy && <th>Thao tác</th>}
               </tr>
             </thead>
             <tbody>
@@ -457,7 +574,12 @@ export default function KhoanThuPage({ coQuyenSua, liveTick }) {
                   <td><strong>{p.maHo}</strong> ({p.nguoiDaiDien})</td>
                   <td>{p.maCanHo}</td>
                   <td>{p.dienTich ?? '—'}</td>
-                  <td>{formatTien(p.soPhaiThu)}</td>
+                  <td>
+                    {formatTien(p.soPhaiThu)}
+                    {p.soTinhBanDau != null && (
+                      <div style={{ color: '#64748b', fontSize: 12 }}>Ban đầu {formatTien(p.soTinhBanDau)}. {p.lyDoDieuChinh}</div>
+                    )}
+                  </td>
                   <td>{formatTien(p.soDaThu)}</td>
                   <td><strong>{formatTien(p.soConThieu)}</strong></td>
                   <td>
@@ -465,6 +587,16 @@ export default function KhoanThuPage({ coQuyenSua, liveTick }) {
                       {p.trangThai === 'DA_LAP' ? 'Đã lập' : (p.lyDoChuaLap || 'Chưa lập được')}
                     </span>
                   </td>
+                  {suaDuocKy && (
+                    <td>
+                      {p.trangThai === 'DA_LAP' && (
+                        <button type="button" className="secondary sm"
+                                onClick={() => { setFieldErr({}); setDieuChinh({ id: p.id, maHo: p.maHo, soPhaiThuMoi: String(p.soPhaiThu), lyDo: '' }); }}>
+                          Điều chỉnh
+                        </button>
+                      )}
+                    </td>
+                  )}
                 </tr>
               ))}
             </tbody>

@@ -37,6 +37,9 @@ public interface TaiKhoanRepository extends JpaRepository<TaiKhoan, Long> {
             where lower(t.tenDangNhap) = lower(:tenDangNhap)""")
     Optional<TaiKhoanDto> layDtoTheoTenDangNhap(String tenDangNhap);
     @Lock(LockModeType.PESSIMISTIC_WRITE)
-    @Query("select t from TaiKhoan t where lower(t.tenDangNhap) = lower(:tenDangNhap)")
-    Optional<TaiKhoan> khoaTheoTenDangNhap(String tenDangNhap);
+    @Query("select t from TaiKhoan t where t.id = :id")
+    Optional<TaiKhoan> khoaTheoId(Long id);
+
+    @Query("select t.id from TaiKhoan t where lower(t.tenDangNhap) = lower(:tenDangNhap)")
+    Optional<Long> timIdTheoTenDangNhap(String tenDangNhap);
 }

@@ -6,6 +6,8 @@ import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.annotation.Lazy;
@@ -24,6 +26,8 @@ import vn.edu.hust.bluemoon.chung.ThucThe;
  */
 @Service
 public class LiveService {
+
+    private static final Logger log = LoggerFactory.getLogger(LiveService.class);
 
     private final CopyOnWriteArrayList<KetNoi> ketNoi = new CopyOnWriteArrayList<>();
     private final ApplicationEventPublisher publisher;
@@ -56,7 +60,12 @@ public class LiveService {
 
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
     public void guiXuongTrinhDuyet(SuKienLive sk) {
-        eventBus.phatTan(sk);
+        // Dữ liệu đã lưu xong. Báo cập nhật hỏng thì màn hình khác chậm mới, không được làm hỏng phản hồi của người vừa lưu.
+        try {
+            eventBus.phatTan(sk);
+        } catch (RuntimeException e) {
+            log.warn("Không gửi được thông báo cập nhật {}: {}", sk.nhom(), e.getMessage());
+        }
     }
 
     public void dayXuongTrinhDuyet(SuKienLive sk) {

@@ -207,7 +207,7 @@ Tài liệu này tổng hợp ngắn gọn mọi thay đổi kiến trúc, bảo
 | DTO | Vị trí tệp | Mục đích |
 |---|---|---|
 | `NguoiDungDto` | [AuthApiController.java:67](src/main/java/vn/edu/hust/bluemoon/api/AuthApiController.java#L67) | Thông tin người dùng & danh sách quyền trả về từ `/api/auth/login`, `/api/auth/me` |
-| `TongQuanDto` | [TongQuanCacheService.java:43](src/main/java/vn/edu/hust/bluemoon/api/TongQuanCacheService.java#L43) | Số liệu tổng quan Dashboard (cache `TONG_QUAN`) |
+| `TongQuanDto` | [TongQuanDto.java](src/main/java/vn/edu/hust/bluemoon/tongquan/dto/TongQuanDto.java) | Số liệu tổng quan Dashboard (cache `TONG_QUAN`) |
 | `NhanKhauDto` | [HoApiController.java:96](src/main/java/vn/edu/hust/bluemoon/api/HoApiController.java#L96) | Thông tin nhân khẩu đang ở trong chi tiết hộ |
 | `BienDongDto` | [HoApiController.java:106](src/main/java/vn/edu/hust/bluemoon/api/HoApiController.java#L106) | Lịch sử biến động nhân khẩu của hộ |
 | `ChiTietHoDto` | [HoApiController.java:115](src/main/java/vn/edu/hust/bluemoon/api/HoApiController.java#L115) | Gộp `HoDto` + nhân khẩu đang ở + lịch sử biến động (`GET /api/ho/{id}`) |

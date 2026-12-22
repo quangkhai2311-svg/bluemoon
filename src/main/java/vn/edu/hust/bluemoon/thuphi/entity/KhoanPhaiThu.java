@@ -1,10 +1,9 @@
 package vn.edu.hust.bluemoon.thuphi.entity;
 
-
 import jakarta.persistence.*;
 import java.math.BigDecimal;
-import vn.edu.hust.bluemoon.cudan.entity.Ho;
 import vn.edu.hust.bluemoon.chung.ThucThe;
+import vn.edu.hust.bluemoon.cudan.entity.Ho;
 
 /**
  * Số một hộ phải nộp trong một kỳ. Mỗi hộ chỉ có một dòng trong mỗi kỳ (US-009 AC2).
@@ -48,6 +47,13 @@ public class KhoanPhaiThu implements ThucThe {
     @Column(name = "ly_do", length = 255)
     private String lyDo;
 
+    /** Số hệ thống tính ra trước lần sửa tay đầu tiên; null khi chưa sửa. */
+    @Column(name = "so_tinh_ban_dau", precision = 15)
+    private BigDecimal soTinhBanDau;
+
+    @Column(name = "ly_do_dieu_chinh", length = 255)
+    private String lyDoDieuChinh;
+
     protected KhoanPhaiThu() {
     }
 
@@ -64,12 +70,30 @@ public class KhoanPhaiThu implements ThucThe {
     public BigDecimal getSoDaThu() { return soDaThu; }
     public TrangThaiPhaiThu getTrangThai() { return trangThai; }
     public String getLyDo() { return lyDo; }
+    public BigDecimal getSoTinhBanDau() { return soTinhBanDau; }
+    public String getLyDoDieuChinh() { return lyDoDieuChinh; }
 
     public boolean isDaLap() { return trangThai == TrangThaiPhaiThu.DA_LAP; }
 
     /** Null khi chưa lập được. */
     public BigDecimal getSoConThieu() {
-        return soPhaiThu == null ? null : soPhaiThu.subtract(soDaThu);
+        return conThieu(soPhaiThu, soDaThu);
+    }
+
+    public static BigDecimal conThieu(BigDecimal phaiThu, BigDecimal daThu) {
+        return phaiThu == null ? null : phaiThu.subtract(daThu);
+    }
+
+    public static boolean quaHan(java.time.LocalDate han, java.time.LocalDate nay, BigDecimal conThieu) {
+        return han != null && nay != null && han.isBefore(nay) && conThieu != null && conThieu.signum() > 0;
+    }
+
+    public static String lyDoChanNop(boolean kyDaChot, TrangThaiPhaiThu trangThai, BigDecimal conThieu) {
+        if (kyDaChot) return "Kỳ thu này đã chốt sổ, không thể ghi thêm giao dịch";
+        if (trangThai != TrangThaiPhaiThu.DA_LAP || conThieu == null)
+            return "Kỳ này chưa lập được số phải thu cho hộ, chưa ghi nộp được";
+        if (conThieu.signum() <= 0) return "Hộ đã nộp đủ khoản này";
+        return null;
     }
 
     public boolean isDaNopDu() {
@@ -88,6 +112,12 @@ public class KhoanPhaiThu implements ThucThe {
         this.soPhaiThu = null;
         this.trangThai = TrangThaiPhaiThu.CHUA_LAP_DUOC;
         this.lyDo = lyDo;
+    }
+
+    public void dieuChinh(BigDecimal soMoi, String lyDo) {
+        if (soTinhBanDau == null) soTinhBanDau = soPhaiThu;
+        this.soPhaiThu = soMoi;
+        this.lyDoDieuChinh = lyDo;
     }
 
     public void ghiNhan(BigDecimal soTien) {

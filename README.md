@@ -22,8 +22,8 @@ Cần JDK 21 trở lên và Maven 3.9 trở lên (hoặc mở project bằng Int
 mvn spring-boot:run
 ```
 
-Mở http://localhost:8080. Lần chạy đầu, hệ thống tự tạo tài khoản quản trị `admin`, mật khẩu `admin12345`.
-Đặt biến môi trường `BLUEMOON_ADMIN_PASSWORD` trước lần chạy đầu để dùng mật khẩu khác. Dữ liệu chạy thử nằm trong thư mục `data/`; xóa thư mục này để làm lại từ đầu.
+Mở http://localhost:8080. Lần chạy đầu, hệ thống tự tạo tài khoản quản trị `admin` với mật khẩu ngẫu nhiên, in ra màn hình **một lần**; đăng nhập rồi đổi ngay.
+Muốn tự chọn mật khẩu thì đặt biến môi trường `BLUEMOON_ADMIN_PASSWORD` (8–64 ký tự) trước lần chạy đầu. Dữ liệu chạy thử nằm trong thư mục `data/`; xóa thư mục này để làm lại từ đầu.
 
 ### Chạy bản demo (có dữ liệu giả lập)
 
@@ -46,6 +46,25 @@ DB_USER=root DB_PASSWORD=... mvn spring-boot:run -Dspring-boot.run.profiles=mysq
 ```
 
 CSDL `bluemoon` được tạo tự động nếu chưa có (cấu hình trong `application-mysql.properties`).
+
+### Triển khai bằng Docker (nginx, 2 máy chủ ứng dụng, MySQL, Redis)
+
+```bash
+cp .env.example .env    # rồi điền đủ 4 giá trị, thiếu giá trị nào thì compose dừng và báo
+docker compose up -d --build --wait
+```
+
+Mở http://localhost. Giao diện được build ngay trong image nginx. Cụm này mới chạy HTTP; đưa ra Internet thì phải có chứng chỉ HTTPS.
+Nếu đặt thêm một proxy HTTPS phía trước nginx, phải khai báo proxy đó bằng `set_real_ip_from`, nếu không mọi người dùng sẽ mang chung IP của proxy.
+
+Sao lưu và kiểm tra bản sao lưu:
+
+```bash
+scripts/sao-luu.sh                                        # ghi vào sao-luu/, giữ 30 ngày
+scripts/khoi-phuc.sh sao-luu/<tệp>.sql.gz bluemoon_thu    # khôi phục sang CSDL mới, không ghi đè CSDL đang chạy
+```
+
+Chạy hằng ngày lúc 2 giờ sáng bằng cron: `0 2 * * * /duong-dan/bluemoon/scripts/sao-luu.sh`. Nhớ chép bản sao lưu sang máy khác.
 
 ### Kiểm thử
 

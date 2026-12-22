@@ -1,12 +1,11 @@
 package vn.edu.hust.bluemoon.thuphi.entity;
 
-
 import jakarta.persistence.*;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
-import vn.edu.hust.bluemoon.cudan.entity.Ho;
-import vn.edu.hust.bluemoon.thuphi.dto.MaGiaoDich;
+import vn.edu.hust.bluemoon.chung.MaGiaoDich;
 import vn.edu.hust.bluemoon.chung.ThucThe;
+import vn.edu.hust.bluemoon.cudan.entity.Ho;
 
 /**
  * US-012: một lần hộ đóng góp tự nguyện trong một đợt. Chỉ thêm, không sửa, không xóa.

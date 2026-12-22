@@ -44,6 +44,10 @@ public class NhanKhau implements ThucThe {
     @Column(name = "trang_thai", nullable = false, length = 20)
     private TrangThaiCuTru trangThai;
 
+    @Version
+    @Column(name = "phien_ban", nullable = false, columnDefinition = "bigint default 0")
+    private Long phienBan = 0L;
+
     protected NhanKhau() {
     }
 
@@ -68,11 +72,25 @@ public class NhanKhau implements ThucThe {
     public String getQuanHeChuHo() { return quanHeChuHo; }
     public Ho getHo() { return ho; }
     public TrangThaiCuTru getTrangThai() { return trangThai; }
+    public Long getPhienBan() { return phienBan; }
+
+    /** Mã nhân khẩu không sửa vì dùng để nhận ra người quay lại. */
+    public void capNhat(String hoTen, LocalDate ngaySinh, GioiTinh gioiTinh, String soCccd, String quanHeChuHo) {
+        this.hoTen = hoTen;
+        this.ngaySinh = ngaySinh;
+        this.gioiTinh = gioiTinh;
+        this.soCccd = soCccd;
+        this.quanHeChuHo = quanHeChuHo;
+    }
 
     public void chuyenDen(Ho hoMoi, String quanHeChuHo) {
         this.ho = hoMoi;
         this.quanHeChuHo = quanHeChuHo;
         this.trangThai = TrangThaiCuTru.DANG_O;
+    }
+
+    public void datQuanHeChuHo(String quanHeChuHo) {
+        this.quanHeChuHo = quanHeChuHo;
     }
 
     public void chuyenDi() {

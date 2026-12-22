@@ -51,6 +51,14 @@ export async function apiDownload(path, fallbackFilename = 'export.xlsx') {
   const cd = res.headers.get('Content-Disposition') || '';
   const match = cd.match(/filename="?([^"]+)"?/i);
   const filename = match ? match[1] : fallbackFilename;
+  // Sau khi HTTP đã gửi header, lỗi ở lô sau có thể để lại tệp dở dang dù status là 200.
+  // XuatExcel tạo ZIP không có comment, nên bản ghi kết thúc luôn dài 22 byte.
+  if (filename.toLowerCase().endsWith('.xlsx')) {
+    const end = new DataView(await blob.slice(-22).arrayBuffer());
+    if (end.byteLength !== 22 || end.getUint32(0, true) !== 0x06054b50) {
+      throw new Error('Tệp Excel chưa tải đủ dữ liệu. Vui lòng thử lại.');
+    }
+  }
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;

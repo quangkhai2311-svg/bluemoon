@@ -17,12 +17,13 @@ import vn.edu.hust.bluemoon.cudan.entity.TrangThaiCuTru;
 public record TraCuuNhanKhauDto(
         Long id, String maNhanKhau, String hoTen, LocalDate ngaySinh, String tenGioiTinh,
         String quanHeChuHo, Long hoId, String maHo, String maCanHo,
-        String loai, String tenLoai, String thoiHan, String diaDiem) {
+        String loai, String tenLoai, String thoiHan, String diaDiem, String soCccd) {
 
     public TraCuuNhanKhauDto(
             Long id, String maNhanKhau, String hoTen, LocalDate ngaySinh, GioiTinh gioiTinh,
             String quanHeChuHo, Long hoId, String maHo, String maCanHo,
-            TrangThaiCuTru trangThai, LoaiTamTru loaiTamTru, LocalDate tuNgay, LocalDate denNgay, String diaDiem) {
+            TrangThaiCuTru trangThai, LoaiTamTru loaiTamTru, LocalDate tuNgay, LocalDate denNgay,
+            String diaDiem, String soCccd) {
         this(
                 id, maNhanKhau, hoTen, ngaySinh,
                 gioiTinh == null ? null : gioiTinh.getTen(),
@@ -31,7 +32,7 @@ public record TraCuuNhanKhauDto(
                 xacDinhLoai(trangThai, loaiTamTru).getTen(),
                 (tuNgay == null || denNgay == null) ? null
                         : tuNgay.format(NgayThang.HIEN_THI) + " – " + denNgay.format(NgayThang.HIEN_THI),
-                loaiTamTru == null ? null : diaDiem
+                loaiTamTru == null ? null : diaDiem, soCccd
         );
     }
 
@@ -41,8 +42,13 @@ public record TraCuuNhanKhauDto(
         return loaiTamTru == LoaiTamTru.TAM_TRU ? LoaiCuTru.TAM_TRU : LoaiCuTru.TAM_VANG;
     }
 
+    public TraCuuNhanKhauDto anCccd() {
+        return new TraCuuNhanKhauDto(id, maNhanKhau, hoTen, ngaySinh, tenGioiTinh, quanHeChuHo, hoId, maHo, maCanHo,
+                loai, tenLoai, thoiHan, diaDiem, null);
+    }
+
     public List<Object> giaTriExcel() {
         return Arrays.asList(maNhanKhau, hoTen, ngaySinh.format(NgayThang.HIEN_THI),
-                tenGioiTinh, quanHeChuHo, maHo, maCanHo, tenLoai, thoiHan, diaDiem);
+                tenGioiTinh, soCccd, quanHeChuHo, maHo, maCanHo, tenLoai, thoiHan, diaDiem);
     }
 }

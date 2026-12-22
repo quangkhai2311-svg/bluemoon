@@ -167,6 +167,13 @@ class NghiepVuMoRongApiTest {
         mvc.perform(post("/api/ky-thu/" + ky.getId() + "/chot").with(canBoThuPhi()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.daChot").value(true));
+        mvc.perform(get("/api/nop-tien/" + lanMoiId).with(quanTri()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.coTheSuaHuy").value(false))
+                .andExpect(jsonPath("$.kyDaChot").value(true));
+        mvc.perform(get("/api/nop-tien/ho/" + ho.getId()).param("chiPhaiThu", "true").with(thuQuy()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.phaiThu[0].coTheNop").value(false));
         mvc.perform(post("/api/nop-tien/" + lanMoiId + "/huy").with(thuQuy())
                         .contentType(MediaType.APPLICATION_JSON).content("{\"lyDo\":\"Hủy sau chốt\"}"))
                 .andExpect(status().isBadRequest());
@@ -180,6 +187,16 @@ class NghiepVuMoRongApiTest {
         UserRequestPostProcessor thuQuyKhac = user("thuquy2").authorities(
                 () -> "perm:ho:r", () -> "perm:khoan_phai_thu:r", () -> "perm:khoan_phai_thu:w",
                 () -> "perm:lan_nop:r", () -> "perm:lan_nop:w");
+        mvc.perform(get("/api/nop-tien/" + lanMoiId).with(thuQuy()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.coTheSuaHuy").value(true));
+        mvc.perform(get("/api/nop-tien/" + lanMoiId).with(thuQuyKhac))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.coTheSuaHuy").value(false))
+                .andExpect(jsonPath("$.lyDoKhongSuaHuy").isNotEmpty());
+        mvc.perform(get("/api/nop-tien/ho/" + ho.getId()).param("chiPhaiThu", "true").with(thuQuy()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.phaiThu[0].coTheNop").value(true));
         mvc.perform(post("/api/nop-tien/" + lanMoiId + "/huy").with(thuQuyKhac)
                         .contentType(MediaType.APPLICATION_JSON).content("{\"lyDo\":\"Hủy hộ người khác\"}"))
                 .andExpect(status().isBadRequest());
@@ -221,6 +238,13 @@ class NghiepVuMoRongApiTest {
                 .andReturn().getResponse().getContentAsString();
         long dgId = Long.parseLong(respDg.replaceAll(".*\"id\":(\\d+).*", "$1"));
 
+        mvc.perform(get("/api/dong-gop/dot/" + dot.getId()).with(thuQuy()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.ds[0].coTheSuaHuy").value(true));
+        var chiXemDot = user("chixem").authorities(() -> "perm:dot_dong_gop:r", () -> "perm:dong_gop:r");
+        mvc.perform(get("/api/dong-gop/dot/" + dot.getId()).with(chiXemDot))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.ds[0].coTheSuaHuy").value(false));
         mvc.perform(post("/api/dong-gop/" + dgId + "/huy").with(thuQuy())
                         .contentType(MediaType.APPLICATION_JSON).content("{\"lyDo\":\"Ghi nhầm đợt\"}"))
                 .andExpect(status().isOk())

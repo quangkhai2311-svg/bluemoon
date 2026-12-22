@@ -76,10 +76,10 @@ class HieuNangThucTeTest {
         for (int i = 1; i <= SO_HO; i++) {
             canHo.add(new Object[]{g + i, "T%02d%02d".formatted(1 + (i - 1) / 21, 1 + (i - 1) % 21),
                     1 + (i - 1) / 21, new BigDecimal(50 + i % 70)});
-            ho.add(new Object[]{g + i, "H%04d".formatted(i), g + i, "Chủ hộ số " + i, LocalDate.of(2026, 1, 1)});
+            ho.add(new Object[]{g + i, "H%04d".formatted(i), g + i, g + i, "Chủ hộ số " + i, LocalDate.of(2026, 1, 1)});
         }
         jdbc.batchUpdate("insert into can_ho (id, ma_can_ho, tang, dien_tich) values (?,?,?,?)", canHo);
-        jdbc.batchUpdate("insert into ho (id, ma_ho, can_ho_id, nguoi_dai_dien, ngay_lap) values (?,?,?,?,?)", ho);
+        jdbc.batchUpdate("insert into ho (id, ma_ho, can_ho_id, can_ho_dang_o_id, nguoi_dai_dien, ngay_lap) values (?,?,?,?,?,?)", ho);
 
         jdbc.update("insert into khoan_thu (id, ma_khoan_thu, ten_khoan_thu, loai, cach_tinh, don_gia, nguoi_tao, thoi_diem_tao) values (?,?,?,?,?,?,?,?)",
                 g + 1, "PDV", "Phí dịch vụ", "BAT_BUOC", "THEO_DIEN_TICH", new BigDecimal("7000"), "admin", Timestamp.valueOf(LocalDateTime.now()));

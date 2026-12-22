@@ -1,14 +1,18 @@
 package vn.edu.hust.bluemoon.taikhoan.service;
 
-
+import java.security.SecureRandom;
+import java.util.Base64;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
-import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.core.annotation.Order;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
+import vn.edu.hust.bluemoon.cauhinh.db.DbGateway;
+import vn.edu.hust.bluemoon.cauhinh.db.DocHeThong;
 import vn.edu.hust.bluemoon.taikhoan.entity.TaiKhoan;
 import vn.edu.hust.bluemoon.taikhoan.entity.VaiTro;
 import vn.edu.hust.bluemoon.taikhoan.repo.TaiKhoanRepository;
@@ -19,25 +23,70 @@ import vn.edu.hust.bluemoon.taikhoan.repo.TaiKhoanRepository;
 public class KhoiTaoQuanTri implements ApplicationRunner {
 
     private static final Logger log = LoggerFactory.getLogger(KhoiTaoQuanTri.class);
+    private static final String MAT_KHAU_CU = "admin12345";
 
     private final TaiKhoanRepository taiKhoanRepo;
+    private final DbGateway db;
     private final PasswordEncoder encoder;
     private final String tenDangNhap;
     private final String matKhau;
+    private final boolean nhieuMay;
+    private final boolean banDemo;
 
-    public KhoiTaoQuanTri(TaiKhoanRepository taiKhoanRepo, PasswordEncoder encoder,
+    public KhoiTaoQuanTri(TaiKhoanRepository taiKhoanRepo, DbGateway db, PasswordEncoder encoder,
                           @Value("${bluemoon.quan-tri.ten-dang-nhap}") String tenDangNhap,
-                          @Value("${bluemoon.quan-tri.mat-khau}") String matKhau) {
+                          @Value("${bluemoon.quan-tri.mat-khau:}") String matKhau,
+                          @Value("${bluemoon.redis.enabled:false}") boolean nhieuMay,
+                          @Value("${bluemoon.du-lieu-mau:false}") boolean banDemo) {
         this.taiKhoanRepo = taiKhoanRepo;
+        this.db = db;
         this.encoder = encoder;
         this.tenDangNhap = tenDangNhap;
         this.matKhau = matKhau;
+        this.nhieuMay = nhieuMay;
+        this.banDemo = banDemo;
     }
 
     @Override
+    @DocHeThong
     public void run(ApplicationArguments args) {
-        if (taiKhoanRepo.count() > 0) return;
-        taiKhoanRepo.save(new TaiKhoan(tenDangNhap, encoder.encode(matKhau), "Quản trị viên", VaiTro.QUAN_TRI));
-        log.warn("Đã tạo tài khoản quản trị '{}'. Hãy đổi mật khẩu mặc định trước khi bàn giao.", tenDangNhap);
+        if (db.doc(TaiKhoan.class, () -> taiKhoanRepo.count()) > 0) {
+            canhBaoMatKhauCu();
+            return;
+        }
+        boolean tuSinh = matKhau.isBlank();
+        if (tuSinh && nhieuMay) {
+            throw new IllegalStateException("Bắt buộc đặt BLUEMOON_ADMIN_PASSWORD khi chạy nhiều máy chủ");
+        }
+        if (!tuSinh && !TaiKhoanService.doDaiHopLe(matKhau)) {
+            throw new IllegalStateException("BLUEMOON_ADMIN_PASSWORD không hợp lệ. " + TaiKhoanService.THONG_BAO_DO_DAI);
+        }
+        String dung = tuSinh ? sinhMatKhau() : matKhau;
+        try {
+            db.ghi(TaiKhoan.class, () -> taiKhoanRepo.save(
+                    new TaiKhoan(tenDangNhap, encoder.encode(dung), "Quản trị viên", VaiTro.QUAN_TRI)));
+        } catch (DataIntegrityViolationException e) {
+            log.info("Máy chủ khác vừa tạo tài khoản quản trị");
+            return;
+        }
+        if (tuSinh) {
+            log.warn("Đã tạo tài khoản quản trị '{}', mật khẩu: {}  (chỉ hiện một lần, hãy đăng nhập và đổi ngay)", tenDangNhap, dung);
+        } else {
+            log.warn("Đã tạo tài khoản quản trị '{}' với mật khẩu trong cấu hình", tenDangNhap);
+        }
+    }
+
+    /** Bản cũ tạo sẵn admin với một mật khẩu ghi công khai trong tài liệu. */
+    private void canhBaoMatKhauCu() {
+        if (banDemo) return;
+        db.docHeThong(TaiKhoan.class, () -> taiKhoanRepo.findByTenDangNhapIgnoreCase(tenDangNhap))
+                .filter(tk -> encoder.matches(MAT_KHAU_CU, tk.getMatKhau()))
+                .ifPresent(tk -> log.warn("Tài khoản '{}' vẫn dùng mật khẩu mặc định của bản cũ. Hãy đổi ngay.", tenDangNhap));
+    }
+
+    private static String sinhMatKhau() {
+        byte[] b = new byte[12];
+        new SecureRandom().nextBytes(b);
+        return Base64.getUrlEncoder().withoutPadding().encodeToString(b);
     }
 }

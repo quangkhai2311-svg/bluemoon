@@ -4,6 +4,7 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 import vn.edu.hust.bluemoon.thuphi.entity.CachTinh;
+import vn.edu.hust.bluemoon.thuphi.entity.KhoanPhaiThu;
 import vn.edu.hust.bluemoon.thuphi.entity.TrangThaiPhaiThu;
 
 /** Phiếu thông báo phí theo kỳ gửi từng hộ (trước khi nộp): ghi rõ công thức, hạn nộp và tách mục tự nguyện. */
@@ -12,27 +13,31 @@ public record ThongBaoPhiDto(
         int thang, int nam, LocalDate ngayLapThongBao,
         List<KhoanTrongThongBao> khoanBatBuoc,
         BigDecimal tongPhaiThu, BigDecimal tongDaThu, BigDecimal tongConThieu, String tongConThieuBangChu,
-        List<DotTuNguyenTrongThongBao> dotTuNguyen) {
+        List<DotTuNguyenTrongThongBao> dotTuNguyen,
+        List<NoKyTruoc> noKyTruoc, BigDecimal tongNoKyTruoc, BigDecimal tongCanNop, String tongCanNopBangChu) {
+
+    public record NoKyTruoc(int thang, int nam, String tenKhoanThu, LocalDate hanNop, BigDecimal soConThieu) {}
 
     public record KhoanTrongThongBao(
             Long khoanPhaiThuId, String maKhoanThu, String tenKhoanThu,
             String cachTinh, String tenCachTinh, BigDecimal donGia, BigDecimal dienTich,
             LocalDate hanNop, boolean quaHan,
             BigDecimal soPhaiThu, BigDecimal soDaThu, BigDecimal soConThieu,
-            String trangThai, String lyDoChuaLap) {
+            String trangThai, String lyDoChuaLap,
+            BigDecimal soTinhBanDau, String lyDoDieuChinh) {
 
         public KhoanTrongThongBao(Long khoanPhaiThuId, String maKhoanThu, String tenKhoanThu,
                                   CachTinh cachTinh, BigDecimal donGia, BigDecimal dienTich,
                                   LocalDate hanNop, BigDecimal soPhaiThu, BigDecimal soDaThu,
-                                  TrangThaiPhaiThu trangThai, String lyDoChuaLap, LocalDate homNay) {
+                                  TrangThaiPhaiThu trangThai, String lyDoChuaLap,
+                                  BigDecimal soTinhBanDau, String lyDoDieuChinh, LocalDate homNay) {
             this(khoanPhaiThuId, maKhoanThu, tenKhoanThu,
                     cachTinh.name(), cachTinh.getTen(), donGia, dienTich,
                     hanNop,
-                    hanNop != null && homNay != null && hanNop.isBefore(homNay)
-                            && soPhaiThu != null && soPhaiThu.subtract(soDaThu).signum() > 0,
+                    KhoanPhaiThu.quaHan(hanNop, homNay, KhoanPhaiThu.conThieu(soPhaiThu, soDaThu)),
                     soPhaiThu, soDaThu,
-                    soPhaiThu == null ? null : soPhaiThu.subtract(soDaThu),
-                    trangThai.name(), lyDoChuaLap);
+                    KhoanPhaiThu.conThieu(soPhaiThu, soDaThu),
+                    trangThai.name(), lyDoChuaLap, soTinhBanDau, lyDoDieuChinh);
         }
     }
 

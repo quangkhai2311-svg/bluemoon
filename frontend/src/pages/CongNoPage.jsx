@@ -95,6 +95,7 @@ export default function CongNoPage({ liveTick, khoanThuTick }) {
                     {k.cachTinh === 'THEO_DIEN_TICH' && k.dienTich
                       ? `${k.dienTich} m² × ${formatTien(k.donGia)}`
                       : `${k.tenCachTinh}: ${formatTien(k.donGia)}`}
+                    {k.soTinhBanDau != null && <div>Điều chỉnh từ {formatTien(k.soTinhBanDau)}: {k.lyDoDieuChinh}</div>}
                   </td>
                   <td>
                     {k.hanNop || '—'}
@@ -111,9 +112,23 @@ export default function CongNoPage({ liveTick, khoanThuTick }) {
             </tbody>
           </table>
           <p style={{ marginTop: 12 }}>
-            <strong>Tổng còn phải nộp:</strong> <strong style={{ color: '#b91c1c' }}>{formatTien(thongBao.tongConThieu)}</strong>
+            <strong>Tổng còn phải nộp trong kỳ:</strong> <strong style={{ color: '#b91c1c' }}>{formatTien(thongBao.tongConThieu)}</strong>
             {' '}<em>({thongBao.tongConThieuBangChu})</em>
           </p>
+          {thongBao.noKyTruoc?.length > 0 && (
+            <div>
+              <strong>Còn nợ các kỳ trước:</strong>
+              <ul style={{ margin: '6px 0 6px 18px' }}>
+                {thongBao.noKyTruoc.map((n) => (
+                  <li key={`${n.nam}-${n.thang}-${n.tenKhoanThu}`}>
+                    Tháng {n.thang}/{n.nam}, {n.tenKhoanThu}: {formatTien(n.soConThieu)}
+                  </li>
+                ))}
+              </ul>
+              <strong>Tổng cần nộp cả nợ cũ:</strong> <strong style={{ color: '#b91c1c' }}>{formatTien(thongBao.tongCanNop)}</strong>
+              {' '}<em>({thongBao.tongCanNopBangChu})</em>
+            </div>
+          )}
           {thongBao.dotTuNguyen.length > 0 && (
             <div style={{ marginTop: 10, paddingTop: 10, borderTop: '1px dashed #cbd5e1' }}>
               <strong>Các đợt đóng góp tự nguyện đang mở (không tính nợ):</strong>
@@ -191,6 +206,7 @@ export default function CongNoPage({ liveTick, khoanThuTick }) {
                   <tr>
                     <th>Hộ</th>
                     <th>Căn hộ</th>
+                    <th>Điện thoại</th>
                     <th>Khoản thu</th>
                     <th>Hạn nộp</th>
                     <th>Phải thu</th>
@@ -206,6 +222,7 @@ export default function CongNoPage({ liveTick, khoanThuTick }) {
                       <tr key={p.id}>
                         <td><strong>{p.maHo}</strong> ({p.nguoiDaiDien})</td>
                         <td>{p.maCanHo}</td>
+                        <td>{p.soDienThoai || '—'}</td>
                         <td>{p.tenKhoanThu}</td>
                         <td>
                           {p.hanNop || '—'}

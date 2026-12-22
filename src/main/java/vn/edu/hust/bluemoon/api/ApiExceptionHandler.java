@@ -6,6 +6,7 @@ import jakarta.persistence.PessimisticLockException;
 import jakarta.validation.ConstraintViolationException;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import jakarta.servlet.http.HttpServletRequest;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.CannotAcquireLockException;
@@ -38,7 +39,8 @@ public class ApiExceptionHandler {
     private static final Logger log = LoggerFactory.getLogger(ApiExceptionHandler.class);
 
     @ExceptionHandler(AccessDeniedException.class)
-    public ResponseEntity<Map<String, Object>> khongCoQuyen(AccessDeniedException e) {
+    public ResponseEntity<Map<String, Object>> khongCoQuyen(AccessDeniedException e, HttpServletRequest req) {
+        log.warn("Từ chối quyền: {} {}", req.getMethod(), req.getRequestURI());
         return ResponseEntity.status(HttpStatus.FORBIDDEN)
                 .body(Map.of("thongBao", "Bạn không có quyền thực hiện thao tác này"));
     }
@@ -91,6 +93,7 @@ public class ApiExceptionHandler {
             OptimisticLockingFailureException.class, QueryTimeoutException.class,
             LockTimeoutException.class, OptimisticLockException.class, PessimisticLockException.class})
     public ResponseEntity<Map<String, Object>> xungDotKhoa(Exception e) {
+        log.warn("Xung đột khóa, đã rollback: {}", e.getMessage());
         return ResponseEntity.status(HttpStatus.CONFLICT)
                 .body(Map.of("thongBao", "Dữ liệu đang được người khác xử lý, vui lòng thử lại sau giây lát"));
     }

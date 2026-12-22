@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { PhanTrang, useDanhSach } from '../PhanTrang.jsx';
 import { apiFetch, formatTien } from '../api.js';
+import { thuocTinhNutSuaHuy } from '../quyenPhieu.js';
 
 function taoMaPhien() {
   return crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(16).slice(2)}`;
@@ -27,7 +28,7 @@ function ChonHo({ value, onChange, liveTick, disabled, onError }) {
              }} />
       <select value={value} disabled={disabled || !data.ready || q.trim() !== query} onChange={e => onChange(e.target.value)}>
         <option value="">-- Chọn hộ --</option>
-        {data.list.map(h => <option key={h.id} value={h.id}>{h.maHo} — {h.maCanHo} ({h.nguoiDaiDien})</option>)}
+        {data.list.map(h => <option key={h.id} value={h.id}>{h.maHo} — {h.maCanHo} ({h.nguoiDaiDien}){h.ngayDong ? ' — đã đóng' : ''}</option>)}
       </select>
       <PhanTrang data={data} disabled={disabled} onChange={onChange} />
     </>
@@ -42,7 +43,7 @@ function mauDongGop(dotId = '', hoId = '') {
   return { dotId, hoId, soTien: '', nguoiDong: '', ghiChu: '', hinhThuc: 'TIEN_MAT', maPhien: taoMaPhien() };
 }
 
-export default function NopTienPage({ coQuyenGhi, liveTick, hoTick, dotTick }) {
+export default function NopTienPage({ coQuyenGhi, coQuyenIn, coQuyenDongGop, liveTick, hoTick, dotTick }) {
   const [saving, setSaving] = useState(false);
   const [revision, setRevision] = useState(0);
   const [hoId, setHoId] = useState('');
@@ -62,14 +63,16 @@ export default function NopTienPage({ coQuyenGhi, liveTick, hoTick, dotTick }) {
 
   const history = useDanhSach('/api/nop-tien', liveTick + revision, setErr);
   const lichSu = history.list;
+  // Phiếu có thể bị đẩy sang trang khác khi đang nhập lý do: chỉ đóng form khi máy chủ báo không sửa được nữa.
+  const choSuaHuy = (phieu) => phieu && coQuyenGhi && lichSu.find(l => l.id === phieu.id)?.coTheSuaHuy !== false;
 
   useEffect(() => {
-    if (!coQuyenGhi) return;
+    if (!coQuyenDongGop) return;
     const ctrl = new AbortController();
     apiFetch('/api/dong-gop/dot-dang-mo', { signal: ctrl.signal })
       .then(rows => { if (!ctrl.signal.aborted) setDots(rows); }).catch(e => { if (!ctrl.signal.aborted) setErr(e.message); });
     return () => ctrl.abort();
-  }, [dotTick, coQuyenGhi]);
+  }, [dotTick, coQuyenDongGop]);
 
   function chonHo(id) {
     setHoId(id);
@@ -90,11 +93,13 @@ export default function NopTienPage({ coQuyenGhi, liveTick, hoTick, dotTick }) {
     return () => ctrl.abort();
   }, [hoId, hoTick, liveTick, revision]);
 
+  const choGhiNop = coQuyenGhi && hoId && hoData?.phaiThu.some(p =>
+    p.coTheNop && String(p.id) === nopForm.khoanPhaiThuId && String(p.hoId) === hoId);
+
   const submitNop = async (e) => {
     e.preventDefault();
     if (saving) return;
-    if (!hoId || !hoData?.phaiThu.some(p =>
-      String(p.id) === nopForm.khoanPhaiThuId && String(p.hoId) === hoId)) {
+    if (!choGhiNop) {
       setErr('Vui lòng chọn lại khoản phải thu của hộ hiện tại.');
       return;
     }
@@ -155,7 +160,7 @@ export default function NopTienPage({ coQuyenGhi, liveTick, hoTick, dotTick }) {
   };
 
   const inXacNhan = async () => {
-    if (coQuyenGhi && xacNhanMeta) {
+    if (coQuyenIn && xacNhanMeta) {
       try {
         const kq = await apiFetch(`/api/xac-nhan/${xacNhanMeta.loai}/${xacNhanMeta.id}/in`, { method: 'POST' });
         setXacNhan((old) => (old ? { ...old, soLanIn: kq.soLanIn, laBanSao: kq.laBanSao } : old));
@@ -168,7 +173,7 @@ export default function NopTienPage({ coQuyenGhi, liveTick, hoTick, dotTick }) {
 
   const xacNhanHuyPhieu = async (e) => {
     e.preventDefault();
-    if (!huyTarget || saving) return;
+    if (!choSuaHuy(huyTarget) || saving) return;
     setSaving(true);
     setErr('');
     setMsg('');
@@ -190,7 +195,7 @@ export default function NopTienPage({ coQuyenGhi, liveTick, hoTick, dotTick }) {
 
   const xacNhanDieuChinh = async (e) => {
     e.preventDefault();
-    if (!dcTarget || saving) return;
+    if (!choSuaHuy(dcTarget) || saving) return;
     setSaving(true);
     setErr('');
     setMsg('');
@@ -246,7 +251,7 @@ export default function NopTienPage({ coQuyenGhi, liveTick, hoTick, dotTick }) {
         </div>
       )}
 
-      {huyTarget && (
+      {choSuaHuy(huyTarget) && (
         <div className="card" style={{ border: '2px solid #dc2626' }}>
           <h2>Hủy phiếu thu {`NT-${String(huyTarget.id).padStart(6, '0')}`} — Hộ {huyTarget.maHo} ({formatTien(huyTarget.soTien)})</h2>
           <p style={{ color: '#64748b', marginTop: 0 }}>
@@ -265,7 +270,7 @@ export default function NopTienPage({ coQuyenGhi, liveTick, hoTick, dotTick }) {
         </div>
       )}
 
-      {dcTarget && (
+      {choSuaHuy(dcTarget) && (
         <div className="card" style={{ border: '2px solid #d97706' }}>
           <h2>Điều chỉnh phiếu thu {`NT-${String(dcTarget.id).padStart(6, '0')}`} — Hộ {dcTarget.maHo} (hiện tại: {formatTien(dcTarget.soTien)})</h2>
           <p style={{ color: '#64748b', marginTop: 0 }}>
@@ -325,7 +330,7 @@ export default function NopTienPage({ coQuyenGhi, liveTick, hoTick, dotTick }) {
                     <td><strong>{formatTien(p.soConThieu)}</strong></td>
                     {coQuyenGhi && (
                       <td>
-                        {p.trangThai === 'DA_LAP' && Number(p.soConThieu) > 0 ? (
+                        {p.coTheNop ? (
                           <button
                             className="sm"
                             disabled={saving} onClick={() => setNopForm({
@@ -340,7 +345,7 @@ export default function NopTienPage({ coQuyenGhi, liveTick, hoTick, dotTick }) {
                             Ghi nộp
                           </button>
                         ) : (
-                          <span className="badge">{p.trangThai === 'DA_LAP' ? 'Đã đủ' : 'Chưa lập được'}</span>
+                          <span className="badge">{p.kyDaChot ? 'Đã chốt sổ' : p.trangThai === 'DA_LAP' ? 'Đã đủ' : 'Chưa lập được'}</span>
                         )}
                       </td>
                     )}
@@ -352,7 +357,7 @@ export default function NopTienPage({ coQuyenGhi, liveTick, hoTick, dotTick }) {
               </tbody>
             </table>
 
-            {coQuyenGhi && nopForm.khoanPhaiThuId && (
+            {choGhiNop && (
               <form onSubmit={submitNop} style={{ marginTop: 16, paddingTop: 12, borderTop: '1px solid #e2e8f0' }}>
                 <h3>Ghi nhận lần nộp (mã phiên chống trùng: <code>{nopForm.maPhien.slice(0, 8)}</code>)</h3>
                 <div className="grid-2">
@@ -387,7 +392,7 @@ export default function NopTienPage({ coQuyenGhi, liveTick, hoTick, dotTick }) {
         )}
       </div>
 
-      {coQuyenGhi && dots.length > 0 && (
+      {coQuyenDongGop && dots.length > 0 && (
         <div className="card">
           <h2>Ghi đóng góp tự nguyện (US-012)</h2>
           <form onSubmit={submitDongGop}>
@@ -456,6 +461,7 @@ export default function NopTienPage({ coQuyenGhi, liveTick, hoTick, dotTick }) {
           <tbody>
             {lichSu.map((l) => {
               const daHuy = l.trangThai === 'DA_HUY';
+              const nutSuaHuy = thuocTinhNutSuaHuy(l);
               return (
                 <tr key={l.id} style={daHuy ? { opacity: 0.65 } : undefined}>
                   <td>{l.thoiDiem}</td>
@@ -475,10 +481,10 @@ export default function NopTienPage({ coQuyenGhi, liveTick, hoTick, dotTick }) {
                     </button>
                     {coQuyenGhi && !daHuy && (
                       <>
-                        <button className="secondary sm" onClick={() => { setDcTarget(l); setDcForm({ soTienMoi: String(l.soTien), hinhThuc: l.hinhThuc || 'TIEN_MAT', lyDo: '' }); setHuyTarget(null); }}>
+                        <button className="secondary sm" {...nutSuaHuy} onClick={() => { setDcTarget(l); setDcForm({ soTienMoi: String(l.soTien), hinhThuc: l.hinhThuc || 'TIEN_MAT', lyDo: '' }); setHuyTarget(null); }}>
                           Điều chỉnh
                         </button>
-                        <button className="secondary sm" onClick={() => { setHuyTarget(l); setLyDoHuy(''); setDcTarget(null); }}>
+                        <button className="secondary sm" {...nutSuaHuy} onClick={() => { setHuyTarget(l); setLyDoHuy(''); setDcTarget(null); }}>
                           Hủy
                         </button>
                       </>

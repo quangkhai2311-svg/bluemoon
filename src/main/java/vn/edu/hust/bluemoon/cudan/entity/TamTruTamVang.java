@@ -54,7 +54,7 @@ public class TamTruTamVang implements ThucThe {
     @Column(name = "thoi_diem_ghi", nullable = false)
     private LocalDateTime thoiDiemGhi;
 
-    /** Ngày ngừng hiệu lực do chuyển đi, giữ nguyên khoảng đăng ký để tra lịch sử. */
+    /** Ngày ngừng hiệu lực do chuyển đi hoặc kết thúc sớm, giữ nguyên khoảng đăng ký để tra lịch sử. */
     @Column(name = "ngay_dung")
     private LocalDate ngayDung;
 
@@ -86,6 +86,10 @@ public class TamTruTamVang implements ThucThe {
     public String getLyDo() { return lyDo; }
     public String getNguoiGhi() { return nguoiGhi; }
     public LocalDateTime getThoiDiemGhi() { return thoiDiemGhi; }
+
+    public void dung(LocalDate ngay) {
+        this.ngayDung = ngay;
+    }
 
     public boolean baoGom(LocalDate ngay) {
         return (ngayDung == null || ngay.isBefore(ngayDung)) && !ngay.isBefore(tuNgay) && !ngay.isAfter(denNgay);

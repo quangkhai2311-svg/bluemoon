@@ -61,6 +61,26 @@ jobs:
           -Dspring.data.redis.host=127.0.0.1
           -Dspring.data.redis.port=6379
 
+  docker:
+    name: Docker Compose (khởi động cụm, sao lưu, khôi phục)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Sinh .env ngẫu nhiên
+        run: |
+          for b in BLUEMOON_JWT_SECRET BLUEMOON_ADMIN_PASSWORD DB_PASSWORD DB_ROOT_PASSWORD; do
+            echo "$b=$(openssl rand -hex 24)"
+          done > .env
+      - run: docker compose up -d --build --wait --wait-timeout 300
+      - name: Smoke test
+        run: |
+          export BLUEMOON_ADMIN_PASSWORD="$(sed -n 's/^BLUEMOON_ADMIN_PASSWORD=//p' .env)"
+          scripts/smoke-test-docker.sh
+      - name: Sao lưu rồi khôi phục vào CSDL khác
+        run: scripts/khoi-phuc.sh "$(scripts/sao-luu.sh)" bluemoon_thu
+      - if: failure()
+        run: docker compose logs --tail 200
+
   frontend-test-build:
     name: Frontend (Vitest + Vite Build)
     runs-on: ubuntu-latest

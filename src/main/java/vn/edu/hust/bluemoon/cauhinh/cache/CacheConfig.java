@@ -5,7 +5,9 @@ import com.github.benmanes.caffeine.cache.Expiry;
 import com.github.benmanes.caffeine.cache.Ticker;
 import java.time.Duration;
 import java.util.List;
+import java.util.concurrent.Callable;
 import java.util.concurrent.ThreadLocalRandom;
+import java.util.concurrent.atomic.AtomicLong;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.cache.CacheManager;
 import org.springframework.cache.annotation.EnableCaching;
@@ -22,26 +24,23 @@ import org.springframework.context.annotation.Configuration;
  * - Kết hợp @Cacheable(sync = true) để chống Cache Stampede (single-flight: 1 luồng tải DB).
  * - Khi bluemoon.redis.enabled=true (nhiều máy chủ): RedisCacheConfig kích hoạt Cache 2 tầng
  *   L1 (Caffeine cục bộ TTL ngắn) + L2 (Redis dùng chung TTL dài) + Pub/Sub đồng bộ evict.
+ * - Từng cache do module sở hữu khai báo bằng KhaiBaoCache.
  * - Tuyệt đối không cache số dư/công nợ lúc ghi nộp tiền (luôn đọc và khóa trực tiếp trên CSDL).
  */
 @Configuration
 @EnableCaching
 public class CacheConfig {
 
-    public static final String TAI_KHOAN_AUTH = "taiKhoanAuth";
-    public static final String TONG_QUAN = "tongQuan";
-
     @Bean
     @ConditionalOnProperty(name = "bluemoon.redis.enabled", havingValue = "false", matchIfMissing = true)
-    public CacheManager caffeineCacheManager() {
+    public CacheManager caffeineCacheManager(List<KhaiBaoCache> khaiBao) {
         SimpleCacheManager manager = new SimpleCacheManager();
-        manager.setCaches(List.of(
-                // TAI_KHOAN_AUTH: Hard TTL = 5 phút + jitter [0..60s], Idle TTL = 2 phút
-                taoCaffeineCache(TAI_KHOAN_AUTH, 500, Duration.ofMinutes(5), Duration.ofSeconds(60), Duration.ofMinutes(2)),
-                // TONG_QUAN: Hard TTL = 2 phút + jitter [0..30s], Idle TTL = 1 phút
-                taoCaffeineCache(TONG_QUAN, 10, Duration.ofMinutes(2), Duration.ofSeconds(30), Duration.ofMinutes(1))
-        ));
+        manager.setCaches(khaiBao.stream().map(k -> taoCaffeineCache(k, k.motMay())).toList());
         return manager;
+    }
+
+    static CaffeineCache taoCaffeineCache(KhaiBaoCache k, KhaiBaoCache.ThoiHan han) {
+        return taoCaffeineCache(k.ten(), k.toiDa(), han.ghi(), han.lech(), han.nghi());
     }
 
     /**
@@ -77,6 +76,23 @@ public class CacheConfig {
                     }
                 }).recordStats().build();
         return new CaffeineCache(ten, cache) {
+            private final AtomicLong dotXoa = new AtomicLong();
+
+            /** Caffeine không xóa mục đang nạp dở khi xóa tất cả, nên nạp xong mà có đợt xóa chen vào thì tự bỏ. */
+            @Override
+            public <T> T get(Object key, Callable<T> valueLoader) {
+                long truoc = dotXoa.get();
+                T v = super.get(key, valueLoader);
+                if (dotXoa.get() != truoc) evict(key);
+                return v;
+            }
+
+            @Override
+            public void clear() {
+                dotXoa.incrementAndGet();
+                super.clear();
+            }
+
             @Override
             protected Object toStoreValue(Object value) {
                 long hanCuoi = ticker.read() + writeTtl.toNanos() + ThreadLocalRandom.current().nextLong(jitterNanos);

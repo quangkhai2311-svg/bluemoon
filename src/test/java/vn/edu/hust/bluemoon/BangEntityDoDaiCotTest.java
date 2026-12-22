@@ -16,10 +16,12 @@ import vn.edu.hust.bluemoon.cudan.dto.TamTruForm;
 import vn.edu.hust.bluemoon.cudan.entity.CanHo;
 import vn.edu.hust.bluemoon.taikhoan.dto.TaiKhoanForm;
 import vn.edu.hust.bluemoon.taikhoan.dto.ThongTinCaNhanForm;
+import vn.edu.hust.bluemoon.thuphi.dto.DieuChinhPhaiThuForm;
 import vn.edu.hust.bluemoon.thuphi.dto.DongGopForm;
 import vn.edu.hust.bluemoon.thuphi.dto.DotDongGopForm;
 import vn.edu.hust.bluemoon.thuphi.dto.KhoanThuForm;
 import vn.edu.hust.bluemoon.thuphi.dto.NopTienForm;
+import vn.edu.hust.bluemoon.thuphi.dto.SuaKhoanThuForm;
 
 /**
  * Đảm bảo mọi @ToiDaTrim trên tất cả Form DTO đều trỏ đúng tới field String có @Column trên Entity
@@ -30,7 +32,8 @@ class BangEntityDoDaiCotTest {
     private static final List<Class<?>> TAT_CA_FORM = List.of(
             CanHoForm.class, HoForm.class, NhanKhauForm.class, TamTruForm.class, ChuyenDiForm.class,
             TaiKhoanForm.class, ThongTinCaNhanForm.class,
-            KhoanThuForm.class, DotDongGopForm.class, NopTienForm.class, DongGopForm.class
+            KhoanThuForm.class, SuaKhoanThuForm.class, DieuChinhPhaiThuForm.class,
+            DotDongGopForm.class, NopTienForm.class, DongGopForm.class
     );
 
     @Test

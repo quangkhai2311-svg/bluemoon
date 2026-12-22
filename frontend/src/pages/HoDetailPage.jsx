@@ -1,13 +1,15 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { apiFetch } from '../api.js';
+import BienDongHo from './BienDongHo.jsx';
+import SuaNhanKhau from './SuaNhanKhau.jsx';
 
 const EMPTY_NK = {
   maNhanKhau: '', hoTen: '', ngaySinh: '', gioiTinh: 'NAM',
   soCccd: '', quanHeChuHo: '', ngayChuyenDen: '', noiChuyenTu: '',
 };
 
-export default function HoDetailPage({ coQuyenSua, coQuyenTamTruDoc, coQuyenTamTruGhi, liveTick }) {
+export default function HoDetailPage({ coQuyenSua: coQuyen, coQuyenTamTruDoc, coQuyenTamTruGhi, liveTick }) {
   const { id } = useParams();
   const [data, setData] = useState(null);
   const [tamTruList, setTamTruList] = useState([]);
@@ -15,7 +17,9 @@ export default function HoDetailPage({ coQuyenSua, coQuyenTamTruDoc, coQuyenTamT
   const [nkForm, setNkForm] = useState(EMPTY_NK);
   const [mode, setMode] = useState('THEM'); // THEM | CHUYEN_DEN
   const [chuyenDiId, setChuyenDiId] = useState(null);
+  const [suaId, setSuaId] = useState(null);
   const [cdForm, setCdForm] = useState({ ngayChuyenDi: '', noiChuyenDen: '' });
+  const [kieuHo, setKieuHo] = useState(null); // CHU_HO | TACH | DONG
   const [msg, setMsg] = useState('');
   const [err, setErr] = useState('');
   const [fieldErr, setFieldErr] = useState({});
@@ -56,6 +60,27 @@ export default function HoDetailPage({ coQuyenSua, coQuyenTamTruDoc, coQuyenTamT
     load();
   }, [load, liveTick]);
 
+  useEffect(() => {
+    setKieuHo(null);
+    setSuaId(null);
+  }, [id]);
+
+  const ketThucTamTru = async (t) => {
+    const homNay = new Date().toLocaleDateString('sv-SE');
+    const ngayDung = window.prompt(`Dừng ${t.tenLoai.toLowerCase()} của ${t.hoTen} từ ngày nào (năm-tháng-ngày)?`,
+      t.tuNgay > homNay ? t.tuNgay : t.denNgay < homNay ? t.denNgay : homNay);
+    if (!ngayDung) return;
+    setMsg('');
+    setErr('');
+    try {
+      await apiFetch(`/api/ho/${id}/tam-tru/${t.id}/ket-thuc`, { method: 'POST', body: JSON.stringify({ ngayDung }) });
+      setMsg(`Đã dừng ${t.tenLoai.toLowerCase()} của ${t.hoTen}`);
+      load();
+    } catch (e) {
+      setErr(e.message);
+    }
+  };
+
   const submitNk = async (e) => {
     e.preventDefault();
     setMsg('');
@@ -95,6 +120,9 @@ export default function HoDetailPage({ coQuyenSua, coQuyenTamTruDoc, coQuyenTamT
 
   if (!data) return <div className="card">{err ? <div className="alert error">{err}</div> : 'Đang tải...'}</div>;
   const { ho, dangO, lichSu } = data;
+  const coQuyenSua = coQuyen && !ho.ngayDong;
+  const moForm = (kieu) => { setMsg(''); setErr(''); setChuyenDiId(null); setSuaId(null); setKieuHo(kieu); };
+  const dangSua = dangO.find((n) => n.id === suaId);
 
   return (
     <div>
@@ -104,13 +132,30 @@ export default function HoDetailPage({ coQuyenSua, coQuyenTamTruDoc, coQuyenTamT
       </div>
 
       <div className="card">
-        <strong>Người đại diện:</strong> {ho.nguoiDaiDien} &nbsp;|&nbsp;
+        <strong>{ho.chuHoId ? 'Chủ hộ' : 'Người đại diện'}:</strong> {ho.nguoiDaiDien}
+        {!ho.chuHoId && !ho.ngayDong && ' (chưa gắn với nhân khẩu)'} &nbsp;|&nbsp;
         <strong>Điện thoại:</strong> {ho.soDienThoai || '—'} &nbsp;|&nbsp;
         <strong>Ngày lập:</strong> {ho.ngayLap}
+        {ho.ngayDong && <> &nbsp;|&nbsp; <span className="badge">Đã đóng từ {ho.ngayDong}</span></>}
+        {coQuyenSua && (
+          <div className="actions">
+            <button type="button" className="secondary sm" disabled={!dangO.some(n => n.id !== ho.chuHoId)}
+                    onClick={() => moForm('CHU_HO')}>{ho.chuHoId ? 'Đổi chủ hộ' : 'Chọn chủ hộ'}</button>
+            <button type="button" className="secondary sm" disabled={!coQuyenTamTruGhi || dangO.length < 2}
+                    onClick={() => moForm('TACH')}>Tách hộ</button>
+            <button type="button" className="danger sm" disabled={!coQuyenTamTruGhi}
+                    onClick={() => moForm('DONG')}>Đóng hộ</button>
+          </div>
+        )}
       </div>
 
       {msg && <div className="alert success">{msg}</div>}
       {err && <div className="alert error">{err}</div>}
+
+      {coQuyenSua && kieuHo && (
+        <BienDongHo key={`${ho.id}-${kieuHo}`} kieu={kieuHo} ho={ho} dangO={dangO} onDong={() => setKieuHo(null)}
+                    onXong={(thongBao) => { setKieuHo(null); setMsg(thongBao); load(); }} />
+      )}
 
       <div className="card">
         <h2>Nhân khẩu đang ở ({dangO.length})</h2>
@@ -121,6 +166,7 @@ export default function HoDetailPage({ coQuyenSua, coQuyenTamTruDoc, coQuyenTamT
               <th>Họ tên</th>
               <th>Ngày sinh</th>
               <th>Giới tính</th>
+              {coQuyenSua && <th>Số CCCD</th>}
               <th>Quan hệ chủ hộ</th>
               {coQuyenSua && <th>Biến động</th>}
             </tr>
@@ -129,13 +175,15 @@ export default function HoDetailPage({ coQuyenSua, coQuyenTamTruDoc, coQuyenTamT
             {dangO.map((n) => (
               <tr key={n.id}>
                 <td><strong>{n.maNhanKhau}</strong></td>
-                <td>{n.hoTen}</td>
+                <td>{n.hoTen}{n.id === ho.chuHoId && <> <span className="badge">Chủ hộ</span></>}</td>
                 <td>{n.ngaySinh}</td>
                 <td>{n.tenGioiTinh || '—'}</td>
+                {coQuyenSua && <td>{n.soCccd || '—'}</td>}
                 <td>{n.quanHeChuHo || '—'}</td>
                 {coQuyenSua && (
                   <td>
-                    <button className="danger sm" disabled={!coQuyenTamTruGhi} onClick={() => { setChuyenDiId(n.id); setCdForm({ ngayChuyenDi: '', noiChuyenDen: '' }); }}>
+                    <button type="button" className="secondary sm" onClick={() => { setKieuHo(null); setChuyenDiId(null); setSuaId(n.id); }}>Sửa</button>{' '}
+                    <button className="danger sm" disabled={!coQuyenTamTruGhi} onClick={() => { setKieuHo(null); setSuaId(null); setChuyenDiId(n.id); setCdForm({ ngayChuyenDi: '', noiChuyenDen: '' }); }}>
                       Chuyển đi
                     </button>
                   </td>
@@ -143,11 +191,17 @@ export default function HoDetailPage({ coQuyenSua, coQuyenTamTruDoc, coQuyenTamT
               </tr>
             ))}
             {dangO.length === 0 && (
-              <tr><td colSpan={coQuyenSua ? 6 : 5} style={{ color: '#64748b' }}>Chưa có nhân khẩu nào.</td></tr>
+              <tr><td colSpan={coQuyenSua ? 7 : 5} style={{ color: '#64748b' }}>Chưa có nhân khẩu nào.</td></tr>
             )}
           </tbody>
         </table>
       </div>
+
+      {coQuyenSua && dangSua && (
+        <SuaNhanKhau key={dangSua.id} hoId={id} nhanKhau={dangSua} laChuHo={dangSua.id === ho.chuHoId}
+                     onDong={() => setSuaId(null)}
+                     onXong={(thongBao) => { setSuaId(null); setErr(''); setMsg(thongBao); load(); }} />
+      )}
 
       {coQuyenSua && coQuyenTamTruGhi && chuyenDiId && (
         <div className="card">
@@ -317,6 +371,7 @@ export default function HoDetailPage({ coQuyenSua, coQuyenTamTruDoc, coQuyenTamT
                 <th>Thời hạn</th>
                 <th>Địa điểm</th>
                 <th>Lý do</th>
+                {coQuyenTamTruGhi && <th>Thao tác</th>}
               </tr>
             </thead>
             <tbody>
@@ -327,10 +382,13 @@ export default function HoDetailPage({ coQuyenSua, coQuyenTamTruDoc, coQuyenTamT
                   <td>{t.tuNgay} → {t.denNgay}{t.ngayDung && ` (dừng từ ${t.ngayDung})`}</td>
                   <td>{t.diaDiem || '—'}</td>
                   <td>{t.lyDo || '—'}</td>
+                  {coQuyenTamTruGhi && (
+                    <td>{!t.ngayDung && <button type="button" className="secondary sm" onClick={() => ketThucTamTru(t)}>Dừng</button>}</td>
+                  )}
                 </tr>
               ))}
               {tamTruList.length === 0 && (
-                <tr><td colSpan={5} style={{ color: '#64748b' }}>Chưa có đăng ký tạm trú / tạm vắng.</td></tr>
+                <tr><td colSpan={coQuyenTamTruGhi ? 6 : 5} style={{ color: '#64748b' }}>Chưa có đăng ký tạm trú / tạm vắng.</td></tr>
               )}
             </tbody>
           </table>

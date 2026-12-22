@@ -66,10 +66,10 @@ class HieuNangTest {
         for (int i = 1; i <= SO_HO; i++) {
             canHo.add(new Object[]{g + i, "T%02d%02d".formatted(1 + (i - 1) / 21, 1 + (i - 1) % 21), 1 + (i - 1) / 21,
                     new BigDecimal(50 + i % 70)});
-            ho.add(new Object[]{g + i, "H%04d".formatted(i), g + i, "Chủ hộ số " + i, LocalDate.of(2026, 1, 1)});
+            ho.add(new Object[]{g + i, "H%04d".formatted(i), g + i, g + i, "Chủ hộ số " + i, LocalDate.of(2026, 1, 1)});
         }
         jdbc.batchUpdate("insert into can_ho (id, ma_can_ho, tang, dien_tich) values (?,?,?,?)", canHo);
-        jdbc.batchUpdate("insert into ho (id, ma_ho, can_ho_id, nguoi_dai_dien, ngay_lap) values (?,?,?,?,?)", ho);
+        jdbc.batchUpdate("insert into ho (id, ma_ho, can_ho_id, can_ho_dang_o_id, nguoi_dai_dien, ngay_lap) values (?,?,?,?,?,?)", ho);
 
         List<Long> kyIds = new ArrayList<>();
         for (String ma : new String[]{"PDV", "PQL"}) {

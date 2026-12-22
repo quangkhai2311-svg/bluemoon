@@ -63,7 +63,7 @@ class CaNhanTest {
     }
 
     String matKhauDaBam() {
-        return db.docCaNhan("thuquy1", () -> taiKhoanRepo.findByTenDangNhapIgnoreCase("thuquy1")).orElseThrow().getMatKhau();
+        return db.docCaNhan(TaiKhoan.class, "thuquy1", () -> taiKhoanRepo.findByTenDangNhapIgnoreCase("thuquy1")).orElseThrow().getMatKhau();
     }
 
     @Nested
@@ -110,7 +110,7 @@ class CaNhanTest {
             f.setHoTen("Hoàng Thị Em Mới");
             f.setSoDienThoai("0912 345 678");
             caNhanService.capNhatThongTin("thuquy1", f);
-            TaiKhoan tk = db.docCaNhan("thuquy1", () -> taiKhoanRepo.findByTenDangNhapIgnoreCase("thuquy1")).orElseThrow();
+            TaiKhoan tk = db.docCaNhan(TaiKhoan.class, "thuquy1", () -> taiKhoanRepo.findByTenDangNhapIgnoreCase("thuquy1")).orElseThrow();
             assertThat(tk.getHoTen()).isEqualTo("Hoàng Thị Em Mới");
             assertThat(tk.getSoDienThoai()).isEqualTo("0912 345 678");
         }
@@ -123,7 +123,7 @@ class CaNhanTest {
             f.setSoDienThoai("abc");
             assertThat(DongGopTest.loiCua(() -> caNhanService.capNhatThongTin("thuquy1", f), "hoTen"))
                     .isEqualTo("Chưa nhập họ tên");
-            assertThat(db.docCaNhan("thuquy1", () -> taiKhoanRepo.findByTenDangNhapIgnoreCase("thuquy1")).orElseThrow().getHoTen()).isEqualTo("Hoàng Thị Em");
+            assertThat(db.docCaNhan(TaiKhoan.class, "thuquy1", () -> taiKhoanRepo.findByTenDangNhapIgnoreCase("thuquy1")).orElseThrow().getHoTen()).isEqualTo("Hoàng Thị Em");
         }
 
         @Test

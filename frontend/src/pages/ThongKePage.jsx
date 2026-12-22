@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { apiDownload, apiFetch, formatTien } from '../api.js';
+import TinhHinhThu from './TinhHinhThu.jsx';
 
 function formatLocalDate(d) {
   const y = d.getFullYear();
@@ -8,7 +9,7 @@ function formatLocalDate(d) {
   return `${y}-${m}-${day}`;
 }
 
-export default function ThongKePage({ liveTick }) {
+export default function ThongKePage({ coQuyenTinhHinh, liveTick }) {
   const now = new Date();
   const dauThang = formatLocalDate(new Date(now.getFullYear(), now.getMonth(), 1));
   const homNay = formatLocalDate(now);
@@ -156,6 +157,8 @@ export default function ThongKePage({ liveTick }) {
           </div>
         </>
       )}
+
+      {coQuyenTinhHinh && <TinhHinhThu liveTick={liveTick} />}
     </div>
   );
 }

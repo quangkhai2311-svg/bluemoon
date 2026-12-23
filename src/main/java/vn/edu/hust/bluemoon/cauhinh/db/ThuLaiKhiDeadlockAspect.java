@@ -23,6 +23,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 import vn.edu.hust.bluemoon.cauhinh.baomat.YeuCauQuyen;
 import vn.edu.hust.bluemoon.chung.BangEntity;
+import vn.edu.hust.bluemoon.chung.LoiCsdl;
 
 /**
  * Phục hồi sau deadlock: CSDL đã chọn một giao dịch để rollback toàn bộ, nên chạy lại từ đầu là an toàn.
@@ -60,12 +61,17 @@ public class ThuLaiKhiDeadlockAspect {
                 ThuLaiKhiDeadlockAspect::docBangGhi);
         // Rollback không thu hồi được những dòng đã gửi ra HTTP. Không phát lại báo cáo.
         if (bangGhi.isEmpty()) return jp.proceed();
+        boolean chayLaiKhiTrung = AnnotatedElementUtils.hasAnnotation(((MethodSignature) jp.getSignature()).getMethod(), ChayLaiKhiTrungKhoa.class);
         for (int lan = 1; ; lan++) {
             try (var luot = dieuTiet.xepHang(bangGhi)) {
                 return motThaoTac(jp);
             } catch (RuntimeException e) {
                 // Khóa qua EntityManager ném lỗi JPA, qua repository ném DataAccessException: nhận diện bằng mã SQL gốc.
                 String ham = jp.getSignature().toShortString();
+                if (chayLaiKhiTrung && lan < SO_LAN_TOI_DA && LoiCsdl.trungKhoa(e)) {
+                    log.info("{} vừa bị một yêu cầu cùng mã ghi trước, chạy lại để lấy kết quả đó", ham);
+                    continue;
+                }
                 if (!laDeadlock(e)) throw e;
                 List<String> bangLoi = bangGapLoi(e, bangGhi);
                 dieuTiet.ghiNhan(bangLoi);
@@ -96,7 +102,7 @@ public class ThuLaiKhiDeadlockAspect {
         }
     }
 
-    /** Chỉ thao tác ghi mới tham gia. DongGopService còn có giao dịch mở qua DbGateway. */
+    /** Chỉ thao tác ghi mới tham gia. */
     private static List<String> docBangGhi(Method ham) {
         Transactional tx = AnnotatedElementUtils.findMergedAnnotation(ham, Transactional.class);
         if (tx == null) tx = AnnotatedElementUtils.findMergedAnnotation(ham.getDeclaringClass(), Transactional.class);

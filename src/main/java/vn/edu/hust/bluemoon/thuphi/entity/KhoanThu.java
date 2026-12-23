@@ -1,6 +1,5 @@
 package vn.edu.hust.bluemoon.thuphi.entity;
 
-
 import jakarta.persistence.*;
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -8,10 +7,13 @@ import java.time.LocalDateTime;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
+import vn.edu.hust.bluemoon.chung.NghiepVuException;
+import vn.edu.hust.bluemoon.chung.TenGoi;
 import vn.edu.hust.bluemoon.chung.ThucThe;
 
 /** US-008: khoản thu bắt buộc (lập kỳ, tính số phải thu) hoặc tự nguyện (mở đợt đóng góp). */
 @Entity
+@TenGoi("khoản thu")
 @Table(name = "khoan_thu")
 public class KhoanThu implements ThucThe {
 
@@ -93,7 +95,28 @@ public class KhoanThu implements ThucThe {
                 .orElse(donGia);
     }
 
+    /** Kỳ thu chỉ dành cho khoản bắt buộc, đợt đóng góp chỉ dành cho khoản tự nguyện. Null khi lập kỳ được. */
+    public String lyDoKhongThuTheoKy() {
+        return isBatBuoc() ? null : "Khoản tự nguyện không lập kỳ; hãy mở đợt đóng góp";
+    }
+
+    /** Null khi khoản thu còn áp dụng. */
+    public String lyDoNgungApDung() {
+        return ngungApDung ? "Khoản thu đã ngừng áp dụng, không lập kỳ hay mở đợt mới được" : null;
+    }
+
+    /** Đơn giá để lập kỳ của tháng này; khoản tự nguyện thì từ chối. */
+    public BigDecimal donGiaLapKy(LocalDate dauThang) {
+        if (!isBatBuoc()) throw new NghiepVuException("thang", lyDoKhongThuTheoKy());
+        return donGiaTai(dauThang);
+    }
+
+    /** Đổi giá từ tháng này trở đi. */
     public void datDonGia(LocalDate dauThang, MucGia gia) {
+        if (!isBatBuoc()) throw new NghiepVuException("donGia", lyDoKhongThuTheoKy());
+        if (gia.donGia().compareTo(donGiaTai(dauThang)) == 0) {
+            throw new NghiepVuException("donGia", "Tháng này đang áp dụng đúng đơn giá đó");
+        }
         bangGia.put(dauThang, gia);
     }
 

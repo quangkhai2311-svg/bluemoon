@@ -9,8 +9,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.util.Optional;
-import java.util.function.Supplier;
-
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
@@ -21,25 +20,28 @@ import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import vn.edu.hust.bluemoon.cauhinh.db.DbGateway;
 import vn.edu.hust.bluemoon.taikhoan.entity.TaiKhoan;
 import vn.edu.hust.bluemoon.taikhoan.entity.VaiTro;
-import vn.edu.hust.bluemoon.taikhoan.repo.TaiKhoanRepository;
 import vn.edu.hust.bluemoon.taikhoan.service.KhoiTaoQuanTri;
+import vn.edu.hust.bluemoon.taikhoan.truyvan.HoiTaiKhoan.SoTaiKhoan;
+import vn.edu.hust.bluemoon.taikhoan.truyvan.HoiTaiKhoan.TaiKhoanTheoTen;
 
 @ExtendWith(OutputCaptureExtension.class)
 class KhoiTaoQuanTriTest {
 
-    private final TaiKhoanRepository kho = mock(TaiKhoanRepository.class);
-    /** Cổng giả chỉ chạy thẳng lệnh được đưa vào; quyền và phạm vi đã có test riêng. */
-    private final DbGateway db = mock(DbGateway.class, goi -> goi.getArguments().length == 2
-            && goi.getArgument(1) instanceof Supplier<?> lenh ? lenh.get() : null);
+    private final DbGateway db = mock(DbGateway.class);
     private final BCryptPasswordEncoder encoder = new BCryptPasswordEncoder(4);
 
+    @BeforeEach
+    void chuaCoTaiKhoan() {
+        when(db.hoi(new SoTaiKhoan())).thenReturn(0L);
+    }
+
     private void chay(String matKhau, boolean nhieuMay) {
-        new KhoiTaoQuanTri(kho, db, encoder, "admin", matKhau, nhieuMay, false).run(null);
+        new KhoiTaoQuanTri(db, encoder, "admin", matKhau, nhieuMay, false).run(null);
     }
 
     private String matKhauDaLuu() {
         var tk = ArgumentCaptor.forClass(TaiKhoan.class);
-        verify(kho).save(tk.capture());
+        verify(db).them(tk.capture());
         return tk.getValue().getMatKhau();
     }
 
@@ -63,22 +65,22 @@ class KhoiTaoQuanTriTest {
     void nhieuMayMaThieuMatKhauHoacQuaNganThiKhongChay() {
         assertThatThrownBy(() -> chay("", true)).hasMessageContaining("BLUEMOON_ADMIN_PASSWORD");
         assertThatThrownBy(() -> chay("ngan", false)).hasMessageContaining("BLUEMOON_ADMIN_PASSWORD");
-        verify(kho, never()).save(any());
+        verify(db, never()).them(any());
     }
 
     @Test
     void haiMayCungTaoThiMayThuaBoQua() {
-        when(kho.save(any())).thenThrow(new DataIntegrityViolationException("trùng"));
+        when(db.them(any())).thenThrow(new DataIntegrityViolationException("trùng"));
         chay("mat-khau-rieng", true);
     }
 
     @Test
     void banCuConMatKhauMacDinhThiCanhBao(CapturedOutput log) {
-        when(kho.count()).thenReturn(1L);
-        when(kho.findByTenDangNhapIgnoreCase("admin"))
+        when(db.hoi(new SoTaiKhoan())).thenReturn(1L);
+        when(db.hoiHeThong(new TaiKhoanTheoTen("admin")))
                 .thenReturn(Optional.of(new TaiKhoan("admin", encoder.encode("admin12345"), "Quản trị viên", VaiTro.QUAN_TRI)));
         chay("", false);
         assertThat(log.getAll()).contains("vẫn dùng mật khẩu mặc định");
-        verify(kho, never()).save(any());
+        verify(db, never()).them(any());
     }
 }

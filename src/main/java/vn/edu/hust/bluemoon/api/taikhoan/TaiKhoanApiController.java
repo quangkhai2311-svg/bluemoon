@@ -7,6 +7,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 import vn.edu.hust.bluemoon.api.live.HanhDongLive;
 import vn.edu.hust.bluemoon.api.live.LiveService;
+import vn.edu.hust.bluemoon.chung.Chuoi;
 import vn.edu.hust.bluemoon.chung.PhanTrang;
 import vn.edu.hust.bluemoon.taikhoan.dto.CapLaiMatKhauRequest;
 import vn.edu.hust.bluemoon.taikhoan.dto.DangKyRequest;
@@ -37,7 +38,7 @@ public class TaiKhoanApiController {
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public TaiKhoanDto dangKy(@RequestBody DangKyRequest req) {
-        TaiKhoanDto tk = taiKhoanService.dangKyVoiMaVaiTro(req);
+        TaiKhoanDto tk = taiKhoanService.dangKy(req);
         liveService.phat(TaiKhoan.class, HanhDongLive.DANG_KY);
         return tk;
     }
@@ -70,5 +71,9 @@ public class TaiKhoanApiController {
         return Map.of("thongBao", "Đã mở khóa tài khoản");
     }
 
-    public record DoiVaiTroRequest(String vaiTro) {}
+    public record DoiVaiTroRequest(String vaiTro) {
+        public DoiVaiTroRequest {
+            vaiTro = Chuoi.ma(vaiTro);
+        }
+    }
 }

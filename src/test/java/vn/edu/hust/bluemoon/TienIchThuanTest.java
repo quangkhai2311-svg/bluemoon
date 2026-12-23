@@ -11,9 +11,9 @@ import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.NullAndEmptySource;
 import org.junit.jupiter.params.provider.ValueSource;
 import vn.edu.hust.bluemoon.cauhinh.baomat.QuyenChuoi;
-import vn.edu.hust.bluemoon.chung.KiemTra;
-import vn.edu.hust.bluemoon.chung.NghiepVuException;
+import vn.edu.hust.bluemoon.chung.Chuoi;
 import vn.edu.hust.bluemoon.chung.NgayThang;
+import vn.edu.hust.bluemoon.chung.NghiepVuException;
 import vn.edu.hust.bluemoon.chung.SoTien;
 
 /**
@@ -118,51 +118,21 @@ class TienIchThuanTest {
         assertThat(NgayThang.doc(nhap)).isNull();
     }
 
-    // ---------- KiemTra: gom lỗi form, chuẩn hóa, mẫu LIKE ----------
-
-    @Test
-    void gomMoiLoiRoiNemMotLan() {
-        KiemTra kt = new KiemTra()
-                .batBuoc("maHo", "  ", "mã hộ")
-                .phaiChon("canHoId", null, "căn hộ")
-                .batBuoc("nguoiDaiDien", "Nguyễn Văn An", "người đại diện");
-        assertThat(kt.coLoi("maHo")).isTrue();
-        assertThat(kt.coLoi("nguoiDaiDien")).isFalse();
-        assertThatThrownBy(kt::nemNeuCoLoi)
-                .isInstanceOfSatisfying(NghiepVuException.class, e -> assertThat(e.getLoi())
-                        .containsEntry("maHo", "Chưa nhập mã hộ")
-                        .containsEntry("canHoId", "Chưa chọn căn hộ")
-                        .hasSize(2));
-    }
-
-    @Test
-    void moiTruongChiGiuLoiDauTien() {
-        KiemTra kt = new KiemTra()
-                .batBuoc("soTien", (String) null, "số tiền")
-                .neu(true, "soTien", "Số tiền phải lớn hơn 0");
-        assertThatThrownBy(kt::nemNeuCoLoi)
-                .isInstanceOfSatisfying(NghiepVuException.class,
-                        e -> assertThat(e.getLoi()).containsExactlyEntriesOf(java.util.Map.of("soTien", "Chưa nhập số tiền")));
-    }
-
-    @Test
-    void khongCoLoiThiKhongNem() {
-        new KiemTra().batBuoc("a", "x", "a").neu(false, "b", "lỗi").nemNeuCoLoi();
-    }
+    // ---------- Chuoi: chuẩn hóa, mẫu LIKE ----------
 
     @Test
     void chuanHoaChuoi() {
-        assertThat(KiemTra.chuanHoa(null)).isNull();
-        assertThat(KiemTra.chuanHoa("   ")).isNull();
-        assertThat(KiemTra.chuanHoa("  A101 ")).isEqualTo("A101");
+        assertThat(Chuoi.chuanHoa(null)).isNull();
+        assertThat(Chuoi.chuanHoa("   ")).isNull();
+        assertThat(Chuoi.chuanHoa("  A101 ")).isEqualTo("A101");
     }
 
     @Test
     void mauLikeThoatKyTuDacBiet() {
-        assertThat(KiemTra.mauChua(" ")).isNull();
-        assertThat(KiemTra.mauChua("Nguyễn")).isEqualTo("%nguyễn%");
+        assertThat(Chuoi.mauChua(" ")).isNull();
+        assertThat(Chuoi.mauChua("Nguyễn")).isEqualTo("%nguyễn%");
         // %, _ và chính ký tự thoát ! phải được thoát, để "50%" không khớp mọi chuỗi bắt đầu bằng 50
-        assertThat(KiemTra.mauChua("50%_a!")).isEqualTo("%50!%!_a!!%");
+        assertThat(Chuoi.mauChua("50%_a!")).isEqualTo("%50!%!_a!!%");
     }
 
     // ---------- QuyenChuoi: chuẩn hóa chuỗi quyền của vai trò động ----------

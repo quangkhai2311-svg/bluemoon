@@ -1,63 +1,66 @@
 package vn.edu.hust.bluemoon.cauhinh.db;
 
 import jakarta.persistence.EntityManager;
+import jakarta.persistence.EntityNotFoundException;
 import jakarta.persistence.LockModeType;
 import java.sql.Connection;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.TreeMap;
 import java.util.function.Supplier;
 import org.hibernate.Hibernate;
 import org.hibernate.LockMode;
 import org.hibernate.Session;
+import org.springframework.beans.PropertyAccessorFactory;
 import org.springframework.context.ApplicationEventPublisher;
-import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.AnonymousAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.IllegalTransactionStateException;
-import org.springframework.transaction.PlatformTransactionManager;
-import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
-import org.springframework.transaction.support.TransactionTemplate;
 import vn.edu.hust.bluemoon.cauhinh.baomat.BoKiemTraQuyen;
 import vn.edu.hust.bluemoon.chung.BangEntity;
 import vn.edu.hust.bluemoon.chung.ChiThem;
+import vn.edu.hust.bluemoon.chung.CoPhienBan;
 import vn.edu.hust.bluemoon.chung.CuaCaNhan;
 import vn.edu.hust.bluemoon.chung.KhoaCung;
+import vn.edu.hust.bluemoon.chung.KhongTimThayException;
+import vn.edu.hust.bluemoon.chung.NghiepVuException;
+import vn.edu.hust.bluemoon.chung.TenGoi;
 import vn.edu.hust.bluemoon.chung.ThucThe;
 
 /**
- * Cổng truy cập CSDL, Giao dịch nguyên tử & Khóa tập trung (Unified DB + Lock Gateway):
- * - Mọi lệnh đọc/ghi từ tầng Service đi qua định dạng thống nhất (Entity class, HanhDongDb, lambda).
- * - Cung cấp sẵn khối nguyên tử ({@link #docNguyenTu}, {@link #ghiNguyenTu}), khóa dòng tập trung ({@link #khoaDeGhi},
- *   {@link #khoaDoc}) để tầng Service thuần logic nghiệp vụ. Dòng cha cần khóa theo khai báo {@link KhoaCung} ở Entity.
- * - Điểm kiểm soát tập trung duy nhất để mở rộng Read Replica, Distributed Lock, Audit Log, Metrics.
+ * Hộp đen duy nhất mà service nhìn thấy bên dưới mình. Service nói nó cần gì, còn repository nào trả lời, quyền, khóa,
+ * thứ tự khóa, snapshot và xóa cache đều là việc của cổng này:
+ * - {@link #hoi} đọc, {@link #tim} lấy một dòng để xem, {@link #lay} và {@link #layDeSua} giữ dòng để sửa hoặc dựa vào,
+ *   {@link #them} thêm dòng, {@link #chay} lệnh hàng loạt.
+ * - Câu hỏi và lệnh là {@code record} chỉ có dữ liệu ({@link CauHoi}, {@link Lenh}); {@link DanhBaTruyVan} nối chúng với
+ *   hàm repository lúc khởi động, nên thêm bảng mới không phải sửa lớp này.
  */
 @Component
 public class DbGateway {
 
     private static final ThreadLocal<String> PHAM_VI_DA_DUYET = new ThreadLocal<>();
     private static final Map<String, Object> TUY_CHON_KHOA = Map.of("jakarta.persistence.lock.timeout", 3000);
+    private static final int CO_LO_KHOA = 500;
 
     private final BoKiemTraQuyen quyen;
     private final EntityManager entityManager;
     private final ApplicationEventPublisher events;
     private final ThuTuKhoa thuTuKhoa;
-    private final TransactionTemplate txDocNguyenTu;
-    private final TransactionTemplate txGhiNguyenTu;
+    private final DanhBaTruyVan danhBa;
 
-    public DbGateway(BoKiemTraQuyen quyen, EntityManager entityManager, PlatformTransactionManager txManager,
-                     ApplicationEventPublisher events, ThuTuKhoa thuTuKhoa) {
+    DbGateway(BoKiemTraQuyen quyen, EntityManager entityManager, ApplicationEventPublisher events, ThuTuKhoa thuTuKhoa,
+              DanhBaTruyVan danhBa) {
         this.thuTuKhoa = thuTuKhoa;
+        this.danhBa = danhBa;
         this.events = events;
         this.quyen = quyen;
         this.entityManager = entityManager;
-        this.txDocNguyenTu = new TransactionTemplate(txManager);
-        this.txDocNguyenTu.setReadOnly(true);
-        this.txDocNguyenTu.setIsolationLevel(TransactionDefinition.ISOLATION_REPEATABLE_READ);
-        this.txGhiNguyenTu = new TransactionTemplate(txManager);
     }
 
     /** Kiểm tra connection thực, kể cả khi tham gia giao dịch ngoài dùng isolation mặc định. */
@@ -67,38 +70,177 @@ public class DbGateway {
         return isolation >= Connection.TRANSACTION_REPEATABLE_READ;
     }
 
-    /** Chạy nhóm lệnh ĐỌC trong 1 MVCC snapshot duy nhất (REPEATABLE_READ, readOnly = true). */
-    public <T> T docNguyenTu(Supplier<T> lenh) {
-        // REQUIRED không tự nâng mức cô lập khi tham gia giao dịch có sẵn.
-        if (TransactionSynchronizationManager.isActualTransactionActive()) {
-            if (!dungSnapshotGiaoDich()) {
-                throw new IllegalTransactionStateException("Giao dịch ngoài cần ít nhất REPEATABLE_READ");
+    /** Đọc. Không giữ dòng nào, nên đừng quyết định việc ghi dựa vào kết quả trừ khi đang giữ dòng mà nó phụ thuộc. */
+    @SuppressWarnings("unchecked")
+    public <T> T hoi(CauHoi<T> cauHoi) {
+        var c = danhBa.cua(cauHoi);
+        return (T) doc(c.bang(), () -> c.chay(cauHoi));
+    }
+
+    /** Lấy một dòng để xem; không có thì báo 404. */
+    public <T extends ThucThe> T tim(Class<T> loai, Long id) {
+        return doc(loai, () -> id == null ? Optional.<T>empty() : danhBa.kho(loai).findById(id)).orElseThrow(() -> khongTimThay(loai));
+    }
+
+    /** Thêm một dòng và có ID ngay. Dòng cha mà nó trỏ tới phải đang được giữ bằng {@link #lay}. */
+    @SuppressWarnings("unchecked")
+    public <T extends ThucThe> T them(T dong) {
+        Class<T> loai = (Class<T>) dong.getClass();
+        T kq = ghi(loai, () -> danhBa.kho(loai).save(dong));
+        events.publishEvent(new DaGhi(loai, kq, false));
+        return kq;
+    }
+
+    /** Sửa hoặc xóa hàng loạt. Entity của bảng đó đã nạp từ trước trong cùng thao tác vẫn là bản cũ, đừng dùng tiếp. */
+    @SuppressWarnings("unchecked")
+    public <T> T chay(Lenh<T> lenh) {
+        var c = danhBa.cua(lenh);
+        T kq = (T) ghi(c.bang(), () -> c.chay(lenh));
+        events.publishEvent(new DaGhi(c.bang(), kq, false));
+        return kq;
+    }
+
+    /**
+     * Lấy mọi dòng mà thao tác cần trong MỘT yêu cầu. DbGateway tự thêm dòng cha khai báo {@link KhoaCung}, bỏ dòng trùng,
+     * sắp theo {@link ThuTuKhoa} rồi mới khóa, xét {@link TheoLuat} của hàm đang chạy, và trả về dữ liệu mới nhất.
+     * Service không phải nghĩ tới thứ tự khóa, cũng không phải tự gọi bước kiểm tra nào.
+     * {@code canSua} cần quyền ghi bảng, {@code canDua} cần quyền đọc; dòng cha được khóa để bảo vệ quyết định, không cần thêm quyền.
+     */
+    public DaLay lay(CanDong<?>... can) {
+        kiemTraGhi();
+        for (CanDong<?> c : can) kiemTraQuyen(c.loai(), c.ghi() ? HanhDongDb.W : HanhDongDb.R);
+        return layTheoThuTu(can);
+    }
+
+    /** Cách viết ngắn của {@link #lay} khi chỉ sửa một dòng; không có thì báo 404. */
+    public <T extends ThucThe> T layDeSua(Class<T> loai, Long id) {
+        return lay(CanDong.canSua(loai, id)).mot(loai, id);
+    }
+
+    /** Như trên, và từ chối nếu dòng đã đổi kể từ bản người dùng đang xem. */
+    public <T extends CoPhienBan> T layDeSua(Class<T> loai, Long id, Long phienBanDangXem) {
+        return lay(CanDong.canSua(loai, id).phienBan(phienBanDangXem)).mot(loai, id);
+    }
+
+    static KhongTimThayException khongTimThay(Class<? extends ThucThe> loai) {
+        return new KhongTimThayException("Không tìm thấy " + tenGoi(loai));
+    }
+
+    private static String tenGoi(Class<? extends ThucThe> loai) {
+        TenGoi t = loai.getAnnotation(TenGoi.class);
+        return t == null ? "dữ liệu" : t.value();
+    }
+
+    private static final class Nhom {
+        /** ID tăng dần; true là khóa ghi. */
+        final TreeMap<Long, Boolean> dong = new TreeMap<>();
+        final List<CanDong<?>> tinhSau = new ArrayList<>();
+
+        void them(Long id, boolean ghi) {
+            dong.merge(id, ghi, Boolean::logicalOr);
+        }
+    }
+
+    private DaLay layTheoThuTu(CanDong<?>... can) {
+        var nhom = new TreeMap<Class<? extends ThucThe>, Nhom>(thuTuKhoa);
+        for (CanDong<?> c : can) {
+            Nhom n = nhom.computeIfAbsent(c.loai(), k -> new Nhom());
+            if (c.tinhSau() == null) c.ids().forEach(id -> n.them(id, c.ghi()));
+            else n.tinhSau.add(c);
+        }
+        boolean snapshot = dungSnapshotGiaoDich();
+        // Đi từ bảng cuối ngược lên: cha vừa thêm luôn đứng trước nên sẽ được xét ở vòng sau.
+        for (var loai = nhom.lastKey(); loai != null; loai = nhom.lowerKey(loai)) themDongCha(nhom, loai, snapshot);
+
+        DaLay kq = new DaLay();
+        nhom.forEach((loai, n) -> khoaMotBang(kq, loai, n, snapshot));
+        for (CanDong<?> c : can) if (c.phienBanDangXem() != null) kiemTraPhienBan(kq, c);
+        ChayLuatAspect.daGiuDong(kq);
+        return kq;
+    }
+
+    private static void kiemTraPhienBan(DaLay kq, CanDong<?> c) {
+        for (Long id : c.ids()) {
+            if (kq.mot(c.loai(), id) instanceof CoPhienBan d && !c.phienBanDangXem().equals(d.getPhienBan())) {
+                throw new NghiepVuException("chung", "Dữ liệu " + tenGoi(c.loai())
+                        + " đã được người khác cập nhật, hãy tải lại trang trước khi lưu");
             }
         }
-        return txDocNguyenTu.execute(status -> lenh.get());
     }
 
-    /** Chạy nhóm lệnh GHI trong 1 giao dịch nguyên tử (rollback toàn bộ nếu có ngoại lệ). */
-    public <T> T ghiNguyenTu(Supplier<T> lenh) {
-        kiemTraGhi();
-        return txGhiNguyenTu.execute(status -> lenh.get());
+    /** Dòng lấy để sửa có sẵn các quan hệ mà findById khai nạp kèm, vì nơi hiển thị đọc chúng sau khi giao dịch đã đóng. */
+    private void napKem(Class<? extends ThucThe> loai, Object dong) {
+        for (String duong : danhBa.napKemCua(loai)) {
+            Object hienTai = dong;
+            for (String truong : duong.split("\\.")) {
+                hienTai = PropertyAccessorFactory.forDirectFieldAccess(Hibernate.unproxy(hienTai)).getPropertyValue(truong);
+                if (hienTai == null) break;
+                Hibernate.initialize(hienTai);
+            }
+        }
     }
 
-    /**
-     * Khóa dòng để sửa (SELECT ... FOR UPDATE, chờ tối đa 3 giây) và lo luôn các dòng cha khai báo {@link KhoaCung}.
-     * Chỉ cần quyền ghi trên bảng của dòng này; dòng cha được khóa để bảo vệ quyết định, không phải để cấp quyền sửa.
-     */
-    public <T extends ThucThe> Optional<T> khoaDeGhi(Class<T> entityClass, Object id) {
-        kiemTraGhi();
-        return thucThi(entityClass, HanhDongDb.W, () -> khoaKemCha(entityClass, id));
+    /** Quan hệ {@link KhoaCung} không đổi được nên ID cha đọc trước khi khóa vẫn đúng. */
+    private void themDongCha(TreeMap<Class<? extends ThucThe>, Nhom> nhom, Class<? extends ThucThe> loai, boolean snapshot) {
+        var cacCha = thuTuKhoa.khoaCung(loai);
+        if (cacCha.isEmpty()) return;
+        Nhom n = nhom.get(loai);
+        for (CanDong<?> c : n.tinhSau) {
+            if (c.kieu() != CanDong.Kieu.KHOA_HET) {
+                throw new IllegalStateException(loai.getSimpleName() + " có @KhoaCung nên phải biết ID ngay từ đầu để khóa dòng cha trước");
+            }
+        }
+        for (Long id : List.copyOf(n.dong.keySet())) {
+            if (!n.dong.get(id)) continue;
+            Object dong = entityManager.find(loai, id);
+            if (dong == null) { // coi như không có, để không khóa con khi chưa khóa cha
+                n.dong.remove(id);
+                continue;
+            }
+            for (var cha : cacCha) {
+                // Ngoài snapshot thì khóa con rồi đọc lại cha là đủ, xem khoaMotBang.
+                if (cha.ghi() || snapshot) {
+                    nhom.computeIfAbsent(cha.loai(), k -> new Nhom()).them(idCua(cha.cua(Hibernate.unproxy(dong))), cha.ghi());
+                }
+            }
+        }
     }
 
-    /**
-     * Khóa theo mã thay vì ID. Tìm ID không khóa rồi khóa theo khóa chính: điều kiện như lower(ma) không dùng được
-     * chỉ mục, khóa trực tiếp sẽ đụng cả bảng.
-     */
-    public <T extends ThucThe> Optional<T> khoaDeGhi(Class<T> entityClass, Supplier<Optional<Long>> timId) {
-        return thucThi(entityClass, HanhDongDb.W, timId).flatMap(id -> khoaDeGhi(entityClass, id));
+    private <T extends ThucThe> void khoaMotBang(DaLay kq, Class<T> loai, Nhom n, boolean snapshot) {
+        String bang = BangEntity.tenBang(loai);
+        kq.themBang(loai);
+        boolean khoaHet = false;
+        for (CanDong<?> c : n.tinhSau) {
+            // Các bảng đứng trước đã khóa xong, nên danh sách đọc lúc này là danh sách cuối cùng.
+            var tl = danhBa.cua(c.tinhSau());
+            if (!tl.bang().equals(loai)) throw new IllegalStateException(c.tinhSau() + " không hỏi về bảng " + bang);
+            ((List<?>) trongPhamVi(bang + ":" + HanhDongDb.R.ma(), () -> tl.chay(c.tinhSau()))).forEach(id -> n.them((Long) id, c.ghi()));
+            khoaHet |= c.kieu() == CanDong.Kieu.KHOA_HET;
+        }
+        thuTuKhoa.xinKhoa(bang, n.dong);
+        if (khoaHet) {
+            khoaCaNhom(bang, List.copyOf(n.dong.keySet()));
+            return;
+        }
+        n.dong.forEach((id, ghi) -> timVaKhoa(loai, id, ghi ? LockModeType.PESSIMISTIC_WRITE : LockModeType.PESSIMISTIC_READ)
+                .ifPresent(dong -> {
+                    if (ghi && !snapshot) {
+                        // Bên đổi dòng cha cũng phải khóa dòng này, nên từ đây tới lúc commit cha không đổi nữa.
+                        for (var cha : thuTuKhoa.khoaCung(loai)) if (!cha.ghi()) docLai(cha.loai(), cha.cua(Hibernate.unproxy(dong)));
+                    }
+                    kq.them(loai, id, dong, ghi);
+                    if (!ghi) return;
+                    napKem(loai, dong);
+                    events.publishEvent(new DaGhi(loai, dong, true));
+                }));
+    }
+
+    /** Khóa theo khóa chính, ID tăng dần. Tên bảng lấy từ khai báo Entity, không phải dữ liệu người dùng. */
+    private void khoaCaNhom(String bang, List<Long> ids) {
+        for (int i = 0; i < ids.size(); i += CO_LO_KHOA) {
+            entityManager.createNativeQuery("select id from " + bang + " where id in (:ids) order by id for update")
+                    .setParameter("ids", ids.subList(i, Math.min(ids.size(), i + CO_LO_KHOA))).getResultList();
+        }
     }
 
     private static void kiemTraGhi() {
@@ -107,46 +249,8 @@ public class DbGateway {
         }
     }
 
-    /**
-     * Khóa đọc: nhiều người cùng giữ được, nhưng ai muốn khóa ghi dòng này phải chờ. Dùng khi quyết định dựa vào dòng
-     * mà không sửa nó. H2 không có khóa đọc nên dùng khóa ghi.
-     */
-    public <T extends ThucThe> Optional<T> khoaDoc(Class<T> entityClass, Object id) {
-        kiemTraGhi();
-        return thucThi(entityClass, HanhDongDb.R, () -> timVaKhoa(entityClass, id, LockModeType.PESSIMISTIC_READ));
-    }
-
-    /** Cha trước, con sau. Quan hệ {@link KhoaCung} không đổi được nên ID cha đọc trước khi khóa vẫn đúng. */
-    private <T extends ThucThe> Optional<T> khoaKemCha(Class<T> type, Object id) {
-        var cacCha = thuTuKhoa.khoaCung(type);
-        if (cacCha.isEmpty()) return timVaKhoa(type, id, LockModeType.PESSIMISTIC_WRITE);
-        T dong = entityManager.find(type, id);
-        // Dòng vừa được thêm sau snapshot: chỉ đọc có khóa mới thấy, nên đành khóa con trước.
-        if (dong == null) dong = timVaKhoa(type, id, LockModeType.PESSIMISTIC_WRITE).orElse(null);
-        if (dong == null) return Optional.empty();
-        Object that = Hibernate.unproxy(dong);
-        boolean snapshot = dungSnapshotGiaoDich();
-        for (var cha : cacCha) {
-            if (cha.ghi()) khoaChaDeGhi(cha.loai(), idCua(cha.cua(that)));
-            // Đọc thường trong snapshot chỉ thấy bản cũ, nên phải khóa đọc.
-            else if (snapshot) timVaKhoa(cha.loai(), idCua(cha.cua(that)), LockModeType.PESSIMISTIC_READ);
-        }
-        Optional<T> daKhoa = timVaKhoa(type, id, LockModeType.PESSIMISTIC_WRITE);
-        if (!snapshot && daKhoa.isPresent()) {
-            // Bên đổi dòng cha cũng phải khóa dòng này, nên từ đây tới lúc commit cha không đổi nữa.
-            Object moi = Hibernate.unproxy(daKhoa.get());
-            for (var cha : cacCha) if (!cha.ghi()) docLai(cha.loai(), cha.cua(moi));
-        }
-        return daKhoa;
-    }
-
-    private <C extends ThucThe> void khoaChaDeGhi(Class<C> loai, Object id) {
-        // Lời gọi nội bộ không đi qua proxy AOP, nên tự báo để cache của dòng cha được xóa.
-        khoaKemCha(loai, id).ifPresent(dong -> events.publishEvent(new DaCapNhat(loai, dong)));
-    }
-
-    private Object idCua(Object dong) {
-        return entityManager.getEntityManagerFactory().getPersistenceUnitUtil().getIdentifier(dong);
+    private Long idCua(Object dong) {
+        return (Long) entityManager.getEntityManagerFactory().getPersistenceUnitUtil().getIdentifier(dong);
     }
 
     /** Lấy trạng thái mới nhất đã commit mà không khóa. Dòng đang giữ khóa thì đã mới và có thể đang sửa dở. */
@@ -159,29 +263,37 @@ public class DbGateway {
     }
 
     /**
-     * Khóa rồi mới đọc lại, vì find() trên entity đã nạp chỉ nâng khóa mà giữ nguyên dữ liệu cũ.
+     * Dòng chưa nạp thì đọc và khóa trong một câu lệnh, luôn thấy bản mới nhất; người khác vừa xóa thì là không có.
+     * Dòng đã nạp thì khóa rồi đọc lại, vì find() khi đó chỉ nâng khóa mà giữ nguyên dữ liệu cũ.
+     * PESSIMISTIC_READ cho nhiều người cùng giữ; H2 không có loại này nên dùng khóa ghi.
      * Chỉ dùng JPA và API công khai của Hibernate: không dùng gói spi/internal, KienTrucTest chặn.
      */
+    @SuppressWarnings("unchecked")
     private <T extends ThucThe> Optional<T> timVaKhoa(Class<T> type, Object id, LockModeType kieu) {
-        boolean ghi = kieu == LockModeType.PESSIMISTIC_WRITE;
-        LockMode can = ghi ? LockMode.PESSIMISTIC_WRITE : LockMode.PESSIMISTIC_READ;
-        thuTuKhoa.sapKhoaDong(BangEntity.tenBang(type), id, ghi);
-        T dong = entityManager.find(type, id);
-        // Snapshot có thể chưa thấy dòng vừa commit; đọc có khóa thì thấy.
-        if (dong == null) return Optional.ofNullable(entityManager.find(type, id, kieu, TUY_CHON_KHOA));
-        if (dangGiuKhoa(dong, can)) return Optional.of(dong);
-        // refresh bỏ thay đổi đang chờ, nên đẩy xuống trước. Chính dòng này vừa bị ghi nghĩa là đã sửa khi chưa khóa.
-        entityManager.flush();
-        if (dangGiuKhoa(dong, can)) {
-            throw new OptimisticLockingFailureException("Cần khóa dòng trước khi thay đổi dữ liệu");
+        T dong = entityManager.getReference(type, id);
+        if (!entityManager.getEntityManagerFactory().getPersistenceUnitUtil().isLoaded(dong)) {
+            return Optional.ofNullable((T) Hibernate.unproxy(entityManager.find(type, id, kieu, TUY_CHON_KHOA)));
         }
-        entityManager.refresh(dong, kieu, TUY_CHON_KHOA);
-        return Optional.of(dong);
+        if (dangGiuKhoa(dong, kieu == LockModeType.PESSIMISTIC_WRITE ? LockMode.PESSIMISTIC_WRITE : LockMode.PESSIMISTIC_READ)) {
+            return Optional.of((T) Hibernate.unproxy(dong));
+        }
+        // refresh bỏ thay đổi đang chờ, nên đẩy xuống trước. ChanSuaChuaKhoa từ chối nếu có dòng bị sửa khi chưa khóa.
+        entityManager.flush();
+        try {
+            entityManager.refresh(dong, kieu, TUY_CHON_KHOA);
+        } catch (EntityNotFoundException e) {
+            // JPA đã đánh dấu giao dịch phải rollback, nên phải báo lỗi chứ không coi như rỗng để làm tiếp.
+            throw khongTimThay(type);
+        }
+        return Optional.of((T) Hibernate.unproxy(dong));
     }
 
     /** WRITE: giao dịch này đã INSERT/UPDATE dòng, CSDL đã giữ khóa ghi. */
     private boolean dangGiuKhoa(Object dong, LockMode can) {
-        LockMode khoa = entityManager.unwrap(Session.class).getCurrentLockMode(dong);
+        return duKhoa(entityManager.unwrap(Session.class).getCurrentLockMode(dong), can);
+    }
+
+    static boolean duKhoa(LockMode khoa, LockMode can) {
         return khoa == LockMode.WRITE || !khoa.lessThan(can);
     }
 
@@ -197,45 +309,49 @@ public class DbGateway {
         entityManager.persist(dong);
     }
 
-    public record DaCapNhat(Class<? extends ThucThe> bang, ThucThe dong) {}
+    /**
+     * Phát ngay khi ghi, trong giao dịch.
+     * @param dong    dòng vừa thêm hoặc vừa giữ để sửa, hay kết quả của lệnh hàng loạt
+     * @param capNhat true khi giữ một dòng có sẵn để sửa
+     */
+    public record DaGhi(Class<? extends ThucThe> bang, Object dong, boolean capNhat) {}
 
-    /** Đọc nội bộ vẫn bó hẹp theo bảng và không mở phạm vi ghi. */
-    public <T> T docHeThong(Class<? extends ThucThe> bang, Supplier<T> lenh) {
+    /** Đọc nội bộ trong hàm có {@link DocHeThong}: không xét quyền người dùng, chỉ trả lời câu hỏi đọc. */
+    @SuppressWarnings("unchecked")
+    public <T> T hoiHeThong(CauHoi<T> cauHoi) {
         if (!BaoVeTruyCapDbAspect.dangDocHeThong()) {
             throw new AccessDeniedException("Đọc nội bộ yêu cầu @DocHeThong");
         }
-        return trongPhamVi(BangEntity.tenBang(bang) + ":" + HanhDongDb.R.ma(), lenh);
+        var c = danhBa.cua(cauHoi);
+        return (T) trongPhamVi(BangEntity.tenBang(c.bang()) + ":" + HanhDongDb.R.ma(), () -> c.chay(cauHoi));
     }
 
-    public <T> T doc(Class<? extends ThucThe> entityClass, Supplier<T> lenh) {
-        return thucThi(entityClass, HanhDongDb.R, lenh);
+    /** US-018: hỏi về dòng của CHÍNH người đang đăng nhập, không cần quyền đọc cả bảng (chống IDOR). */
+    @SuppressWarnings("unchecked")
+    public <T> T hoiCaNhan(String tenDangNhap, CauHoi<T> cauHoi) {
+        var c = danhBa.cua(cauHoi);
+        return (T) caNhan(c.bang(), tenDangNhap, HanhDongDb.R, () -> c.chay(cauHoi));
     }
 
-    public <T> T ghi(Class<? extends ThucThe> entityClass, Supplier<T> lenh) {
-        return thucThi(entityClass, HanhDongDb.W, lenh);
-    }
-
-    public void ghi(Class<? extends ThucThe> entityClass, Runnable lenh) {
-        thucThi(entityClass, HanhDongDb.W, () -> {
-            lenh.run();
-            return null;
-        });
-    }
-
-    /**
-     * US-018: Chỉ cho phép đọc trên đúng bản ghi tài khoản của CHÍNH người đang đăng nhập (tự xác minh danh tính, chống IDOR).
-     */
-    public <T> T docCaNhan(Class<? extends CuaCaNhan> bang, String tenDangNhap, Supplier<T> lenh) {
-        return caNhan(bang, tenDangNhap, HanhDongDb.R, lenh);
-    }
-
-    /** Khóa bản ghi của chính mình để sửa. Tìm ID trước rồi khóa theo khóa chính như {@link #khoaDeGhi(Class, Supplier)}. */
-    public <T extends CuaCaNhan> Optional<T> khoaCaNhan(Class<T> bang, String tenDangNhap, Supplier<Optional<Long>> timId) {
+    /** Lấy dòng của chính mình để sửa, không cần quyền ghi cả bảng. */
+    public <T extends CuaCaNhan> T layCaNhanDeSua(Class<T> bang, String tenDangNhap, CauHoi<List<Long>> timId) {
         kiemTraGhi();
-        return caNhan(bang, tenDangNhap, HanhDongDb.W, () -> timId.get().flatMap(id -> khoaKemCha(bang, id)));
+        return caNhan(bang, tenDangNhap, HanhDongDb.W, () -> layTheoThuTu(CanDong.canSua(bang, timId))).het(bang).stream()
+                .findFirst().orElseThrow(() -> khongTimThay(bang));
     }
 
-    private <T> T caNhan(Class<? extends CuaCaNhan> bang, String tenDangNhap, HanhDongDb hanhDong, Supplier<T> lenh) {
+    <T> T doc(Class<? extends ThucThe> bang, Supplier<T> lenh) {
+        return trongPhamVi(kiemTraQuyen(bang, HanhDongDb.R), lenh);
+    }
+
+    <T> T ghi(Class<? extends ThucThe> bang, Supplier<T> lenh) {
+        kiemTraGhi();
+        ChayLuatAspect.phaiDaXet();
+        return trongPhamVi(kiemTraQuyen(bang, HanhDongDb.W), lenh);
+    }
+
+    private <T> T caNhan(Class<? extends ThucThe> bang, String tenDangNhap, HanhDongDb hanhDong, Supplier<T> lenh) {
+        if (!CuaCaNhan.class.isAssignableFrom(bang)) throw new AccessDeniedException(bang.getSimpleName() + " không phải dữ liệu cá nhân");
         Authentication auth = SecurityContextHolder.getContext().getAuthentication();
         if (auth == null || !auth.isAuthenticated() || auth instanceof AnonymousAuthenticationToken
                 || tenDangNhap == null || !auth.getName().equalsIgnoreCase(tenDangNhap)) {
@@ -244,19 +360,17 @@ public class DbGateway {
         return trongPhamVi(BangEntity.tenBang(bang) + ":" + hanhDong.ma(), lenh);
     }
 
-    private <T> T thucThi(Class<? extends ThucThe> entityClass, HanhDongDb hanhDong, Supplier<T> lenh) {
-        if (hanhDong == HanhDongDb.W) kiemTraGhi();
+    private String kiemTraQuyen(Class<? extends ThucThe> entityClass, HanhDongDb hanhDong) {
         String yeuCau = BangEntity.tenBang(entityClass) + ":" + hanhDong.ma();
         Authentication auth = SecurityContextHolder.getContext().getAuthentication();
-        if (auth != null && auth.isAuthenticated() && !(auth instanceof AnonymousAuthenticationToken)) {
-            if (!quyen.choPhepNhanh(auth, yeuCau)) {
-                throw new AccessDeniedException("DbGateway từ chối: thiếu quyền '" + yeuCau + "'");
-            }
+        if (auth != null && auth.isAuthenticated() && !(auth instanceof AnonymousAuthenticationToken)
+                && !quyen.choPhepNhanh(auth, yeuCau)) {
+            throw new AccessDeniedException("DbGateway từ chối: thiếu quyền '" + yeuCau + "'");
         }
-        return trongPhamVi(yeuCau, lenh);
+        return yeuCau;
     }
 
-    private static <T> T trongPhamVi(String yeuCau, Supplier<T> lenh) {
+    private static <T> T trongPhamVi(String yeuCau, Supplier<? extends T> lenh) {
         String truoc = PHAM_VI_DA_DUYET.get();
         PHAM_VI_DA_DUYET.set(yeuCau);
         try {
@@ -272,7 +386,7 @@ public class DbGateway {
 
     /**
      * Cho phép BaoVeTruyCapDbAspect xác nhận lệnh đang đi hợp lệ qua DbGateway cho ĐÚNG bảng và ĐÚNG mức đọc/ghi
-     * (chống bypass, chống gọi chéo bảng, và chống đặt nhầm lệnh ghi như save/delete/khoa bên trong db.doc()).
+     * (chống bypass, chống gọi chéo bảng, và chống lệnh ghi lọt vào phạm vi chỉ đọc).
      */
     static boolean daDuyetCho(String bang, boolean laGhi) {
         String phamVi = PHAM_VI_DA_DUYET.get();

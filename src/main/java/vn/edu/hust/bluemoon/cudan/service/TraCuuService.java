@@ -6,9 +6,8 @@ import java.util.List;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
-import vn.edu.hust.bluemoon.cauhinh.db.DbGateway;
 import vn.edu.hust.bluemoon.cauhinh.baomat.YeuCauQuyen;
-import vn.edu.hust.bluemoon.chung.KiemTra;
+import vn.edu.hust.bluemoon.cauhinh.db.DbGateway;
 import vn.edu.hust.bluemoon.chung.NhanDong;
 import vn.edu.hust.bluemoon.chung.PhanTrang;
 import vn.edu.hust.bluemoon.cudan.dto.TraCuuNhanKhauDto;
@@ -16,7 +15,8 @@ import vn.edu.hust.bluemoon.cudan.entity.LoaiCuTru;
 import vn.edu.hust.bluemoon.cudan.entity.NhanKhau;
 import vn.edu.hust.bluemoon.cudan.entity.TamTruTamVang;
 import vn.edu.hust.bluemoon.cudan.entity.TrangThaiCuTru;
-import vn.edu.hust.bluemoon.cudan.repo.NhanKhauRepository;
+import vn.edu.hust.bluemoon.cudan.truyvan.HoiCuDan.TraCuuNhanKhau;
+import vn.edu.hust.bluemoon.cudan.truyvan.HoiCuDan.TraCuuNhanKhauSauId;
 
 /**
  * US-007: tra cứu nhân khẩu theo hộ, căn hộ, họ tên, loại cư trú hôm nay bằng CQRS DTO Projection.
@@ -27,13 +27,11 @@ import vn.edu.hust.bluemoon.cudan.repo.NhanKhauRepository;
 @YeuCauQuyen(doc = {NhanKhau.class, TamTruTamVang.class})
 public class TraCuuService {
 
-    private final NhanKhauRepository nhanKhauRepo;
     private final DbGateway db;
     private final QuyenXemCccd quyenXemCccd;
     private final Clock clock;
 
-    public TraCuuService(NhanKhauRepository nhanKhauRepo, DbGateway db, QuyenXemCccd quyenXemCccd, Clock clock) {
-        this.nhanKhauRepo = nhanKhauRepo;
+    public TraCuuService(DbGateway db, QuyenXemCccd quyenXemCccd, Clock clock) {
         this.db = db;
         this.quyenXemCccd = quyenXemCccd;
         this.clock = clock;
@@ -68,13 +66,10 @@ public class TraCuuService {
         boolean daChuyenDi = loai == LoaiCuTru.DA_CHUYEN_DI;
         TrangThaiCuTru trangThai = daChuyenDi ? TrangThaiCuTru.DA_CHUYEN_DI : TrangThaiCuTru.DANG_O;
         String loaiLoc = (loai == null || daChuyenDi) ? null : loai.name();
-        String mauHo = KiemTra.mauChua(maHo);
-        String mauCanHo = KiemTra.mauChua(maCanHo);
-        String mauTen = KiemTra.mauChua(hoTen);
         var trang = PhanTrang.tao(page, size);
-        List<TraCuuNhanKhauDto> ds = db.doc(NhanKhau.class, () -> theoId
-                ? nhanKhauRepo.traCuuDtoKeyset(trangThai, mauHo, mauCanHo, mauTen, homNay, loaiLoc, sauId, trang)
-                : nhanKhauRepo.traCuuDto(trangThai, mauHo, mauCanHo, mauTen, homNay, loaiLoc, trang));
+        List<TraCuuNhanKhauDto> ds = db.hoi(theoId
+                ? new TraCuuNhanKhauSauId(trangThai, maHo, maCanHo, hoTen, homNay, loaiLoc, sauId, trang)
+                : new TraCuuNhanKhau(trangThai, maHo, maCanHo, hoTen, homNay, loaiLoc, trang));
         return quyenXemCccd.duoc() ? ds : ds.stream().map(TraCuuNhanKhauDto::anCccd).toList();
     }
 }

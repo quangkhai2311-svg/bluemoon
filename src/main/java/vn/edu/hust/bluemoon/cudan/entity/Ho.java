@@ -1,17 +1,20 @@
 package vn.edu.hust.bluemoon.cudan.entity;
 
-
 import jakarta.persistence.*;
 import java.time.LocalDate;
-import vn.edu.hust.bluemoon.chung.ThucThe;
+import vn.edu.hust.bluemoon.chung.CoPhienBan;
+import vn.edu.hust.bluemoon.chung.NgayThang;
+import vn.edu.hust.bluemoon.chung.NghiepVuException;
+import vn.edu.hust.bluemoon.chung.TenGoi;
 
 @Entity
+@TenGoi("hộ")
 @Table(name = "ho",
         uniqueConstraints = {
                 @UniqueConstraint(name = "uk_ho_can_ho_dang_o", columnNames = "can_ho_dang_o_id"),
                 @UniqueConstraint(name = "uk_ho_chu_ho", columnNames = "chu_ho_id")},
         indexes = @Index(name = "ix_ho_nguoi_dai_dien", columnList = "nguoi_dai_dien"))
-public class Ho implements ThucThe {
+public class Ho implements CoPhienBan {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -68,9 +71,15 @@ public class Ho implements ThucThe {
     public String getNguoiDaiDien() { return nguoiDaiDien; }
     public String getSoDienThoai() { return soDienThoai; }
     public LocalDate getNgayLap() { return ngayLap; }
+    @Override
     public Long getPhienBan() { return phienBan; }
     public LocalDate getNgayDong() { return ngayDong; }
     public Long getChuHoId() { return chuHo == null ? null : chuHo.getId(); }
+
+    /** Hộ đã đóng chỉ còn để tra cứu. Null khi hộ đang hoạt động. */
+    public String lyDoDaDong() {
+        return ngayDong == null ? null : "Hộ " + maHo + " đã đóng từ " + ngayDong.format(NgayThang.HIEN_THI) + ", không sửa được nữa";
+    }
 
     public void doiChuHo(NhanKhau chuHoMoi) {
         this.chuHo = chuHoMoi;
@@ -90,6 +99,10 @@ public class Ho implements ThucThe {
 
     /** US-003: mã hộ và căn hộ không sửa vì các kỳ thu đã lập tham chiếu tới. */
     public void capNhat(String nguoiDaiDien, String soDienThoai) {
+        if (ngayDong != null) throw new NghiepVuException("chung", lyDoDaDong());
+        if (chuHo != null && !this.nguoiDaiDien.equals(nguoiDaiDien)) {
+            throw new NghiepVuException("nguoiDaiDien", "Chủ hộ là một nhân khẩu trong hộ, hãy dùng Đổi chủ hộ");
+        }
         this.nguoiDaiDien = nguoiDaiDien;
         this.soDienThoai = soDienThoai;
     }

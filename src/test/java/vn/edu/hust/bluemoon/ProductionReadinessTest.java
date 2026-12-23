@@ -16,6 +16,7 @@ import org.springframework.http.MediaType;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.web.servlet.MockMvc;
+import vn.edu.hust.bluemoon.taikhoan.dto.VaiTroRequest;
 import vn.edu.hust.bluemoon.taikhoan.service.VaiTroService;
 
 /** Kiểm chứng 3 trụ cột Production Readiness: Actuator + X-Request-Id, Rate Limit đăng nhập (429), Audit Log bất biến. */
@@ -59,7 +60,7 @@ class ProductionReadinessTest {
     @Test
     @WithMockUser(username = "admin", authorities = {"perm:*:r", "perm:*:w", "perm:*:e"})
     void ghiVaDocNhatKyKiemToanChoQuanTri() throws Exception {
-        vaiTroService.tao("KIEM_TOAN_TEST", "Kiểm toán thử", "can_ho:r");
+        vaiTroService.tao(new VaiTroRequest("KIEM_TOAN_TEST", "Kiểm toán thử", "can_ho:r", null));
 
         mvc.perform(get("/api/nhat-ky")
                         .with(user("admin").authorities(() -> "perm:*:r", () -> "perm:*:w", () -> "perm:*:e")))

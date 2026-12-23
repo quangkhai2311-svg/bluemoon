@@ -6,13 +6,13 @@ import java.util.List;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import vn.edu.hust.bluemoon.cauhinh.db.DbGateway;
 import vn.edu.hust.bluemoon.cauhinh.baomat.BoKiemTraQuyen;
 import vn.edu.hust.bluemoon.cauhinh.baomat.YeuCauQuyen;
 import vn.edu.hust.bluemoon.cauhinh.db.BangGhiBoSung;
+import vn.edu.hust.bluemoon.cauhinh.db.DbGateway;
 import vn.edu.hust.bluemoon.taikhoan.dto.NhatKyDto;
 import vn.edu.hust.bluemoon.taikhoan.entity.NhatKyKiemToan;
-import vn.edu.hust.bluemoon.taikhoan.repo.NhatKyKiemToanRepository;
+import vn.edu.hust.bluemoon.taikhoan.truyvan.HoiTaiKhoan.DanhSachNhatKy;
 
 /**
  * Nhật ký kiểm toán bất biến (append-only):
@@ -23,13 +23,11 @@ import vn.edu.hust.bluemoon.taikhoan.repo.NhatKyKiemToanRepository;
 @Transactional
 public class NhatKyKiemToanService {
 
-    private final NhatKyKiemToanRepository nhatKyKiemToanRepo;
     private final DbGateway db;
     private final BoKiemTraQuyen quyen;
     private final Clock clock;
 
-    public NhatKyKiemToanService(NhatKyKiemToanRepository nhatKyKiemToanRepo, DbGateway db, BoKiemTraQuyen quyen, Clock clock) {
-        this.nhatKyKiemToanRepo = nhatKyKiemToanRepo;
+    public NhatKyKiemToanService(DbGateway db, BoKiemTraQuyen quyen, Clock clock) {
         this.db = db;
         this.quyen = quyen;
         this.clock = clock;
@@ -44,6 +42,6 @@ public class NhatKyKiemToanService {
     @Transactional(readOnly = true)
     @YeuCauQuyen(doc = NhatKyKiemToan.class)
     public List<NhatKyDto> dsDto(Pageable pageable) {
-        return db.doc(NhatKyKiemToan.class, () -> nhatKyKiemToanRepo.dsDto(pageable));
+        return db.hoi(new DanhSachNhatKy(pageable));
     }
 }

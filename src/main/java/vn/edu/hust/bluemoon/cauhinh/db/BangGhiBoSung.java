@@ -7,7 +7,7 @@ import java.lang.annotation.Target;
 import vn.edu.hust.bluemoon.chung.ThucThe;
 
 /**
- * Bảng ghi theo cơ chế riêng (ví dụ khoaCaNhan), chỉ dùng cho hàng đợi và thử lại.
+ * Bảng ghi theo cơ chế riêng (ví dụ layCaNhanDeSua), chỉ dùng cho hàng đợi và thử lại.
  * Không cấp quyền truy cập. DbGateway vẫn kiểm tra phiên và phạm vi thao tác.
  */
 @Target(ElementType.METHOD)

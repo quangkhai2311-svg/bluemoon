@@ -1,5 +1,7 @@
 package vn.edu.hust.bluemoon.cudan.repo;
 
+import vn.edu.hust.bluemoon.cauhinh.db.TraLoi;
+import vn.edu.hust.bluemoon.cudan.truyvan.HoiCuDan.*;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
@@ -14,15 +16,24 @@ import vn.edu.hust.bluemoon.cudan.entity.TrangThaiCuTru;
 
 public interface NhanKhauRepository extends JpaRepository<NhanKhau, Long> {
 
+    @TraLoi(MaNhanKhauDaCo.class)
     boolean existsByMaNhanKhauIgnoreCase(String maNhanKhau);
     @Query("select n.id from NhanKhau n where lower(n.maNhanKhau) = lower(:maNhanKhau)")
-    Optional<Long> timIdTheoMa(String maNhanKhau);
+    @TraLoi(NhanKhauTheoMa.class)
+    List<Long> timIdTheoMa(String maNhanKhau);
 
+    @TraLoi(HoSoNhanKhauCuaHo.class)
     List<NhanKhau> findByHoIdAndTrangThaiOrderByMaNhanKhauAsc(Long hoId, TrangThaiCuTru trangThai);
 
+    @Query("select n.id from NhanKhau n where n.ho.id = :hoId and n.trangThai = :trangThai")
+    @TraLoi(NhanKhauCuaHo.class)
+    List<Long> idTheoHo(Long hoId, TrangThaiCuTru trangThai);
+
     @Query("select n.maNhanKhau from NhanKhau n where n.soCccd = :soCccd and (:tru is null or n.id <> :tru)")
+    @TraLoi(MaTheoCccd.class)
     List<String> maTheoCccd(String soCccd, Long tru);
 
+    @TraLoi(SoNhanKhau.class)
     long countByTrangThai(TrangThaiCuTru trangThai);
 
     /** US-007 CQRS Read: 1 câu SQL LEFT JOIN + phân trang thật dưới DB, trả thẳng DTO (0 Entity). */
@@ -46,13 +57,19 @@ public interface NhanKhauRepository extends JpaRepository<NhanKhau, Long> {
             """;
 
     @Query(TRA_CUU + " order by h.maHo, n.maNhanKhau")
+    @TraLoi(TraCuuNhanKhau.class)
     List<TraCuuNhanKhauDto> traCuuDto(
             TrangThaiCuTru trangThai, String maHo, String maCanHo, String hoTen,
             LocalDate homNay, String loaiLoc, Pageable pageable);
 
     /** US-007 Streaming Export: Keyset Pagination theo khóa chính n.id > :sauId (luôn OFFSET 0, tốc độ O(1) mọi lô). */
     @Query(TRA_CUU + " and (:sauId is null or n.id > :sauId) order by n.id asc")
+    @TraLoi(TraCuuNhanKhauSauId.class)
     List<TraCuuNhanKhauDto> traCuuDtoKeyset(
             TrangThaiCuTru trangThai, String maHo, String maCanHo, String hoTen,
             LocalDate homNay, String loaiLoc, Long sauId, Pageable pageable);
+
+    @TraLoi(NhanKhauCoThat.class)
+    @Override
+    boolean existsById(Long id);
 }

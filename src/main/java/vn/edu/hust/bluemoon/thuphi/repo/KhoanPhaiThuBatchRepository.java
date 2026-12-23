@@ -1,5 +1,7 @@
 package vn.edu.hust.bluemoon.thuphi.repo;
 
+import vn.edu.hust.bluemoon.cauhinh.db.TraLoi;
+import vn.edu.hust.bluemoon.thuphi.truyvan.HoiThuPhi.*;
 import jakarta.persistence.EntityManager;
 import java.util.List;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -30,7 +32,8 @@ public class KhoanPhaiThuBatchRepository {
     }
 
     /** Đồng bộ các dòng cũ trước INSERT JDBC. Kỳ chỉ cần khóa chính, kể cả sau clear(). */
-    public void ghiLo(List<KhoanPhaiThu> moi) {
+    @TraLoi(ThemLoKhoan.class)
+    public int ghiLo(List<KhoanPhaiThu> moi) {
         entityManager.flush();
         if (!moi.isEmpty()) {
             List<Object[]> dong = moi.stream().map(p -> new Object[]{
@@ -40,5 +43,6 @@ public class KhoanPhaiThuBatchRepository {
             jdbc.batchUpdate(SQL_THEM_LO, dong);
         }
         entityManager.clear();
+        return moi.size();
     }
 }

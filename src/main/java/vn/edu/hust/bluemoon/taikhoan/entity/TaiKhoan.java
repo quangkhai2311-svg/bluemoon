@@ -1,10 +1,11 @@
 package vn.edu.hust.bluemoon.taikhoan.entity;
 
-
 import jakarta.persistence.*;
 import vn.edu.hust.bluemoon.chung.CuaCaNhan;
+import vn.edu.hust.bluemoon.chung.TenGoi;
 
 @Entity
+@TenGoi("tài khoản")
 @Table(name = "tai_khoan")
 public class TaiKhoan implements CuaCaNhan {
 

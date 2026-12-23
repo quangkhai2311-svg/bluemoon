@@ -4,10 +4,7 @@ import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 import java.util.Set;
-import org.aspectj.lang.annotation.AfterReturning;
-import org.aspectj.lang.annotation.Aspect;
 import org.springframework.cache.Cache;
 import org.springframework.cache.CacheManager;
 import org.springframework.context.event.EventListener;
@@ -15,13 +12,11 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 import vn.edu.hust.bluemoon.cauhinh.db.DbGateway;
-import vn.edu.hust.bluemoon.chung.ThucThe;
 
 /**
  * Tự xóa cache sau khi ghi CSDL qua DbGateway, theo luật mà từng module khai báo trong {@link KhaiBaoCache#xoaKhi()}.
  * Tầng Service không cần gọi cache thủ công. Lệnh xóa trong giao dịch chờ đến sau COMMIT và gom trùng.
  */
-@Aspect
 @Component
 public class TuDongXoaCacheAspect {
 
@@ -36,32 +31,10 @@ public class TuDongXoaCacheAspect {
     }
 
     @EventListener
-    public void sauKhiKhoaDongCha(DbGateway.DaCapNhat thayDoi) {
-        lenLichTheoThayDoi(thayDoi.bang(), Optional.of(thayDoi.dong()));
-    }
-
-    @AfterReturning(pointcut = "execution(* vn.edu.hust.bluemoon.cauhinh.db.DbGateway.ghi(..)) && args(entityClass, ..)", returning = "ketQua")
-    public void sauKhiGhi(Class<? extends ThucThe> entityClass, Object ketQua) {
-        lenLichTheoThayDoi(entityClass, ketQua);
-    }
-
-    @AfterReturning(pointcut = "execution(* vn.edu.hust.bluemoon.cauhinh.db.DbGateway.khoaDeGhi(..)) && args(entityClass, ..)", returning = "ketQua")
-    public void sauKhiKhoaDeGhi(Class<? extends ThucThe> entityClass, Object ketQua) {
-        lenLichTheoThayDoi(entityClass, ketQua);
-    }
-
-    @AfterReturning(pointcut = "execution(* vn.edu.hust.bluemoon.cauhinh.db.DbGateway.khoaCaNhan(..)) && args(entityClass, ..)", returning = "ketQua")
-    public void sauKhiKhoaCaNhan(Class<? extends ThucThe> entityClass, Object ketQua) {
-        lenLichTheoThayDoi(entityClass, ketQua);
-    }
-
-    private void lenLichTheoThayDoi(Class<? extends ThucThe> entityClass, Object ketQua) {
-        boolean laKhoaCapNhat = ketQua instanceof Optional<?>;
-        Object doiTuong = laKhoaCapNhat ? ((Optional<?>) ketQua).orElse(null) : ketQua;
-
+    public void sauKhiGhi(DbGateway.DaGhi thayDoi) {
         for (KhaiBaoCache k : khaiBao) {
-            KhaiBaoCache.LuatXoa luat = k.xoaKhi().get(entityClass);
-            String khoa = luat == null ? null : luat.khoa(doiTuong, laKhoaCapNhat);
+            KhaiBaoCache.LuatXoa luat = k.xoaKhi().get(thayDoi.bang());
+            String khoa = luat == null ? null : luat.khoa(thayDoi.dong(), thayDoi.capNhat());
             if (khoa != null) dangKyXoa(k.ten(), khoa);
         }
     }

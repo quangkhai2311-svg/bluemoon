@@ -20,7 +20,6 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
-import vn.edu.hust.bluemoon.thuphi.repo.KhoanPhaiThuRepository;
 import vn.edu.hust.bluemoon.cauhinh.db.DbGateway;
 import vn.edu.hust.bluemoon.cudan.entity.CanHo;
 import vn.edu.hust.bluemoon.cudan.service.CanHoService;
@@ -52,7 +51,6 @@ class GiaoDichNopTienTest {
     @Autowired NopTienService nopTienService;
     @Autowired LanNopRepository lanNopRepo;
     @Autowired JdbcTemplate jdbc;
-    @Autowired KhoanPhaiThuRepository phaiThuRepo;
     @Autowired DbGateway db;
 
     Long phaiThuId;
@@ -155,6 +153,6 @@ class GiaoDichNopTienTest {
     }
 
     private KhoanPhaiThu layPhaiThu(Long id) {
-        return db.doc(KhoanPhaiThu.class, () -> phaiThuRepo.findById(id)).orElseThrow();
+        return db.tim(KhoanPhaiThu.class, id);
     }
 }

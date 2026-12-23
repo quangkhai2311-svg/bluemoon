@@ -14,8 +14,9 @@ import vn.edu.hust.bluemoon.cudan.dto.HoForm;
 import vn.edu.hust.bluemoon.cudan.dto.NhanKhauForm;
 import vn.edu.hust.bluemoon.cudan.dto.TamTruForm;
 import vn.edu.hust.bluemoon.cudan.entity.CanHo;
-import vn.edu.hust.bluemoon.taikhoan.dto.TaiKhoanForm;
+import vn.edu.hust.bluemoon.taikhoan.dto.DangKyRequest;
 import vn.edu.hust.bluemoon.taikhoan.dto.ThongTinCaNhanForm;
+import vn.edu.hust.bluemoon.taikhoan.dto.VaiTroRequest;
 import vn.edu.hust.bluemoon.thuphi.dto.DieuChinhPhaiThuForm;
 import vn.edu.hust.bluemoon.thuphi.dto.DongGopForm;
 import vn.edu.hust.bluemoon.thuphi.dto.DotDongGopForm;
@@ -31,7 +32,7 @@ class BangEntityDoDaiCotTest {
 
     private static final List<Class<?>> TAT_CA_FORM = List.of(
             CanHoForm.class, HoForm.class, NhanKhauForm.class, TamTruForm.class, ChuyenDiForm.class,
-            TaiKhoanForm.class, ThongTinCaNhanForm.class,
+            DangKyRequest.class, VaiTroRequest.class, ThongTinCaNhanForm.class,
             KhoanThuForm.class, SuaKhoanThuForm.class, DieuChinhPhaiThuForm.class,
             DotDongGopForm.class, NopTienForm.class, DongGopForm.class
     );

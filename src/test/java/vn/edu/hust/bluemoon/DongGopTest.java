@@ -12,7 +12,6 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.annotation.Transactional;
-import vn.edu.hust.bluemoon.thuphi.service.NopTienService;
 import vn.edu.hust.bluemoon.cauhinh.db.DbGateway;
 import vn.edu.hust.bluemoon.chung.NghiepVuException;
 import vn.edu.hust.bluemoon.cudan.entity.Ho;
@@ -22,15 +21,16 @@ import vn.edu.hust.bluemoon.thuphi.dto.DongGopDto;
 import vn.edu.hust.bluemoon.thuphi.dto.DongGopForm;
 import vn.edu.hust.bluemoon.thuphi.dto.DotDongGopForm;
 import vn.edu.hust.bluemoon.thuphi.dto.KetQuaDongGop;
-import vn.edu.hust.bluemoon.thuphi.entity.DongGop;
 import vn.edu.hust.bluemoon.thuphi.entity.DotDongGop;
 import vn.edu.hust.bluemoon.thuphi.entity.KhoanThu;
 import vn.edu.hust.bluemoon.thuphi.entity.LoaiKhoanThu;
-import vn.edu.hust.bluemoon.thuphi.repo.DongGopRepository;
 import vn.edu.hust.bluemoon.thuphi.service.CongNoService;
 import vn.edu.hust.bluemoon.thuphi.service.DongGopService;
 import vn.edu.hust.bluemoon.thuphi.service.KhoanThuService;
 import vn.edu.hust.bluemoon.thuphi.service.KyThuService;
+import vn.edu.hust.bluemoon.thuphi.service.NopTienService;
+import vn.edu.hust.bluemoon.thuphi.truyvan.HoiThuPhi.DongGopCuaHo;
+import vn.edu.hust.bluemoon.thuphi.truyvan.HoiThuPhi.ThongTinDongGop;
 
 /** Kiểm thử theo AC của US-012 (ghi đóng góp tự nguyện). */
 @SpringBootTest
@@ -44,7 +44,6 @@ class DongGopTest {
     @Autowired KyThuService kyThuService;
     @Autowired DongGopService dongGopService;
     @Autowired NopTienService nopTienService;
-    @Autowired DongGopRepository dongGopRepo;
     @Autowired CongNoService congNoService;
     @Autowired DbGateway db;
     @Autowired JdbcTemplate jdbc;
@@ -100,14 +99,14 @@ class DongGopTest {
             DotDongGop dot = dotDangMo();
             KetQuaDongGop kq = dongGopService.ghi(dongGop(dot, h001, "200.000"), "thuquy");
             assertThat(kq.ghiTrung()).isFalse();
-            DongGopDto d = db.doc(DongGop.class, () -> dongGopRepo.layDto(kq.dongGop().getId())).orElseThrow();
+            DongGopDto d = db.hoi(new ThongTinDongGop(kq.dongGop().getId())).orElseThrow();
             assertThat(d.maHo()).isEqualTo("H001");
             assertThat(d.chuHo()).isEqualTo("Nguyễn Văn An");
             assertThat(d.dotId()).isEqualTo(dot.getId());
             assertThat(d.soTien()).isEqualByComparingTo("200000");
             assertThat(d.nguoiThu()).isEqualTo("thuquy");
             assertThat(jdbc.queryForObject("select sum(so_tien) from dong_gop where dot_dong_gop_id = ?", java.math.BigDecimal.class, dot.getId())).isEqualByComparingTo("200000");
-            assertThat(db.doc(DongGop.class, () -> dongGopRepo.cuaHoDto(h001.getId()))).hasSize(1);
+            assertThat(db.hoi(new DongGopCuaHo(h001.getId()))).hasSize(1);
         }
 
         @Test
@@ -117,7 +116,7 @@ class DongGopTest {
             // đóng góp không tạo khoản phải thu cho bất kỳ hộ nào
             assertThat(jdbc.queryForObject("select count(*) from khoan_phai_thu", Long.class)).isZero();
             assertThat(nopTienService.thuPhiCuaHo(h002.getId(), true).phaiThu()).isEmpty();
-            assertThat(db.doc(DongGop.class, () -> dongGopRepo.cuaHoDto(h002.getId()))).isEmpty();
+            assertThat(db.hoi(new DongGopCuaHo(h002.getId()))).isEmpty();
             CongNoService.KetQuaCongNo kq = congNoService.locConThieu(HOM_NAY.getMonthValue(), HOM_NAY.getYear(), null);
             assertThat(kq.ds()).isEmpty();
             assertThat(kq.tongConThieu()).isEqualByComparingTo("0");

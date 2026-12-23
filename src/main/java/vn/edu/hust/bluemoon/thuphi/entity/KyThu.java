@@ -1,14 +1,16 @@
 package vn.edu.hust.bluemoon.thuphi.entity;
 
-
 import jakarta.persistence.*;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import vn.edu.hust.bluemoon.chung.NghiepVuException;
+import vn.edu.hust.bluemoon.chung.TenGoi;
 import vn.edu.hust.bluemoon.chung.ThucThe;
 
 /** US-009: một kỳ (tháng) của một khoản thu bắt buộc. Đơn giá được chụp lại lúc lập kỳ. */
 @Entity
+@TenGoi("kỳ thu")
 @Table(name = "ky_thu",
         uniqueConstraints = @UniqueConstraint(name = "uk_ky_thu", columnNames = {"khoan_thu_id", "nam", "thang"}),
         indexes = @Index(name = "ix_ky_thu_nam_thang", columnList = "nam, thang, khoan_thu_id"))
@@ -80,13 +82,20 @@ public class KyThu implements ThucThe {
     public String getNguoiChot() { return nguoiChot; }
     public LocalDateTime getThoiDiemChot() { return thoiDiemChot; }
 
+    /** Null khi kỳ còn mở. @param viec thao tác bị từ chối, để ghép vào thông báo */
+    public String lyDoDaChot(String viec) {
+        return daChot ? "Kỳ thu " + getTenKy() + " đã chốt sổ, không thể " + viec : null;
+    }
+
     public void chot(String nguoiChot, LocalDateTime luc) {
+        if (daChot) throw new NghiepVuException("chung", "Kỳ thu này đã được chốt sổ trước đó");
         this.daChot = true;
         this.nguoiChot = nguoiChot;
         this.thoiDiemChot = luc;
     }
 
     public void moChot() {
+        if (!daChot) throw new NghiepVuException("chung", "Kỳ thu này chưa chốt sổ");
         this.daChot = false;
         this.nguoiChot = null;
         this.thoiDiemChot = null;

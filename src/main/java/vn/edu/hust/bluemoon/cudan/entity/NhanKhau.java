@@ -1,16 +1,23 @@
 package vn.edu.hust.bluemoon.cudan.entity;
 
-
 import jakarta.persistence.*;
 import java.time.LocalDate;
-import vn.edu.hust.bluemoon.chung.ThucThe;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Objects;
+import vn.edu.hust.bluemoon.chung.CoPhienBan;
+import vn.edu.hust.bluemoon.chung.TenGoi;
 
 @Entity
+@TenGoi("nhân khẩu")
 @Table(name = "nhan_khau", indexes = {
         @Index(name = "ix_nhan_khau_ho_tt", columnList = "ho_id, trang_thai"),
         @Index(name = "ix_nhan_khau_tt", columnList = "trang_thai")
 })
-public class NhanKhau implements ThucThe {
+public class NhanKhau implements CoPhienBan {
+
+    /** Giá trị của quan hệ với chủ hộ khi người này chính là chủ hộ. */
+    public static final String CHU_HO = "Chủ hộ";
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -72,15 +79,30 @@ public class NhanKhau implements ThucThe {
     public String getQuanHeChuHo() { return quanHeChuHo; }
     public Ho getHo() { return ho; }
     public TrangThaiCuTru getTrangThai() { return trangThai; }
+    @Override
     public Long getPhienBan() { return phienBan; }
 
-    /** Mã nhân khẩu không sửa vì dùng để nhận ra người quay lại. */
-    public void capNhat(String hoTen, LocalDate ngaySinh, GioiTinh gioiTinh, String soCccd, String quanHeChuHo) {
+    public boolean dangOHo(Long hoId) {
+        return ho.getId().equals(hoId) && trangThai == TrangThaiCuTru.DANG_O;
+    }
+
+    /**
+     * Mã nhân khẩu không sửa vì dùng để nhận ra người quay lại.
+     * @return những gì đã đổi, để ghi nhật ký. Chỉ nêu tên trường, không chép số CCCD ra nơi khác.
+     */
+    public List<String> capNhat(String hoTen, LocalDate ngaySinh, GioiTinh gioiTinh, String soCccd, String quanHeChuHo) {
+        List<String> doi = new ArrayList<>();
+        if (!hoTen.equals(this.hoTen)) doi.add("họ tên " + this.hoTen + " -> " + hoTen);
+        if (!ngaySinh.equals(this.ngaySinh)) doi.add("ngày sinh");
+        if (gioiTinh != this.gioiTinh) doi.add("giới tính");
+        if (!Objects.equals(soCccd, this.soCccd)) doi.add("số CCCD");
+        if (!Objects.equals(quanHeChuHo, this.quanHeChuHo)) doi.add("quan hệ với chủ hộ");
         this.hoTen = hoTen;
         this.ngaySinh = ngaySinh;
         this.gioiTinh = gioiTinh;
         this.soCccd = soCccd;
         this.quanHeChuHo = quanHeChuHo;
+        return doi;
     }
 
     public void chuyenDen(Ho hoMoi, String quanHeChuHo) {

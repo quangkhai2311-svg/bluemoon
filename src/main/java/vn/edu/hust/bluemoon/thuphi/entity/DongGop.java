@@ -3,7 +3,10 @@ package vn.edu.hust.bluemoon.thuphi.entity;
 import jakarta.persistence.*;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.util.Objects;
 import vn.edu.hust.bluemoon.chung.MaGiaoDich;
+import vn.edu.hust.bluemoon.chung.NghiepVuException;
+import vn.edu.hust.bluemoon.chung.TenGoi;
 import vn.edu.hust.bluemoon.chung.ThucThe;
 import vn.edu.hust.bluemoon.cudan.entity.Ho;
 
@@ -13,6 +16,7 @@ import vn.edu.hust.bluemoon.cudan.entity.Ho;
  * Mỗi lần mở form mang một mã phiên; lưu lại cùng form không ghi thêm (như US-011).
  */
 @Entity
+@TenGoi("lần đóng góp")
 @Table(name = "dong_gop", indexes = {
         @Index(name = "ix_dong_gop_thoi_diem", columnList = "thoi_diem"),
         @Index(name = "ix_dong_gop_dot", columnList = "dot_dong_gop_id, thoi_diem"),
@@ -115,6 +119,20 @@ public class DongGop implements ThucThe {
     public String getNguoiHuy() { return nguoiHuy; }
     public LocalDateTime getThoiDiemHuy() { return thoiDiemHuy; }
     public int getSoLanIn() { return soLanIn; }
+    /** Như {@link LanNop#cungNoiDung}. */
+    private boolean cungNoiDung(DongGop khac) {
+        return dot.getId().equals(khac.dot.getId()) && ho.getId().equals(khac.ho.getId()) && soTien.compareTo(khac.soTien) == 0
+                && Objects.equals(nguoiDong, khac.nguoiDong) && Objects.equals(ghiChu, khac.ghiChu)
+                && Objects.equals(nguoiThu, khac.nguoiThu) && hinhThuc == khac.hinhThuc;
+    }
+
+    /** US-011: gửi lại cùng một phiên thì trả phiếu đã lưu, miễn là mọi thông tin khớp và phiếu đó chưa bị hủy. */
+    public DongGop guiLai(DongGop moi) {
+        if (isDaHuy()) throw new NghiepVuException("chung", "Phiên giao dịch này đã bị hủy trước đó, hãy mở form mới để ghi lại");
+        if (!cungNoiDung(moi)) throw new XungDotMaPhienException();
+        return this;
+    }
+
     public boolean isDaHuy() { return trangThai == TrangThaiGiaoDich.DA_HUY; }
 
     public void huy(String lyDo, String nguoiHuy, LocalDateTime luc) {

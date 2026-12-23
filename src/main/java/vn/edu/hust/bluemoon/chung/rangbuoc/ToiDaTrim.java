@@ -6,7 +6,7 @@ import jakarta.validation.ConstraintValidatorContext;
 import jakarta.validation.Payload;
 import java.lang.annotation.*;
 import vn.edu.hust.bluemoon.chung.BangEntity;
-import vn.edu.hust.bluemoon.chung.KiemTra;
+import vn.edu.hust.bluemoon.chung.Chuoi;
 import vn.edu.hust.bluemoon.chung.ThucThe;
 
 /**
@@ -49,7 +49,7 @@ public @interface ToiDaTrim {
 
         @Override
         public boolean isValid(String value, ConstraintValidatorContext context) {
-            String s = KiemTra.chuanHoa(value);
+            String s = Chuoi.chuanHoa(value);
             if (s == null || s.length() <= max) {
                 return true;
             }

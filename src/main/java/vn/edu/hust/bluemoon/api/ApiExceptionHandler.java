@@ -3,10 +3,10 @@ package vn.edu.hust.bluemoon.api;
 import jakarta.persistence.LockTimeoutException;
 import jakarta.persistence.OptimisticLockException;
 import jakarta.persistence.PessimisticLockException;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.ConstraintViolationException;
 import java.util.LinkedHashMap;
 import java.util.Map;
-import jakarta.servlet.http.HttpServletRequest;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.CannotAcquireLockException;
@@ -26,8 +26,9 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 import vn.edu.hust.bluemoon.chung.KhongTimThayException;
+import vn.edu.hust.bluemoon.chung.LoiCsdl;
 import vn.edu.hust.bluemoon.chung.NghiepVuException;
-import vn.edu.hust.bluemoon.thuphi.service.XungDotMaPhienException;
+import vn.edu.hust.bluemoon.thuphi.entity.XungDotMaPhienException;
 
 /**
  * Chuẩn hóa phản hồi lỗi JSON cho toàn bộ hệ thống REST API (kể cả lỗi 404/405 ở tầng routing).
@@ -106,8 +107,7 @@ public class ApiExceptionHandler {
     @ExceptionHandler(DataIntegrityViolationException.class)
     public ResponseEntity<Map<String, Object>> rangBuocDb(DataIntegrityViolationException e) {
         // Hai khoản phải thu khác nhau không chia sẻ khóa dòng. UNIQUE vẫn phân xử nếu mã phiên trùng.
-        if (e.getMostSpecificCause() instanceof java.sql.SQLException sql
-                && ("23505".equals(sql.getSQLState()) || sql.getErrorCode() == 1062)) {
+        if (LoiCsdl.trungKhoa(e)) {
             return ResponseEntity.status(HttpStatus.CONFLICT)
                     .body(Map.of("thongBao", "Dữ liệu đã tồn tại. Hãy kiểm tra lại trước khi lưu."));
         }

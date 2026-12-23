@@ -370,10 +370,30 @@ describe('UI Regression Suite (CongNo, TaiKhoan, KhoanThu, NopTien, ThongKe)', (
       });
     });
 
+    it('nhập hộ chỉ cho chọn hộ khác đang có chủ hộ và gửi quan hệ của mọi người', async () => {
+      moTrang({ chuHoId: 1 });
+      const macDinh = apiFetch.getMockImplementation();
+      apiFetch.mockImplementation(async (url, ...con) => (url.startsWith('/api/ho?') ? [
+        { id: 9, maHo: 'H9', chuHoId: 1 }, { id: 10, maHo: 'H10', chuHoId: 7 },
+        { id: 11, maHo: 'H11', chuHoId: null }, { id: 12, maHo: 'H12', ngayDong: '2026-01-01' },
+      ] : macDinh(url, ...con)));
+      fireEvent.click(await screen.findByRole('button', { name: 'Nhập hộ' }));
+      await screen.findByRole('option', { name: /H10/ });
+      for (const ma of [/H9/, /H11/, /H12/]) expect(screen.queryByRole('option', { name: ma })).not.toBeInTheDocument();
+      fireEvent.change(screen.getByLabelText('Hộ nhận'), { target: { value: '10' } });
+      fireEvent.change(screen.getByLabelText('Ngày nhập *'), { target: { value: '2026-12-22' } });
+      fireEvent.change(screen.getByLabelText('Quan hệ của An với chủ hộ mới'), { target: { value: 'Anh' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Xác nhận nhập hộ' }));
+      expect(await daGui('/api/ho/9/nhap')).toEqual({
+        hoDichId: 10, ngayNhap: '2026-12-22', phienBan: 4,
+        thanhVien: [{ nhanKhauId: 1, quanHe: 'Anh' }, { nhanKhauId: 2, quanHe: '' }, { nhanKhauId: 3, quanHe: '' }],
+      });
+    });
+
     it('hộ đã đóng chỉ còn xem', async () => {
       moTrang({ chuHoId: null, ngayDong: '2026-12-20' }, []);
       expect(await screen.findByText('Đã đóng từ 2026-12-20')).toBeInTheDocument();
-      for (const ten of ['Chọn chủ hộ', 'Tách hộ', 'Đóng hộ', 'Lưu nhân khẩu']) {
+      for (const ten of ['Chọn chủ hộ', 'Tách hộ', 'Nhập hộ', 'Đóng hộ', 'Lưu nhân khẩu']) {
         expect(screen.queryByRole('button', { name: ten })).not.toBeInTheDocument();
       }
     });

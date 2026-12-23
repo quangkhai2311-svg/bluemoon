@@ -1,4 +1,4 @@
-package vn.edu.hust.bluemoon.thuphi.service;
+package vn.edu.hust.bluemoon.thuphi.entity;
 
 
 public class XungDotMaPhienException extends RuntimeException {

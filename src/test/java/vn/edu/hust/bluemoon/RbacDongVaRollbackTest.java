@@ -1,5 +1,10 @@
 package vn.edu.hust.bluemoon;
 
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
@@ -20,16 +25,15 @@ import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.transaction.support.TransactionTemplate;
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 import tools.jackson.databind.ObjectMapper;
 import vn.edu.hust.bluemoon.cauhinh.baomat.QuyenChuoi;
+import vn.edu.hust.bluemoon.cauhinh.db.MoCong;
 import vn.edu.hust.bluemoon.cudan.entity.CanHo;
 import vn.edu.hust.bluemoon.cudan.entity.Ho;
 import vn.edu.hust.bluemoon.cudan.repo.CanHoRepository;
 import vn.edu.hust.bluemoon.cudan.repo.HoRepository;
+import vn.edu.hust.bluemoon.cudan.truyvan.HoiCuDan.MaCanHoDaCo;
+import vn.edu.hust.bluemoon.cudan.truyvan.HoiCuDan.SoCanHo;
 import vn.edu.hust.bluemoon.taikhoan.service.NhatKyKiemToanService;
 import vn.edu.hust.bluemoon.thuphi.entity.KhoanPhaiThu;
 import vn.edu.hust.bluemoon.thuphi.repo.KhoanPhaiThuBatchRepository;
@@ -139,22 +143,21 @@ class RbacDongVaRollbackTest {
         assertThatThrownBy(() -> txTemplate.executeWithoutResult(status ->
                 canHoRepo.saveAndFlush(new CanHo("BYPASS1", 1, new BigDecimal("70"), "Đi lách"))))
                 .isInstanceOf(AccessDeniedException.class);
-        assertThat(dbGateway.doc(CanHo.class,
-                () -> canHoRepo.existsByMaCanHoIgnoreCase("BYPASS1"))).isFalse();
+        assertThat(dbGateway.hoi(new MaCanHoDaCo("BYPASS1"))).isFalse();
 
         // Trong 1 transaction thật qua DbGateway: Bước 1 ghi can_ho (HỢP LỆ), Bước 2 ghi ho (VI PHẠM -> bị chặn & rollback!)
         assertThatThrownBy(() -> txTemplate.executeWithoutResult(status -> {
-            CanHo c = dbGateway.ghi(CanHo.class,
+            CanHo c = MoCong.ghi(dbGateway, CanHo.class,
                     () -> canHoRepo.saveAndFlush(new CanHo("RB001", 1, new BigDecimal("70"), "Sẽ bị rollback")));
-            dbGateway.ghi(Ho.class,
+            MoCong.ghi(dbGateway, Ho.class,
                     () -> hoRepo.saveAndFlush(new Ho("HRB01", c, "Người vi phạm", null, LocalDate.now())));
         })).isInstanceOf(AccessDeniedException.class);
 
         // Kiểm tra ngoài transaction: Bước 1 (can_ho RB001) đã bị ROLLBACK sạch, không có dòng nào trong DB!
         SecurityContextHolder.clearContext();
         vn.edu.hust.bluemoon.cauhinh.baomat.BoKiemTraQuyen.donDepLuong();
-        assertThat(dbGateway.doc(CanHo.class, () -> canHoRepo.existsByMaCanHoIgnoreCase("RB001"))).isFalse();
-        assertThat(dbGateway.doc(Ho.class, () -> hoRepo.count())).isZero();
+        assertThat(dbGateway.hoi(new MaCanHoDaCo("RB001"))).isFalse();
+        assertThat(MoCong.doc(dbGateway, Ho.class, () -> hoRepo.count())).isZero();
     }
 
     @Test
@@ -168,13 +171,13 @@ class RbacDongVaRollbackTest {
         SecurityContextHolder.getContext().setAuthentication(auth);
 
         assertThatThrownBy(() -> txTemplate.executeWithoutResult(status ->
-                dbGateway.ghi(CanHo.class,
+                MoCong.ghi(dbGateway, CanHo.class,
                         () -> canHoRepo.saveAndFlush(new CanHo("EXP01", 1, new BigDecimal("70"), "Phiên hết hạn")))))
                 .isInstanceOf(AccessDeniedException.class);
 
         SecurityContextHolder.clearContext();
         vn.edu.hust.bluemoon.cauhinh.baomat.BoKiemTraQuyen.donDepLuong();
-        assertThat(dbGateway.doc(CanHo.class, () -> canHoRepo.existsByMaCanHoIgnoreCase("EXP01"))).isFalse();
+        assertThat(dbGateway.hoi(new MaCanHoDaCo("EXP01"))).isFalse();
     }
 
     @Test
@@ -210,16 +213,16 @@ class RbacDongVaRollbackTest {
                 new UsernamePasswordAuthenticationToken("gw_user", null, authorities));
 
         assertThatThrownBy(() -> txTemplate.executeWithoutResult(status -> {
-            CanHo c = dbGateway.ghi(CanHo.class,
+            CanHo c = MoCong.ghi(dbGateway, CanHo.class,
                     () -> canHoRepo.saveAndFlush(new CanHo("GW001", 2, new BigDecimal("80"), "Qua DbGateway")));
-            dbGateway.ghi(Ho.class,
+            MoCong.ghi(dbGateway, Ho.class,
                     () -> hoRepo.saveAndFlush(new Ho("HGW01", c, "Bị chặn bởi DbGateway", null, LocalDate.now())));
         })).isInstanceOf(AccessDeniedException.class);
 
         SecurityContextHolder.clearContext();
         vn.edu.hust.bluemoon.cauhinh.baomat.BoKiemTraQuyen.donDepLuong();
-        assertThat(dbGateway.doc(CanHo.class, () -> canHoRepo.existsByMaCanHoIgnoreCase("GW001"))).isFalse();
-        assertThat(dbGateway.doc(Ho.class, () -> hoRepo.count())).isZero();
+        assertThat(dbGateway.hoi(new MaCanHoDaCo("GW001"))).isFalse();
+        assertThat(MoCong.doc(dbGateway, Ho.class, () -> hoRepo.count())).isZero();
     }
 
     @Test
@@ -232,13 +235,13 @@ class RbacDongVaRollbackTest {
 
         // Cố tình đặt save() bên trong db.doc(CAN_HO, ...) -> bị BaoVeTruyCapDbAspect chặn ngay lập tức!
         assertThatThrownBy(() -> txTemplate.executeWithoutResult(status ->
-                dbGateway.doc(CanHo.class,
+                MoCong.doc(dbGateway, CanHo.class,
                         () -> canHoRepo.saveAndFlush(new CanHo("DOC_SAVE", 1, new BigDecimal("60"), "Ghi lén trong doc")))))
                 .isInstanceOf(AccessDeniedException.class);
 
         SecurityContextHolder.clearContext();
         vn.edu.hust.bluemoon.cauhinh.baomat.BoKiemTraQuyen.donDepLuong();
-        assertThat(dbGateway.doc(CanHo.class, () -> canHoRepo.existsByMaCanHoIgnoreCase("DOC_SAVE"))).isFalse();
+        assertThat(dbGateway.hoi(new MaCanHoDaCo("DOC_SAVE"))).isFalse();
     }
 
     @Autowired KhoanPhaiThuBatchRepository batch;
@@ -248,13 +251,13 @@ class RbacDongVaRollbackTest {
     @VoiQuyenQuanTri
     void jdbcBatBuocDungBangVaQuyenGhi() {
         assertThatThrownBy(() -> batch.ghiLo(List.of())).isInstanceOf(AccessDeniedException.class);
-        assertThatThrownBy(() -> dbGateway.doc(KhoanPhaiThu.class, () -> {
+        assertThatThrownBy(() -> MoCong.doc(dbGateway, KhoanPhaiThu.class, () -> {
             batch.ghiLo(List.of());
             return true;
         })).isInstanceOf(AccessDeniedException.class);
-        assertThatThrownBy(() -> dbGateway.ghi(Ho.class, () -> batch.ghiLo(List.of())))
+        assertThatThrownBy(() -> MoCong.ghi(dbGateway, Ho.class, () -> batch.ghiLo(List.of())))
                 .isInstanceOf(AccessDeniedException.class);
-        txTemplate.executeWithoutResult(tx -> dbGateway.ghi(KhoanPhaiThu.class, () -> batch.ghiLo(List.of())));
+        txTemplate.executeWithoutResult(tx -> MoCong.ghi(dbGateway, KhoanPhaiThu.class, () -> batch.ghiLo(List.of())));
     }
 
     @Test
@@ -312,7 +315,7 @@ class RbacDongVaRollbackTest {
     void khongCoPhienVanPhaiQuaCongVaKhongTuMoDocHeThong() {
         SecurityContextHolder.clearContext();
         assertThatThrownBy(() -> canHoRepo.count()).isInstanceOf(AccessDeniedException.class);
-        assertThatThrownBy(() -> dbGateway.docHeThong(CanHo.class, () -> canHoRepo.count()))
+        assertThatThrownBy(() -> dbGateway.hoiHeThong(new SoCanHo()))
                 .isInstanceOf(AccessDeniedException.class);
     }
 }

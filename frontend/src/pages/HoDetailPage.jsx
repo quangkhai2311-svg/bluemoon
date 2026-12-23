@@ -19,7 +19,7 @@ export default function HoDetailPage({ coQuyenSua: coQuyen, coQuyenTamTruDoc, co
   const [chuyenDiId, setChuyenDiId] = useState(null);
   const [suaId, setSuaId] = useState(null);
   const [cdForm, setCdForm] = useState({ ngayChuyenDi: '', noiChuyenDen: '' });
-  const [kieuHo, setKieuHo] = useState(null); // CHU_HO | TACH | DONG
+  const [kieuHo, setKieuHo] = useState(null); // CHU_HO | TACH | NHAP | DONG
   const [msg, setMsg] = useState('');
   const [err, setErr] = useState('');
   const [fieldErr, setFieldErr] = useState({});
@@ -143,6 +143,8 @@ export default function HoDetailPage({ coQuyenSua: coQuyen, coQuyenTamTruDoc, co
                     onClick={() => moForm('CHU_HO')}>{ho.chuHoId ? 'Đổi chủ hộ' : 'Chọn chủ hộ'}</button>
             <button type="button" className="secondary sm" disabled={!coQuyenTamTruGhi || dangO.length < 2}
                     onClick={() => moForm('TACH')}>Tách hộ</button>
+            <button type="button" className="danger sm" disabled={!coQuyenTamTruGhi || !dangO.length}
+                    onClick={() => moForm('NHAP')}>Nhập hộ</button>
             <button type="button" className="danger sm" disabled={!coQuyenTamTruGhi}
                     onClick={() => moForm('DONG')}>Đóng hộ</button>
           </div>

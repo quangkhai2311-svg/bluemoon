@@ -1,18 +1,20 @@
 package vn.edu.hust.bluemoon.cudan.service;
 
+import static vn.edu.hust.bluemoon.cauhinh.db.CanDong.canDua;
+import static vn.edu.hust.bluemoon.cauhinh.db.CanDong.canSua;
+
+import jakarta.validation.Valid;
 import java.time.Clock;
 import java.time.LocalDate;
-import java.util.ArrayList;
 import java.util.List;
-import java.util.Objects;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.validation.annotation.Validated;
 import vn.edu.hust.bluemoon.cauhinh.baomat.YeuCauQuyen;
+import vn.edu.hust.bluemoon.cauhinh.db.DaLay;
 import vn.edu.hust.bluemoon.cauhinh.db.DbGateway;
-import vn.edu.hust.bluemoon.chung.KhongTimThayException;
-import vn.edu.hust.bluemoon.chung.KiemTra;
+import vn.edu.hust.bluemoon.cauhinh.db.TheoLuat;
 import vn.edu.hust.bluemoon.chung.NgayThang;
-import vn.edu.hust.bluemoon.chung.NghiepVuException;
 import vn.edu.hust.bluemoon.cudan.dto.ChuyenDiForm;
 import vn.edu.hust.bluemoon.cudan.dto.NhanKhauForm;
 import vn.edu.hust.bluemoon.cudan.entity.BienDong;
@@ -21,8 +23,10 @@ import vn.edu.hust.bluemoon.cudan.entity.LoaiBienDong;
 import vn.edu.hust.bluemoon.cudan.entity.NhanKhau;
 import vn.edu.hust.bluemoon.cudan.entity.TamTruTamVang;
 import vn.edu.hust.bluemoon.cudan.entity.TrangThaiCuTru;
-import vn.edu.hust.bluemoon.cudan.repo.NhanKhauRepository;
-import vn.edu.hust.bluemoon.cudan.repo.TamTruTamVangRepository;
+import vn.edu.hust.bluemoon.cudan.truyvan.HoiCuDan.DungTamTru;
+import vn.edu.hust.bluemoon.cudan.truyvan.HoiCuDan.HoSoNhanKhauCuaHo;
+import vn.edu.hust.bluemoon.cudan.truyvan.HoiCuDan.LaChuHo;
+import vn.edu.hust.bluemoon.cudan.truyvan.HoiCuDan.NhanKhauTheoMa;
 import vn.edu.hust.bluemoon.taikhoan.service.NhatKyKiemToanService;
 
 /** US-004: thêm nhân khẩu; US-005: ghi chuyển đến, chuyển đi và giữ lịch sử biến động. */
@@ -30,85 +34,47 @@ import vn.edu.hust.bluemoon.taikhoan.service.NhatKyKiemToanService;
 @Transactional
 public class NhanKhauService {
 
-    private final NhanKhauRepository nhanKhauRepo;
-    private final TamTruTamVangRepository tamTruRepo;
-    private final HoService hoService;
+    private final DbGateway db;
     private final SoBienDong soBienDong;
     private final NhatKyKiemToanService nhatKy;
-    private final DbGateway db;
     private final Clock clock;
 
-    public NhanKhauService(NhanKhauRepository nhanKhauRepo,
-                           HoService hoService, TamTruTamVangRepository tamTruRepo, SoBienDong soBienDong,
-                           NhatKyKiemToanService nhatKy, DbGateway db, Clock clock) {
-        this.nhanKhauRepo = nhanKhauRepo;
-        this.hoService = hoService;
-        this.tamTruRepo = tamTruRepo;
+    NhanKhauService(DbGateway db, SoBienDong soBienDong, NhatKyKiemToanService nhatKy, Clock clock) {
+        this.db = db;
         this.soBienDong = soBienDong;
         this.nhatKy = nhatKy;
-        this.db = db;
         this.clock = clock;
     }
 
     @Transactional(readOnly = true)
     public List<NhanKhau> dangO(Long hoId) {
-        return db.doc(NhanKhau.class, () -> nhanKhauRepo.findByHoIdAndTrangThaiOrderByMaNhanKhauAsc(hoId, TrangThaiCuTru.DANG_O));
+        return db.hoi(new HoSoNhanKhauCuaHo(hoId, TrangThaiCuTru.DANG_O));
     }
 
     @YeuCauQuyen(ghi = {NhanKhau.class, BienDong.class})
-    public NhanKhau them(Long hoId, NhanKhauForm f, String nguoiGhi) {
-        Ho ho = hoService.khoaDocDangO(hoId);
-        KiemTra kt = KiemTra.tu(f, KiemTra.TaoMoi.class);
-        LocalDate ngaySinh = NgayThang.doc(f.getNgaySinh());
-        kt.neu(!kt.coLoi("maNhanKhau") && db.doc(NhanKhau.class, () -> nhanKhauRepo.existsByMaNhanKhauIgnoreCase(f.getMaNhanKhau().trim())),
-                "maNhanKhau", "Mã nhân khẩu đã tồn tại");
-        kiemTraCccd(kt, f, null);
-        kt.nemNeuCoLoi();
-        NhanKhau nk = db.ghi(NhanKhau.class, () -> nhanKhauRepo.save(moi(f, ngaySinh, ho)));
+    @TheoLuat(LuatCuDan.ThemNguoi.class)
+    @Validated(NhanKhauForm.ThemMoi.class)
+    public NhanKhau them(Long hoId, @Valid NhanKhauForm f, String nguoiGhi) {
+        Ho ho = db.lay(canDua(Ho.class, hoId)).mot(Ho.class, hoId);
+        NhanKhau nk = db.them(moi(f, ho));
         soBienDong.ghi(nk, ho, LoaiBienDong.THEM_MOI, LocalDate.now(clock), null, nguoiGhi);
         return nk;
     }
 
-    /** Sửa hồ sơ nhập sai. Người đứng chủ hộ đổi tên thì tên trên hộ đổi theo, nên khóa ghi hộ trước. */
+    /** Sửa hồ sơ nhập sai. Người đứng chủ hộ đổi tên thì tên trên hộ đổi theo, nên lấy cả hộ để sửa. */
     @YeuCauQuyen(ghi = {Ho.class, NhanKhau.class})
-    public NhanKhau sua(Long hoId, Long nhanKhauId, NhanKhauForm f) {
-        Ho ho = hoService.khoaDeSua(hoId, null);
-        NhanKhau nk = db.khoaDeGhi(NhanKhau.class, nhanKhauId)
-                .filter(x -> x.getHo().getId().equals(hoId) && x.getTrangThai() == TrangThaiCuTru.DANG_O)
-                .orElseThrow(() -> new KhongTimThayException("Không tìm thấy nhân khẩu đang ở trong hộ"));
-        if (f.getPhienBan() != null && !f.getPhienBan().equals(nk.getPhienBan())) {
-            throw new NghiepVuException("chung", "Hồ sơ này đã được người khác cập nhật, hãy tải lại trang trước khi lưu");
-        }
-        KiemTra kt = KiemTra.tu(f);
+    @TheoLuat(LuatCuDan.SuaNguoi.class)
+    public NhanKhau sua(Long hoId, Long nhanKhauId, @Valid NhanKhauForm f) {
+        DaLay d = db.lay(canSua(Ho.class, hoId), canSua(NhanKhau.class, nhanKhauId).phienBan(f.getPhienBan()));
+        Ho ho = d.mot(Ho.class, hoId);
+        NhanKhau nk = d.mot(NhanKhau.class, nhanKhauId);
         boolean laChuHo = nhanKhauId.equals(ho.getChuHoId());
-        String quanHe = laChuHo ? BienDongHoService.CHU_HO : KiemTra.chuanHoa(f.getQuanHeChuHo());
-        kiemTraCccd(kt, f, nhanKhauId);
-        kt.neu(!laChuHo && ho.getChuHoId() != null && BienDongHoService.CHU_HO.equalsIgnoreCase(quanHe), "quanHeChuHo",
-                "Hộ đã có chủ hộ, muốn đổi thì dùng Đổi chủ hộ");
-        kt.nemNeuCoLoi();
-
-        String hoTen = f.getHoTen().trim();
-        LocalDate ngaySinh = NgayThang.doc(f.getNgaySinh());
-        String cccd = KiemTra.chuanHoa(f.getSoCccd());
-        // Nhật ký chỉ nêu trường nào đổi, không chép số CCCD ra nơi khác.
-        List<String> doi = new ArrayList<>();
-        if (!hoTen.equals(nk.getHoTen())) doi.add("họ tên " + nk.getHoTen() + " -> " + hoTen);
-        if (!ngaySinh.equals(nk.getNgaySinh())) doi.add("ngày sinh");
-        if (f.getGioiTinh() != nk.getGioiTinh()) doi.add("giới tính");
-        if (!Objects.equals(cccd, nk.getSoCccd())) doi.add("số CCCD");
-        if (!Objects.equals(quanHe, nk.getQuanHeChuHo())) doi.add("quan hệ với chủ hộ");
+        List<String> doi = nk.capNhat(f.getHoTen(), NgayThang.doc(f.getNgaySinh()), f.getGioiTinh(), f.getSoCccd(),
+                laChuHo ? NhanKhau.CHU_HO : f.getQuanHeChuHo());
         if (doi.isEmpty()) return nk;
-        nk.capNhat(hoTen, ngaySinh, f.getGioiTinh(), cccd, quanHe);
         if (laChuHo) ho.doiChuHo(nk);
         nhatKy.ghi("SUA_NHAN_KHAU", nk.getMaNhanKhau(), "Sửa " + String.join(", ", doi));
         return nk;
-    }
-
-    private void kiemTraCccd(KiemTra kt, NhanKhauForm f, Long tru) {
-        String so = KiemTra.chuanHoa(f.getSoCccd());
-        if (so == null || kt.coLoi("soCccd")) return;
-        db.doc(NhanKhau.class, () -> nhanKhauRepo.maTheoCccd(so, tru)).stream().findFirst()
-                .ifPresent(ma -> kt.neu(true, "soCccd", "Số CCCD này đã có ở nhân khẩu " + ma));
     }
 
     /**
@@ -116,61 +82,41 @@ public class NhanKhauService {
      * thì chuyển sang hộ này. Người đang ở một hộ phải ghi chuyển đi trước.
      */
     @YeuCauQuyen(ghi = {NhanKhau.class, BienDong.class})
-    public NhanKhau chuyenDen(Long hoId, NhanKhauForm f, String nguoiGhi) {
-        Ho ho = hoService.khoaDocDangO(hoId);
-        KiemTra kt = KiemTra.tu(f, KiemTra.TaoMoi.class);
-        LocalDate ngaySinh = NgayThang.doc(f.getNgaySinh());
-        LocalDate ngayDen = soBienDong.docNgayHieuLuc(kt, "ngayChuyenDen", f.getNgayChuyenDen());
-        NhanKhau daCo = kt.coLoi("maNhanKhau") ? null
-                : db.khoaDeGhi(NhanKhau.class, () -> nhanKhauRepo.timIdTheoMa(f.getMaNhanKhau().trim())).orElse(null);
-        kt.neu(daCo != null && daCo.getTrangThai() == TrangThaiCuTru.DANG_O, "maNhanKhau",
-                daCo == null ? "" : "Người này đang ở hộ " + daCo.getHo().getMaHo() + ", cần ghi chuyển đi trước");
-        if (daCo == null) kiemTraCccd(kt, f, null);
-        if (daCo != null && ngayDen != null) soBienDong.kiemTraThuTuNgay(kt, "ngayChuyenDen", daCo, ngayDen);
-        kt.nemNeuCoLoi();
-
+    @TheoLuat(LuatCuDan.ChuyenDen.class)
+    @Validated(NhanKhauForm.ChuyenDen.class)
+    public NhanKhau chuyenDen(Long hoId, @Valid NhanKhauForm f, String nguoiGhi) {
+        DaLay d = db.lay(canDua(Ho.class, hoId), canSua(NhanKhau.class, new NhanKhauTheoMa(f.getMaNhanKhau())));
+        Ho ho = d.mot(Ho.class, hoId);
+        LocalDate ngay = NgayThang.doc(f.getNgayChuyenDen());
         NhanKhau nk;
-        if (daCo != null) {
-            daCo.chuyenDen(ho, KiemTra.chuanHoa(f.getQuanHeChuHo()));
-            nk = daCo;
+        if (d.het(NhanKhau.class).isEmpty()) {
+            nk = db.them(moi(f, ho));
         } else {
-            nk = db.ghi(NhanKhau.class, () -> nhanKhauRepo.save(moi(f, ngaySinh, ho)));
+            nk = d.het(NhanKhau.class).getFirst();
+            nk.chuyenDen(ho, f.getQuanHeChuHo());
         }
-        soBienDong.ghi(nk, ho, LoaiBienDong.CHUYEN_DEN, ngayDen, KiemTra.chuanHoa(f.getNoiChuyenTu()), nguoiGhi);
+        soBienDong.ghi(nk, ho, LoaiBienDong.CHUYEN_DEN, ngay, f.getNoiChuyenTu(), nguoiGhi);
         return nk;
     }
 
     @YeuCauQuyen(ghi = {NhanKhau.class, BienDong.class, TamTruTamVang.class})
-    public NhanKhau chuyenDi(Long hoId, Long nhanKhauId, ChuyenDiForm f, String nguoiGhi) {
-        Ho ho = hoService.khoaChoNguoiDi(hoId, nhanKhauId);
-        if (nhanKhauId.equals(ho.getChuHoId())) nhuongChuHoTruocKhiDi(ho);
-        NhanKhau nk = db.khoaDeGhi(NhanKhau.class, nhanKhauId)
-                .filter(x -> x.getHo().getId().equals(hoId))
-                .orElseThrow(() -> new KhongTimThayException("Không tìm thấy nhân khẩu trong hộ"));
-        if (nk.getTrangThai() != TrangThaiCuTru.DANG_O) {
-            throw new NghiepVuException("maNhanKhau", "Người này không còn ở trong hộ");
-        }
-        KiemTra kt = KiemTra.tu(f);
-        LocalDate ngayDi = soBienDong.docNgayHieuLuc(kt, "ngayChuyenDi", f.getNgayChuyenDi());
-        if (ngayDi != null) soBienDong.kiemTraThuTuNgay(kt, "ngayChuyenDi", nk, ngayDi);
-        kt.nemNeuCoLoi();
+    @TheoLuat(LuatCuDan.ChuyenDi.class)
+    public NhanKhau chuyenDi(Long hoId, Long nhanKhauId, @Valid ChuyenDiForm f, String nguoiGhi) {
+        // Người thường đi thì chỉ dựa vào hộ; chủ hộ đi thì hộ cũng bị sửa, phải nói ngay từ đầu.
+        boolean laChuHo = db.hoi(new LaChuHo(hoId, nhanKhauId));
+        DaLay d = db.lay(laChuHo ? canSua(Ho.class, hoId) : canDua(Ho.class, hoId), canSua(NhanKhau.class, nhanKhauId));
+        Ho ho = d.mot(Ho.class, hoId);
+        NhanKhau nk = d.mot(NhanKhau.class, nhanKhauId);
+        LocalDate ngay = NgayThang.doc(f.getNgayChuyenDi());
+        if (nhanKhauId.equals(ho.getChuHoId())) ho.boChuHo();
         nk.chuyenDi();
-        soBienDong.ghi(nk, nk.getHo(), LoaiBienDong.CHUYEN_DI, ngayDi, KiemTra.chuanHoa(f.getNoiChuyenDen()), nguoiGhi);
-        db.ghi(TamTruTamVang.class, () -> tamTruRepo.dungKhiChuyenDi(List.of(nhanKhauId), hoId, ngayDi));
+        soBienDong.ghi(nk, ho, LoaiBienDong.CHUYEN_DI, ngay, f.getNoiChuyenDen(), nguoiGhi);
+        db.chay(new DungTamTru(List.of(nhanKhauId), hoId, ngay));
         return nk;
     }
 
-    /** Còn người ở lại thì phải có chủ hộ mới trước; người cuối cùng đi thì hộ trống, chỉ còn chờ đóng. */
-    private void nhuongChuHoTruocKhiDi(Ho ho) {
-        if (dangO(ho.getId()).size() > 1) {
-            throw new NghiepVuException("maNhanKhau",
-                    "Người này đang là chủ hộ, hãy đổi chủ hộ trước (cả hộ cùng chuyển đi thì dùng Đóng hộ)");
-        }
-        ho.boChuHo();
-    }
-
-    private static NhanKhau moi(NhanKhauForm f, LocalDate ngaySinh, Ho ho) {
-        return new NhanKhau(f.getMaNhanKhau().trim().toUpperCase(), f.getHoTen().trim(), ngaySinh, f.getGioiTinh(),
-                KiemTra.chuanHoa(f.getSoCccd()), KiemTra.chuanHoa(f.getQuanHeChuHo()), ho);
+    private static NhanKhau moi(NhanKhauForm f, Ho ho) {
+        return new NhanKhau(f.getMaNhanKhau(), f.getHoTen(), NgayThang.doc(f.getNgaySinh()), f.getGioiTinh(),
+                f.getSoCccd(), f.getQuanHeChuHo(), ho);
     }
 }

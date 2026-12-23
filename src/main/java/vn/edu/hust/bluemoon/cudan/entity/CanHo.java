@@ -1,13 +1,14 @@
 package vn.edu.hust.bluemoon.cudan.entity;
 
-
 import jakarta.persistence.*;
 import java.math.BigDecimal;
-import vn.edu.hust.bluemoon.chung.ThucThe;
+import vn.edu.hust.bluemoon.chung.CoPhienBan;
+import vn.edu.hust.bluemoon.chung.TenGoi;
 
 @Entity
+@TenGoi("căn hộ")
 @Table(name = "can_ho")
-public class CanHo implements ThucThe {
+public class CanHo implements CoPhienBan {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -44,6 +45,7 @@ public class CanHo implements ThucThe {
     public Integer getTang() { return tang; }
     public BigDecimal getDienTich() { return dienTich; }
     public String getGhiChu() { return ghiChu; }
+    @Override
     public Long getPhienBan() { return phienBan; }
 
     public void capNhat(Integer tang, BigDecimal dienTich, String ghiChu) {

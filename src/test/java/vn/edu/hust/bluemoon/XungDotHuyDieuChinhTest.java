@@ -11,8 +11,6 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
-import vn.edu.hust.bluemoon.thuphi.entity.KhoanPhaiThu;
-import vn.edu.hust.bluemoon.thuphi.repo.KhoanPhaiThuRepository;
 import vn.edu.hust.bluemoon.cauhinh.db.DbGateway;
 import vn.edu.hust.bluemoon.chung.NghiepVuException;
 import vn.edu.hust.bluemoon.cudan.entity.CanHo;
@@ -24,6 +22,7 @@ import vn.edu.hust.bluemoon.thuphi.dto.HuyGiaoDichForm;
 import vn.edu.hust.bluemoon.thuphi.dto.LanNopDto;
 import vn.edu.hust.bluemoon.thuphi.dto.NopTienForm;
 import vn.edu.hust.bluemoon.thuphi.entity.CachTinh;
+import vn.edu.hust.bluemoon.thuphi.entity.KhoanPhaiThu;
 import vn.edu.hust.bluemoon.thuphi.entity.KhoanThu;
 import vn.edu.hust.bluemoon.thuphi.entity.KyThu;
 import vn.edu.hust.bluemoon.thuphi.entity.LoaiKhoanThu;
@@ -46,7 +45,6 @@ class XungDotHuyDieuChinhTest {
     @Autowired KyThuService kyThuService;
     @Autowired NopTienService nopTienService;
     @Autowired JdbcTemplate jdbc;
-    @Autowired KhoanPhaiThuRepository phaiThuRepo;
     @Autowired DbGateway db;
 
     Long phaiThuId;
@@ -148,6 +146,6 @@ class XungDotHuyDieuChinhTest {
     }
 
     private KhoanPhaiThu layPhaiThu(Long id) {
-        return db.doc(KhoanPhaiThu.class, () -> phaiThuRepo.findById(id)).orElseThrow();
+        return db.tim(KhoanPhaiThu.class, id);
     }
 }

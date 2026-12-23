@@ -31,13 +31,14 @@ import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.MockMvc;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
-import vn.edu.hust.bluemoon.thuphi.entity.KhoanPhaiThu;
 import vn.edu.hust.bluemoon.cauhinh.db.DbGateway;
+import vn.edu.hust.bluemoon.cauhinh.db.MoCong;
+import vn.edu.hust.bluemoon.chung.MaGiaoDich;
 import vn.edu.hust.bluemoon.thuphi.dto.DongGopForm;
 import vn.edu.hust.bluemoon.thuphi.dto.DotDongGopForm;
-import vn.edu.hust.bluemoon.chung.MaGiaoDich;
 import vn.edu.hust.bluemoon.thuphi.dto.NopTienForm;
 import vn.edu.hust.bluemoon.thuphi.entity.CachTinh;
+import vn.edu.hust.bluemoon.thuphi.entity.KhoanPhaiThu;
 import vn.edu.hust.bluemoon.thuphi.entity.LoaiKhoanThu;
 import vn.edu.hust.bluemoon.thuphi.repo.KhoanPhaiThuRepository;
 
@@ -239,7 +240,7 @@ class HoiQuyThuPhiTest {
         taoCongNoNhieuLo();
         var soLan = new AtomicInteger();
         // Repo chỉ nhận lời gọi trong phạm vi DbGateway, kể cả lời gọi để đặt giả lập.
-        dbGateway.doc(KhoanPhaiThu.class, () -> doAnswer(inv -> {
+        MoCong.doc(dbGateway, KhoanPhaiThu.class, () -> doAnswer(inv -> {
             if (soLan.incrementAndGet() == 2) {
                 throw new CannotAcquireLockException("giả lập", new SQLException("deadlock", "40001", 1213));
             }

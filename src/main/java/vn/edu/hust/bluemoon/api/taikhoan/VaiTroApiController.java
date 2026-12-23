@@ -30,14 +30,14 @@ public class VaiTroApiController {
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public VaiTroDto tao(@RequestBody VaiTroRequest req) {
-        VaiTroEntity vt = vaiTroService.tao(req.maVaiTro(), req.tenVaiTro(), req.quyenChuoi());
+        VaiTroEntity vt = vaiTroService.tao(req);
         liveService.phat(VaiTroEntity.class, HanhDongLive.THEM);
         return VaiTroDto.tu(vt);
     }
 
     @PutMapping("/{id}")
     public VaiTroDto capNhat(@PathVariable Long id, @RequestBody VaiTroRequest req) {
-        VaiTroEntity vt = vaiTroService.capNhat(id, req.tenVaiTro(), req.quyenChuoi(), req.phienBan());
+        VaiTroEntity vt = vaiTroService.capNhat(id, req);
         liveService.phat(VaiTroEntity.class, HanhDongLive.SUA);
         return VaiTroDto.tu(vt);
     }

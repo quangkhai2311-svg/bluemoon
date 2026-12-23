@@ -32,7 +32,7 @@ import vn.edu.hust.bluemoon.cudan.service.TamTruService;
 @SpringBootTest
 @Transactional
 @VoiQuyenQuanTri
-class CuDanTest {
+public class CuDanTest {
 
     /** Thêm nhân khẩu ghi ngày hôm nay, nên các biến động sau đó trong test cũng dùng ngày hôm nay. */
     static final String HOM_NAY = LocalDate.now().toString();
@@ -42,7 +42,7 @@ class CuDanTest {
     @Autowired NhanKhauService nhanKhauService;
     @Autowired TamTruService tamTruService;
 
-    static CanHoForm canHo(String ma, String dienTich) {
+    public static CanHoForm canHo(String ma, String dienTich) {
         CanHoForm f = new CanHoForm();
         f.setMaCanHo(ma);
         f.setTang(12);
@@ -50,7 +50,7 @@ class CuDanTest {
         return f;
     }
 
-    static HoForm ho(String ma, Long canHoId, String daiDien) {
+    public static HoForm ho(String ma, Long canHoId, String daiDien) {
         HoForm f = new HoForm();
         f.setMaHo(ma);
         f.setCanHoId(canHoId);

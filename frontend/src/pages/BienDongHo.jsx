@@ -1,13 +1,15 @@
 import React, { useState } from 'react';
+import ChonHo from '../ChonHo.jsx';
 import { PhanTrang, useDanhSach } from '../PhanTrang.jsx';
 import { apiFetch } from '../api.js';
 
-/** Form đổi chủ hộ, tách hộ, đóng hộ. Gắn lại mỗi lần mở nên giữ đúng phiên bản hộ lúc người dùng bắt đầu nhập. */
+/** Form đổi chủ hộ, tách hộ, nhập hộ, đóng hộ. Gắn lại mỗi lần mở nên giữ đúng phiên bản hộ lúc người dùng bắt đầu nhập. */
 export default function BienDongHo({ kieu, ho, dangO, onXong, onDong }) {
   const [phienBan] = useState(ho.phienBan);
   const [chuHoId, setChuHoId] = useState('');
   const [quanHe, setQuanHe] = useState({});
   const [chon, setChon] = useState([]);
+  const [hoDichId, setHoDichId] = useState('');
   const [f, setF] = useState({ maHo: '', canHoId: '', soDienThoai: '', ngay: '', noiChuyenDen: '' });
   const [saving, setSaving] = useState(false);
   const [err, setErr] = useState('');
@@ -59,6 +61,9 @@ export default function BienDongHo({ kieu, ho, dangO, onXong, onDong }) {
           chuHoId: chuHoId ? Number(chuHoId) : null, thanhVien: thanhVien(dangO.filter(n => chon.includes(n.id))),
         });
         onXong(`Đã tách ${chon.length} người sang hộ ${kq.maHo}, căn ${kq.maCanHo}`);
+      } else if (kieu === 'NHAP') {
+        const kq = await gui('nhap', { hoDichId: hoDichId ? Number(hoDichId) : null, ngayNhap: f.ngay, thanhVien: thanhVien(dangO) });
+        onXong(`Đã nhập ${dangO.length} người vào hộ ${kq.maHo}, căn ${kq.maCanHo}. Hộ ${ho.maHo} đã đóng`);
       } else {
         await gui('dong', { ngayDong: f.ngay, noiChuyenDen: f.noiChuyenDen });
         onXong(`Đã đóng hộ ${ho.maHo}`);
@@ -72,7 +77,7 @@ export default function BienDongHo({ kieu, ho, dangO, onXong, onDong }) {
 
   return (
     <div className="card">
-      <h2>{{ CHU_HO: ho.chuHoId ? 'Đổi chủ hộ' : 'Chọn chủ hộ', TACH: 'Tách hộ', DONG: 'Đóng hộ' }[kieu]}</h2>
+      <h2>{{ CHU_HO: ho.chuHoId ? 'Đổi chủ hộ' : 'Chọn chủ hộ', TACH: 'Tách hộ', NHAP: 'Nhập vào hộ khác', DONG: 'Đóng hộ' }[kieu]}</h2>
       {err && <div className="alert error">{err}</div>}
       <form onSubmit={luu}>
         {kieu === 'CHU_HO' && (
@@ -127,6 +132,27 @@ export default function BienDongHo({ kieu, ho, dangO, onXong, onDong }) {
             </div>
           </>
         )}
+        {kieu === 'NHAP' && (
+          <>
+            <p>
+              {dangO.length} người đang ở chuyển sang hộ được chọn, chủ hộ bên đó giữ nguyên. Sau đó hộ {ho.maHo} đóng hẳn,
+              không mở lại được, và căn {ho.maCanHo} thành căn trống.
+            </p>
+            <div className="grid-2">
+              <div className="field">
+                <label>Nhập vào hộ * (hộ đang có chủ hộ)</label>
+                <ChonHo nhan="Hộ nhận" value={hoDichId} onChange={setHoDichId} liveTick={0} disabled={saving} onError={setErr}
+                        loc={(h) => h.id !== ho.id && !h.ngayDong && !!h.chuHoId} />
+                {loi.hoDichId && <span className="err">{loi.hoDichId}</span>}
+              </div>
+              {o('Ngày nhập *', 'ngay', 'ngayNhap', { type: 'date' })}
+            </div>
+            {dangO.map(n => (
+              <div className="field" key={n.id}><label>{n.hoTen} là gì của chủ hộ bên nhận?</label>{oQuanHe(n)}</div>
+            ))}
+            {loi.thanhVien && <span className="err">{loi.thanhVien}</span>}
+          </>
+        )}
         {kieu === 'DONG' && (
           <>
             <p>
@@ -140,8 +166,8 @@ export default function BienDongHo({ kieu, ho, dangO, onXong, onDong }) {
           </>
         )}
         <div className="actions">
-          <button type="submit" className={kieu === 'DONG' ? 'danger' : ''} disabled={saving}>
-            {{ CHU_HO: 'Lưu chủ hộ', TACH: 'Xác nhận tách hộ', DONG: 'Xác nhận đóng hộ' }[kieu]}
+          <button type="submit" className={kieu === 'DONG' || kieu === 'NHAP' ? 'danger' : ''} disabled={saving}>
+            {{ CHU_HO: 'Lưu chủ hộ', TACH: 'Xác nhận tách hộ', NHAP: 'Xác nhận nhập hộ', DONG: 'Xác nhận đóng hộ' }[kieu]}
           </button>
           <button type="button" className="secondary" disabled={saving} onClick={onDong}>Hủy</button>
         </div>

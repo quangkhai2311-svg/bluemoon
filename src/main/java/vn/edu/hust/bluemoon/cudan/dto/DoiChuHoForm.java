@@ -12,14 +12,14 @@ public class DoiChuHoForm {
 
     @NotNull(message = "Chưa gửi danh sách nhân khẩu")
     @Valid
-    private List<@NotNull QuanHeForm> thanhVien;
+    private List<@NotNull(message = "Danh sách thành viên có dòng trống") QuanHeForm> thanhVien;
 
     private Long phienBan;
 
     public Long getNhanKhauId() { return nhanKhauId; }
     public void setNhanKhauId(Long nhanKhauId) { this.nhanKhauId = nhanKhauId; }
-    public List<@NotNull QuanHeForm> getThanhVien() { return thanhVien; }
-    public void setThanhVien(List<@NotNull QuanHeForm> thanhVien) { this.thanhVien = thanhVien; }
+    public List<QuanHeForm> getThanhVien() { return thanhVien; }
+    public void setThanhVien(List<QuanHeForm> thanhVien) { this.thanhVien = thanhVien; }
     public Long getPhienBan() { return phienBan; }
     public void setPhienBan(Long phienBan) { this.phienBan = phienBan; }
 }

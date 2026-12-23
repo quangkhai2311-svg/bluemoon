@@ -423,7 +423,7 @@ class BienDongHoTest {
     void chiXemThiBiTuChoiVaDuLieuRongBaoLoiDung() throws Exception {
         for (String viec : List.of("chu-ho", "tach", "dong")) {
             String url = "/api/ho/" + ho.getId() + "/" + viec;
-            String day = "{\"nhanKhauId\":1,\"chuHoId\":1,\"thanhVien\":[{\"nhanKhauId\":1}],\"ngayDong\":\"" + NAY + "\",\"ngayTach\":\"" + NAY + "\"}";
+            String day = "{\"nhanKhauId\":1,\"chuHoId\":1,\"maHo\":\"HBD9\",\"canHoId\":" + can2 + ",\"thanhVien\":[{\"nhanKhauId\":1,\"quanHe\":\"Con\"}],\"ngayDong\":\"" + NAY + "\",\"ngayTach\":\"" + NAY + "\"}";
             mvc.perform(post(url).with(quyen("ho:r", "nhan_khau:r")).contentType(MediaType.APPLICATION_JSON).content(day))
                     .andExpect(status().isForbidden());
             for (String xau : List.of("{}", "{\"nhanKhauId\":1,\"chuHoId\":1,\"thanhVien\":[null]}")) {

@@ -1,6 +1,8 @@
 package vn.edu.hust.bluemoon.thuphi.repo;
 
 
+import vn.edu.hust.bluemoon.cauhinh.db.TraLoi;
+import vn.edu.hust.bluemoon.thuphi.truyvan.HoiThuPhi.*;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.data.domain.Pageable;
@@ -13,9 +15,11 @@ import vn.edu.hust.bluemoon.thuphi.entity.LanNop;
 
 public interface LanNopRepository extends JpaRepository<LanNop, Long> {
 
+    @TraLoi(LanNopTheoMaPhien.class)
     Optional<LanNop> findByMaPhien(String maPhien);
 
     @Query("select count(l) > 0 from LanNop l where l.khoanPhaiThu.kyThu.id = :kyThuId")
+    @TraLoi(KyCoPhieuThu.class)
     boolean coPhieuCuaKy(Long kyThuId);
 
     /** US-015: thực thu phí bắt buộc theo khoản trong khoảng [tu, den) (chỉ tính phiếu hợp lệ). */
@@ -26,6 +30,7 @@ public interface LanNopRepository extends JpaRepository<LanNop, Long> {
               and l.thoiDiem >= :tu and l.thoiDiem < :den
             group by kt.maKhoanThu, kt.tenKhoanThu, kt.loai
             order by kt.maKhoanThu""")
+    @TraLoi(ThucThuBatBuoc.class)
     List<DongThongKe> thongKe(java.time.LocalDateTime tu, java.time.LocalDateTime den);
 
     @Query("""
@@ -34,6 +39,7 @@ public interface LanNopRepository extends JpaRepository<LanNop, Long> {
             where l.trangThai = vn.edu.hust.bluemoon.thuphi.entity.TrangThaiGiaoDich.HOP_LE
               and l.thoiDiem >= :tu and l.thoiDiem < :den
             group by l.hinhThuc""")
+    @TraLoi(ThucThuBatBuocTheoHinhThuc.class)
     List<TongHinhThuc> thongKeHinhThuc(java.time.LocalDateTime tu, java.time.LocalDateTime den);
 
     String CHON_PHIEU = """
@@ -46,11 +52,14 @@ public interface LanNopRepository extends JpaRepository<LanNop, Long> {
     String THU_TU = " order by l.thoiDiem desc, l.id desc";
 
     @Query(CHON_PHIEU + THU_TU)
+    @TraLoi(LichSuNop.class)
     List<LanNopDto> lichSuDto(Pageable pageable);
 
     @Query(CHON_PHIEU + " where h.id = :hoId" + THU_TU)
+    @TraLoi(LanNopCuaHo.class)
     List<LanNopDto> cuaHoDto(Long hoId);
 
     @Query(CHON_PHIEU + " where l.id = :id")
+    @TraLoi(ThongTinLanNop.class)
     Optional<LanNopDto> layDto(Long id);
 }

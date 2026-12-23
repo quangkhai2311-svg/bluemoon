@@ -7,11 +7,18 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.concurrent.DelegatingSecurityContextCallable;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 import vn.edu.hust.bluemoon.chung.NghiepVuException;
 import vn.edu.hust.bluemoon.cudan.dto.CanHoForm;
 import vn.edu.hust.bluemoon.cudan.dto.ChuyenDiForm;
@@ -71,6 +78,7 @@ class XungDotDongThoiTest {
     @Autowired KyThuRepository kyThuRepo;
     @Autowired KhoanPhaiThuRepository phaiThuRepo;
     @Autowired JdbcTemplate jdbc;
+    @Autowired PlatformTransactionManager giaoDich;
 
     @AfterEach
     void donDep() {
@@ -150,6 +158,34 @@ class XungDotDongThoiTest {
                 () -> kyThuService.lapKy(k.getId(), ThuPhiTest.thang(12, 2026), "canbothu"));
         assertThat(kq).filteredOn(KetQuaLapKy::kyMoi).hasSize(1);
         assertThat(jdbc.queryForObject("select count(*) from ky_thu", Long.class)).isEqualTo(1);
+        assertThat(jdbc.queryForObject("select count(*) from khoan_phai_thu", Long.class)).isEqualTo(1);
+    }
+
+    /** Người lập đã thấy kỳ cũ, chờ giữ nó thì người kia xóa xong: phải lập kỳ mới, không được lỗi. */
+    @Test
+    void US009_lapKyDungLucKyCuVuaBiHuyThiLapKyMoi() throws Exception {
+        CanHo c = canHoService.tao(CuDanTest.canHo("B106", "80"));
+        hoService.tao(CuDanTest.ho("HB06", c.getId(), "Đỗ Thị Hoa"));
+        KhoanThu k = khoanThuService.tao(ThuPhiTest.khoanThu("PDV", LoaiKhoanThu.BAT_BUOC, CachTinh.THEO_DIEN_TICH, "7.000"), "canbothu");
+        kyThuService.lapKy(k.getId(), ThuPhiTest.thang(12, 2026), "canbothu");
+        long kyCu = jdbc.queryForObject("select id from ky_thu", Long.class);
+
+        CompletableFuture<KetQuaLapKy> lapLai = new TransactionTemplate(giaoDich).execute(t -> {
+            jdbc.update("delete from khoan_phai_thu");
+            jdbc.update("delete from ky_thu");
+            var viec = new DelegatingSecurityContextCallable<>(() -> kyThuService.lapKy(k.getId(), ThuPhiTest.thang(12, 2026), "canbothu"));
+            var kq = CompletableFuture.supplyAsync(() -> {
+                try {
+                    return viec.call();
+                } catch (Exception e) {
+                    throw new CompletionException(e);
+                }
+            });
+            assertThatThrownBy(() -> kq.get(700, TimeUnit.MILLISECONDS)).as("đang chờ kỳ cũ").isInstanceOf(TimeoutException.class);
+            return kq;
+        });
+        assertThat(lapLai.get(20, TimeUnit.SECONDS).kyMoi()).isTrue();
+        assertThat(jdbc.queryForList("select id from ky_thu", Long.class)).hasSize(1).doesNotContain(kyCu);
         assertThat(jdbc.queryForObject("select count(*) from khoan_phai_thu", Long.class)).isEqualTo(1);
     }
 

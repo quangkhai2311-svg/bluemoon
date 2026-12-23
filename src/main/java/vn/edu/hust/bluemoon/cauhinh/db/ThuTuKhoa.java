@@ -7,6 +7,7 @@ import jakarta.persistence.metamodel.EntityType;
 import jakarta.persistence.metamodel.SingularAttribute;
 import java.lang.reflect.Field;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
@@ -15,28 +16,29 @@ import java.util.Map;
 import java.util.Set;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 import vn.edu.hust.bluemoon.chung.BangEntity;
 import vn.edu.hust.bluemoon.chung.KhoaCung;
 import vn.edu.hust.bluemoon.chung.ThucThe;
 
 /**
- * Thứ tự khóa, tính một lần lúc khởi động từ quan hệ giữa các Entity: bảng cha bậc thấp, bảng con bậc cao hơn.
- * Mọi thao tác khóa từ bậc thấp lên cao thì không thể chờ vòng giữa hai bậc.
+ * Một thứ tự khóa duy nhất cho mọi bảng, tính một lần lúc khởi động từ quan hệ giữa các Entity: cha trước, con sau.
+ * Mọi thao tác xin khóa theo cùng thứ tự (bảng, rồi ID) thì không thể chờ vòng, tức là không deadlock với nhau.
  * - Chỉ quan hệ bắt buộc ({@code optional = false}) mới tính là cha con. Quan hệ tùy chọn như chủ hộ của hộ trỏ ngược
  *   xuống bảng con nên bỏ qua.
- * - Không kiểm tra được: hai bảng khác nhau cùng bậc, và nhiều dòng trong một bảng (service khóa theo ID tăng dần).
+ * - Hai bảng cùng bậc xếp theo tên, từ Z về A. Chiều nào cũng đúng miễn là cố định; chọn chiều này vì lập kỳ thu
+ *   khóa {@code ky_thu} rồi mới duyệt từng lô {@code ho}.
+ * - Mỗi thao tác chỉ xin mỗi bảng một lần. Sai thì ném lỗi ngay, dù lúc đó chỉ có một người dùng.
  */
 @Component
-public class ThuTuKhoa {
+public class ThuTuKhoa implements Comparator<Class<? extends ThucThe>> {
 
     private static final Logger log = LoggerFactory.getLogger(ThuTuKhoa.class);
     private static final ThreadLocal<ThaoTac> DANG_CHAY = new ThreadLocal<>();
 
     private final Map<String, Integer> bac = new HashMap<>();
     private final Map<Class<?>, List<Cha>> khoaCung = new HashMap<>();
-    private final boolean nghiemNgat;
+    private final Map<String, Integer> viTri = new HashMap<>();
 
     /** Dòng cha phải lo cùng khi khóa dòng con. */
     record Cha(Class<? extends ThucThe> loai, Field truong, boolean ghi) {
@@ -49,8 +51,7 @@ public class ThuTuKhoa {
         }
     }
 
-    public ThuTuKhoa(EntityManagerFactory emf, @Value("${bluemoon.khoa.nghiem-ngat:false}") boolean nghiemNgat) {
-        this.nghiemNgat = nghiemNgat;
+    public ThuTuKhoa(EntityManagerFactory emf) {
         Map<Class<?>, Set<Class<?>>> cha = new HashMap<>();
         for (EntityType<?> e : emf.getMetamodel().getEntities()) {
             Set<Class<?>> cuaBang = cha.computeIfAbsent(e.getJavaType(), k -> new LinkedHashSet<>());
@@ -63,7 +64,10 @@ public class ThuTuKhoa {
             }
         }
         for (Class<?> loai : cha.keySet()) tinhBac(loai, cha, new LinkedHashSet<>());
-        log.info("Thứ tự khóa theo quan hệ giữa các bảng: {}", bac);
+        List<String> thuTu = bac.keySet().stream()
+                .sorted(Comparator.<String>comparingInt(bac::get).thenComparing(Comparator.reverseOrder())).toList();
+        for (String bang : thuTu) viTri.put(bang, viTri.size());
+        log.info("Thứ tự khóa: {}", thuTu);
     }
 
     static Cha docKhoaCung(Field f) {
@@ -93,6 +97,17 @@ public class ThuTuKhoa {
         return bac.get(BangEntity.tenBang(loai));
     }
 
+    @Override
+    public int compare(Class<? extends ThucThe> a, Class<? extends ThucThe> b) {
+        return Integer.compare(viTri(BangEntity.tenBang(a)), viTri(BangEntity.tenBang(b)));
+    }
+
+    private int viTri(String bang) {
+        Integer v = viTri.get(bang);
+        if (v == null) throw new IllegalStateException("Bảng '" + bang + "' không có trong thứ tự khóa");
+        return v;
+    }
+
     List<Cha> khoaCung(Class<?> loai) {
         return khoaCung.getOrDefault(loai, List.of());
     }
@@ -100,9 +115,8 @@ public class ThuTuKhoa {
     /** Các khóa đã lấy trong một thao tác nghiệp vụ, tính từ hàm service ngoài cùng. */
     static final class ThaoTac implements AutoCloseable {
         private final Set<String> bang = new HashSet<>();
-        private final Set<String> dongChiDoc = new HashSet<>();
-        private int bacCaoNhat = -1;
-        private String bangCaoNhat;
+        private final Map<String, Boolean> dong = new HashMap<>();
+        private String bangCuoi;
 
         @Override
         public void close() {
@@ -118,35 +132,45 @@ public class ThuTuKhoa {
         return moi;
     }
 
-    /** Gọi trước khi khóa. Bảng đã khóa trong thao tác này thì không xét lại. */
-    void sapKhoa(String bang) {
-        ThaoTac t = DANG_CHAY.get();
-        if (t == null || !t.bang.add(bang)) return;
-        int b = bac.getOrDefault(bang, 0);
-        if (b < t.bacCaoNhat) {
-            baoLoi("Khóa '" + bang + "' sau '" + t.bangCaoNhat + "' là ngược thứ tự cha trước, con sau");
-        } else {
-            t.bacCaoNhat = b;
-            t.bangCaoNhat = bang;
-        }
+    static boolean dangTrongThaoTac() {
+        return DANG_CHAY.get() != null;
     }
 
-    /** Hai người cùng giữ khóa đọc rồi cùng xin khóa ghi thì chờ nhau mãi, nên phải xin khóa ghi ngay từ đầu. */
-    void sapKhoaDong(String bang, Object id, boolean ghi) {
-        sapKhoa(bang);
+    /** Đang giữ khóa dòng này, đọc hay ghi, kể cả khi Hibernate đã quên nó sau clear(). */
+    static boolean dangGiu(String tenBang, Object id) {
         ThaoTac t = DANG_CHAY.get();
-        if (t == null) return;
-        String dong = bang + "#" + id;
-        if (!ghi) {
-            t.dongChiDoc.add(dong);
-        } else if (t.dongChiDoc.contains(dong)) {
-            baoLoi("Nâng khóa đọc lên khóa ghi trên '" + bang + "', hãy khóa ghi ngay từ đầu");
-        }
+        return t != null && t.dong.containsKey(tenBang + "#" + id);
     }
 
-    /** Khi chạy thật chỉ ghi log: deadlock hiếm và tự chạy lại được, không đáng để chặn người dùng. Test thì báo lỗi. */
-    private void baoLoi(String loi) {
-        if (nghiemNgat) throw new IllegalStateException(loi);
-        log.error("{}", loi, new IllegalStateException(loi));
+    /**
+     * Gọi trước khi khóa các dòng của một bảng; giá trị true là khóa ghi. Xin lại dòng đang giữ đủ mức thì bỏ qua.
+     * Xin thêm dòng khác của bảng đã khóa, hoặc nâng khóa đọc lên khóa ghi, luôn bị từ chối: hai người cùng làm vậy có
+     * thể chờ nhau mãi.
+     */
+    void xinKhoa(String tenBang, Map<Long, Boolean> cacDong) {
+        ThaoTac t = DANG_CHAY.get();
+        if (t == null) throw new IllegalStateException("db.lay(...) phải nằm trong hàm service có @YeuCauQuyen(ghi = ...)");
+        boolean dangGiuDu = !cacDong.isEmpty() && cacDong.entrySet().stream().allMatch(d -> {
+            Boolean dangGiu = t.dong.get(tenBang + "#" + d.getKey());
+            return dangGiu != null && (dangGiu || !d.getValue());
+        });
+        if (dangGiuDu) return;
+        if (t.bang.contains(tenBang)) {
+            throw new IllegalStateException("Thao tác này đã khóa bảng '" + tenBang
+                    + "' rồi, hãy gộp mọi dòng cần dùng vào một lần db.lay(...)");
+        }
+        sapKhoa(tenBang);
+        cacDong.forEach((id, ghi) -> t.dong.put(tenBang + "#" + id, ghi));
+    }
+
+    /** Câu lệnh trong repository tự khóa cả nhóm dòng (duyệt lô, sửa hoặc xóa hàng loạt). Chỉ xét thứ tự giữa các bảng. */
+    void sapKhoa(String tenBang) {
+        ThaoTac t = DANG_CHAY.get();
+        if (t == null || !t.bang.add(tenBang)) return;
+        if (t.bangCuoi != null && viTri(tenBang) < viTri(t.bangCuoi)) {
+            throw new IllegalStateException("Khóa '" + tenBang + "' sau '" + t.bangCuoi
+                    + "' là ngược thứ tự, hãy gộp vào một lần db.lay(...)");
+        }
+        t.bangCuoi = tenBang;
     }
 }

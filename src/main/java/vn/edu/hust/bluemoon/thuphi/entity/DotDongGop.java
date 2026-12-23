@@ -1,12 +1,15 @@
 package vn.edu.hust.bluemoon.thuphi.entity;
 
-
 import jakarta.persistence.*;
 import java.time.LocalDate;
+import vn.edu.hust.bluemoon.chung.NgayThang;
+import vn.edu.hust.bluemoon.chung.NghiepVuException;
+import vn.edu.hust.bluemoon.chung.TenGoi;
 import vn.edu.hust.bluemoon.chung.ThucThe;
 
 /** US-008 AC4: đợt nhận đóng góp tự nguyện, chỉ nhận trong khoảng ngày bắt đầu – ngày kết thúc. */
 @Entity
+@TenGoi("đợt đóng góp")
 @Table(name = "dot_dong_gop", indexes = {
         @Index(name = "ix_dot_ngay", columnList = "ngay_bat_dau, ngay_ket_thuc"),
         @Index(name = "ix_dot_khoan_thu", columnList = "khoan_thu_id, ngay_bat_dau")
@@ -50,6 +53,18 @@ public class DotDongGop implements ThucThe {
     public LocalDate getNgayBatDau() { return ngayBatDau; }
     public LocalDate getNgayKetThuc() { return ngayKetThuc; }
     public String getNguoiMo() { return nguoiMo; }
+
+    /** Nhận một lần đóng góp mới. US-012 AC4: đợt đã kết thúc hoặc chưa bắt đầu thì không nhận, hộ đã đóng cũng vậy. */
+    public DongGop nhan(DongGop moi, LocalDate ngay) {
+        if (ngay.isAfter(ngayKetThuc)) {
+            throw new NghiepVuException("soTien", "Đợt đã kết thúc ngày " + ngayKetThuc.format(NgayThang.HIEN_THI) + ", không nhận đóng góp");
+        }
+        if (ngay.isBefore(ngayBatDau)) {
+            throw new NghiepVuException("soTien", "Đợt bắt đầu nhận đóng góp từ ngày " + ngayBatDau.format(NgayThang.HIEN_THI));
+        }
+        if (moi.getHo().getNgayDong() != null) throw new NghiepVuException("hoId", "Hộ này đã đóng, không nhận đóng góp mới");
+        return moi;
+    }
 
     /** Đợt có nhận đóng góp vào ngày này không (tính cả ngày bắt đầu và ngày kết thúc). */
     public boolean nhanDongGop(LocalDate ngay) {

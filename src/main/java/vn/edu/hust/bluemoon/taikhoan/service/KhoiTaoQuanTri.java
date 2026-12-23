@@ -13,9 +13,11 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 import vn.edu.hust.bluemoon.cauhinh.db.DbGateway;
 import vn.edu.hust.bluemoon.cauhinh.db.DocHeThong;
+import vn.edu.hust.bluemoon.taikhoan.dto.MatKhauHopLe;
 import vn.edu.hust.bluemoon.taikhoan.entity.TaiKhoan;
 import vn.edu.hust.bluemoon.taikhoan.entity.VaiTro;
-import vn.edu.hust.bluemoon.taikhoan.repo.TaiKhoanRepository;
+import vn.edu.hust.bluemoon.taikhoan.truyvan.HoiTaiKhoan.SoTaiKhoan;
+import vn.edu.hust.bluemoon.taikhoan.truyvan.HoiTaiKhoan.TaiKhoanTheoTen;
 
 /** Lần chạy đầu (chưa có tài khoản nào) tạo một tài khoản quản trị để đăng nhập và cấp tài khoản cho người khác. */
 @Component
@@ -25,7 +27,6 @@ public class KhoiTaoQuanTri implements ApplicationRunner {
     private static final Logger log = LoggerFactory.getLogger(KhoiTaoQuanTri.class);
     private static final String MAT_KHAU_CU = "admin12345";
 
-    private final TaiKhoanRepository taiKhoanRepo;
     private final DbGateway db;
     private final PasswordEncoder encoder;
     private final String tenDangNhap;
@@ -33,12 +34,11 @@ public class KhoiTaoQuanTri implements ApplicationRunner {
     private final boolean nhieuMay;
     private final boolean banDemo;
 
-    public KhoiTaoQuanTri(TaiKhoanRepository taiKhoanRepo, DbGateway db, PasswordEncoder encoder,
+    public KhoiTaoQuanTri(DbGateway db, PasswordEncoder encoder,
                           @Value("${bluemoon.quan-tri.ten-dang-nhap}") String tenDangNhap,
                           @Value("${bluemoon.quan-tri.mat-khau:}") String matKhau,
                           @Value("${bluemoon.redis.enabled:false}") boolean nhieuMay,
                           @Value("${bluemoon.du-lieu-mau:false}") boolean banDemo) {
-        this.taiKhoanRepo = taiKhoanRepo;
         this.db = db;
         this.encoder = encoder;
         this.tenDangNhap = tenDangNhap;
@@ -50,7 +50,7 @@ public class KhoiTaoQuanTri implements ApplicationRunner {
     @Override
     @DocHeThong
     public void run(ApplicationArguments args) {
-        if (db.doc(TaiKhoan.class, () -> taiKhoanRepo.count()) > 0) {
+        if (db.hoi(new SoTaiKhoan()) > 0) {
             canhBaoMatKhauCu();
             return;
         }
@@ -58,13 +58,12 @@ public class KhoiTaoQuanTri implements ApplicationRunner {
         if (tuSinh && nhieuMay) {
             throw new IllegalStateException("Bắt buộc đặt BLUEMOON_ADMIN_PASSWORD khi chạy nhiều máy chủ");
         }
-        if (!tuSinh && !TaiKhoanService.doDaiHopLe(matKhau)) {
-            throw new IllegalStateException("BLUEMOON_ADMIN_PASSWORD không hợp lệ. " + TaiKhoanService.THONG_BAO_DO_DAI);
+        if (!tuSinh && !MatKhauHopLe.BoKiemTra.dungDoDai(matKhau)) {
+            throw new IllegalStateException("BLUEMOON_ADMIN_PASSWORD không hợp lệ. " + MatKhauHopLe.THONG_BAO);
         }
         String dung = tuSinh ? sinhMatKhau() : matKhau;
         try {
-            db.ghi(TaiKhoan.class, () -> taiKhoanRepo.save(
-                    new TaiKhoan(tenDangNhap, encoder.encode(dung), "Quản trị viên", VaiTro.QUAN_TRI)));
+            db.them(new TaiKhoan(tenDangNhap, encoder.encode(dung), "Quản trị viên", VaiTro.QUAN_TRI));
         } catch (DataIntegrityViolationException e) {
             log.info("Máy chủ khác vừa tạo tài khoản quản trị");
             return;
@@ -79,7 +78,7 @@ public class KhoiTaoQuanTri implements ApplicationRunner {
     /** Bản cũ tạo sẵn admin với một mật khẩu ghi công khai trong tài liệu. */
     private void canhBaoMatKhauCu() {
         if (banDemo) return;
-        db.docHeThong(TaiKhoan.class, () -> taiKhoanRepo.findByTenDangNhapIgnoreCase(tenDangNhap))
+        db.hoiHeThong(new TaiKhoanTheoTen(tenDangNhap))
                 .filter(tk -> encoder.matches(MAT_KHAU_CU, tk.getMatKhau()))
                 .ifPresent(tk -> log.warn("Tài khoản '{}' vẫn dùng mật khẩu mặc định của bản cũ. Hãy đổi ngay.", tenDangNhap));
     }

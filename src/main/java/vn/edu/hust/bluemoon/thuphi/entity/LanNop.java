@@ -3,8 +3,11 @@ package vn.edu.hust.bluemoon.thuphi.entity;
 import jakarta.persistence.*;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
-import vn.edu.hust.bluemoon.chung.MaGiaoDich;
+import java.util.Objects;
 import vn.edu.hust.bluemoon.chung.KhoaCung;
+import vn.edu.hust.bluemoon.chung.MaGiaoDich;
+import vn.edu.hust.bluemoon.chung.NghiepVuException;
+import vn.edu.hust.bluemoon.chung.TenGoi;
 import vn.edu.hust.bluemoon.chung.ThucThe;
 
 /**
@@ -12,6 +15,7 @@ import vn.edu.hust.bluemoon.chung.ThucThe;
  * maPhien sinh ra khi mở form ghi nộp; lưu lại cùng form đó không tạo lần nộp mới (US-011).
  */
 @Entity
+@TenGoi("lần nộp")
 @Table(name = "lan_nop", indexes = {
         @Index(name = "ix_lan_nop_thoi_diem", columnList = "thoi_diem"),
         @Index(name = "ix_lan_nop_phai_thu", columnList = "khoan_phai_thu_id, thoi_diem")
@@ -119,6 +123,20 @@ public class LanNop implements ThucThe {
     public String getNguoiHuy() { return nguoiHuy; }
     public LocalDateTime getThoiDiemHuy() { return thoiDiemHuy; }
     public int getSoLanIn() { return soLanIn; }
+    /** US-011: phiếu gửi lại phải khớp mọi thông tin người dùng đã nhập, lệch một chi tiết là một giao dịch khác. */
+    private boolean cungNoiDung(LanNop khac) {
+        return khoanPhaiThu.getId().equals(khac.khoanPhaiThu.getId()) && soTien.compareTo(khac.soTien) == 0
+                && Objects.equals(nguoiNop, khac.nguoiNop) && Objects.equals(ghiChu, khac.ghiChu)
+                && Objects.equals(nguoiThu, khac.nguoiThu) && hinhThuc == khac.hinhThuc;
+    }
+
+    /** US-011: gửi lại cùng một phiên thì trả phiếu đã lưu, miễn là mọi thông tin khớp và phiếu đó chưa bị hủy. */
+    public LanNop guiLai(LanNop moi) {
+        if (isDaHuy()) throw new NghiepVuException("chung", "Phiên giao dịch này đã bị hủy trước đó, hãy mở form mới để ghi lại");
+        if (!cungNoiDung(moi)) throw new XungDotMaPhienException();
+        return this;
+    }
+
     public boolean isDaHuy() { return trangThai == TrangThaiGiaoDich.DA_HUY; }
 
     public void huy(String lyDo, String nguoiHuy, LocalDateTime luc) {

@@ -14,9 +14,7 @@ import org.springframework.cache.caffeine.CaffeineCache;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.support.TransactionTemplate;
 import vn.edu.hust.bluemoon.cudan.service.CanHoService;
-import vn.edu.hust.bluemoon.taikhoan.dto.TaiKhoanForm;
-import vn.edu.hust.bluemoon.taikhoan.entity.TaiKhoan;
-import vn.edu.hust.bluemoon.taikhoan.entity.VaiTro;
+import vn.edu.hust.bluemoon.taikhoan.dto.DangKyRequest;
 import vn.edu.hust.bluemoon.taikhoan.service.CacheXacThuc;
 import vn.edu.hust.bluemoon.taikhoan.service.TaiKhoanCacheService;
 import vn.edu.hust.bluemoon.taikhoan.service.TaiKhoanService;
@@ -63,12 +61,7 @@ class CacheCaffeineTest {
         Cache authCache = cacheManager.getCache(CacheXacThuc.TEN);
         long hitTruoc = nativeL1(authCache).stats().hitCount();
 
-        TaiKhoanForm f = new TaiKhoanForm();
-        f.setTenDangNhap("cache_user");
-        f.setHoTen("Người dùng Cache");
-        f.setMatKhau("matkhau123");
-        f.setVaiTro(VaiTro.CHI_XEM);
-        TaiKhoan tk = taiKhoanService.dangKy(f);
+        var tk = taiKhoanService.dangKy(new DangKyRequest("cache_user", "Người dùng Cache", "matkhau123", "CHI_XEM"));
 
         // Lần 1 miss (nạp từ DB), lần 2 & 3 hit thẳng RAM
         assertThat(taiKhoanCache.lay("cache_user")).isPresent().get().extracting("hoatDong").isEqualTo(true);
@@ -78,7 +71,7 @@ class CacheCaffeineTest {
 
         // Nếu giao dịch bị ROLLBACK giữa chừng -> AOP KHÔNG xóa cache trước commit!
         assertThatThrownBy(() -> txTemplate.executeWithoutResult(status -> {
-            taiKhoanService.khoa(tk.getId(), "admin");
+            taiKhoanService.khoa(tk.id(), "admin");
             assertThat(authCache.get("cache_user")).isNotNull();
             throw new IllegalStateException("Giả lập lỗi gây rollback");
         })).isInstanceOf(IllegalStateException.class);
@@ -88,7 +81,7 @@ class CacheCaffeineTest {
         assertThat(taiKhoanCache.lay("admin")).isPresent();
 
         // Admin khóa tài khoản và COMMIT thật -> AOP afterCommit chỉ evict đúng key 'cache_user', giữ nguyên 'admin'
-        taiKhoanService.khoa(tk.getId(), "admin");
+        taiKhoanService.khoa(tk.id(), "admin");
         assertThat(authCache.get("cache_user")).isNull();
         assertThat(authCache.get("admin")).isNotNull();
         assertThat(taiKhoanCache.lay("cache_user")).isPresent().get().extracting("hoatDong").isEqualTo(false);

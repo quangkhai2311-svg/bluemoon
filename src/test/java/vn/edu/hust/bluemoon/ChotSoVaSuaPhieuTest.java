@@ -28,10 +28,8 @@ import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.core.context.SecurityContextImpl;
 import org.springframework.transaction.support.TransactionTemplate;
-import vn.edu.hust.bluemoon.thuphi.entity.LanNop;
-import vn.edu.hust.bluemoon.thuphi.entity.KhoanPhaiThu;
-import vn.edu.hust.bluemoon.thuphi.repo.KhoanPhaiThuRepository;
 import vn.edu.hust.bluemoon.cauhinh.db.DbGateway;
+import vn.edu.hust.bluemoon.cauhinh.db.ThaoTacThu;
 import vn.edu.hust.bluemoon.chung.NghiepVuException;
 import vn.edu.hust.bluemoon.cudan.service.CanHoService;
 import vn.edu.hust.bluemoon.cudan.service.HoService;
@@ -40,6 +38,8 @@ import vn.edu.hust.bluemoon.thuphi.dto.HuyGiaoDichForm;
 import vn.edu.hust.bluemoon.thuphi.dto.KetQuaGhiNop;
 import vn.edu.hust.bluemoon.thuphi.dto.NopTienForm;
 import vn.edu.hust.bluemoon.thuphi.entity.CachTinh;
+import vn.edu.hust.bluemoon.thuphi.entity.KhoanPhaiThu;
+import vn.edu.hust.bluemoon.thuphi.entity.LanNop;
 import vn.edu.hust.bluemoon.thuphi.entity.LoaiKhoanThu;
 import vn.edu.hust.bluemoon.thuphi.service.KhoanThuService;
 import vn.edu.hust.bluemoon.thuphi.service.KyThuService;
@@ -62,7 +62,6 @@ class ChotSoVaSuaPhieuTest {
     @Autowired ThongKeService thongKeService;
     @Autowired TransactionTemplate tx;
     @Autowired JdbcTemplate jdbc;
-    @Autowired KhoanPhaiThuRepository phaiThuRepo;
     @Autowired DbGateway db;
 
     final ExecutorService luongKhac = Executors.newSingleThreadExecutor();
@@ -193,10 +192,10 @@ class ChotSoVaSuaPhieuTest {
     @Test
     void khoaPhieuThiKhoaLuonKhoanPhaiThu() {
         Long id = nop(0, "200.000", "admin").lanNop().getId();
-        tx.executeWithoutResult(s -> {
-            db.khoaDeGhi(LanNop.class, id).orElseThrow();
+        ThaoTacThu.chay(() -> tx.executeWithoutResult(s -> {
+            db.layDeSua(LanNop.class, id);
             dangCho(chayLuongKhac(() -> jdbc.update("update khoan_phai_thu set ly_do = 'x' where id = ?", phaiThuIds.getFirst())));
-        });
+        }));
     }
 
     private void docKyRoiChotTrenLuongKhac() {
@@ -275,6 +274,6 @@ class ChotSoVaSuaPhieuTest {
     }
 
     private KhoanPhaiThu layPhaiThu(Long id) {
-        return db.doc(KhoanPhaiThu.class, () -> phaiThuRepo.findById(id)).orElseThrow();
+        return db.tim(KhoanPhaiThu.class, id);
     }
 }

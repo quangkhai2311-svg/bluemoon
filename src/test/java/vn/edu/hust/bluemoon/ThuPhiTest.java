@@ -10,9 +10,9 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.data.domain.PageRequest;
 import vn.edu.hust.bluemoon.cauhinh.db.DbGateway;
 import vn.edu.hust.bluemoon.chung.NghiepVuException;
 import vn.edu.hust.bluemoon.chung.SoTien;
@@ -32,13 +32,13 @@ import vn.edu.hust.bluemoon.thuphi.entity.DotDongGop;
 import vn.edu.hust.bluemoon.thuphi.entity.KhoanPhaiThu;
 import vn.edu.hust.bluemoon.thuphi.entity.KhoanThu;
 import vn.edu.hust.bluemoon.thuphi.entity.KyThu;
-import vn.edu.hust.bluemoon.thuphi.entity.LanNop;
 import vn.edu.hust.bluemoon.thuphi.entity.LoaiKhoanThu;
 import vn.edu.hust.bluemoon.thuphi.entity.TrangThaiPhaiThu;
-import vn.edu.hust.bluemoon.thuphi.repo.LanNopRepository;
 import vn.edu.hust.bluemoon.thuphi.service.KhoanThuService;
 import vn.edu.hust.bluemoon.thuphi.service.KyThuService;
 import vn.edu.hust.bluemoon.thuphi.service.NopTienService;
+import vn.edu.hust.bluemoon.thuphi.truyvan.HoiThuPhi.LanNopCuaHo;
+import vn.edu.hust.bluemoon.thuphi.truyvan.HoiThuPhi.LichSuNop;
 
 /** Kiểm thử theo AC của US-008, US-009, US-010, US-011 và phần "kỳ đã lập không đổi" của US-001 AC3. */
 @SpringBootTest
@@ -51,7 +51,6 @@ class ThuPhiTest {
     @Autowired KhoanThuService khoanThuService;
     @Autowired KyThuService kyThuService;
     @Autowired NopTienService nopTienService;
-    @Autowired LanNopRepository lanNopRepo;
     @Autowired DbGateway db;
     @Autowired JdbcTemplate jdbc;
     @Autowired jakarta.persistence.EntityManager em;
@@ -333,7 +332,7 @@ class ThuPhiTest {
         void AC3_lichSuCoHoKhoanKyTienNguoiThuThoiDiem() {
             KhoanPhaiThu p = phaiThu528500();
             nopTienService.ghi(nop(p, "100.000"), "thuquy1");
-            LanNopDto l = db.doc(LanNop.class, () -> lanNopRepo.cuaHoDto(p.getHo().getId())).getFirst();
+            LanNopDto l = db.hoi(new LanNopCuaHo(p.getHo().getId())).getFirst();
             assertThat(l.maHo()).isEqualTo("H001");
             assertThat(l.chuHo()).isEqualTo("Nguyễn Văn An");
             assertThat(l.maKhoanThu()).isEqualTo("PDV");
@@ -342,7 +341,7 @@ class ThuPhiTest {
             assertThat(l.soTien()).isEqualByComparingTo("100000");
             assertThat(l.nguoiThu()).isEqualTo("thuquy1");
             assertThat(l.thoiDiem()).isNotNull();
-            assertThat(db.doc(LanNop.class, () -> lanNopRepo.lichSuDto(PageRequest.of(0, 200)))).hasSize(1);
+            assertThat(db.hoi(new LichSuNop(PageRequest.of(0, 200)))).hasSize(1);
         }
 
         @Test

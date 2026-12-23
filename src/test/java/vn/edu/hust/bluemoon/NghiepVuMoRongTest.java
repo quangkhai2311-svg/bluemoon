@@ -11,7 +11,6 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
-import vn.edu.hust.bluemoon.thuphi.repo.KhoanPhaiThuRepository;
 import vn.edu.hust.bluemoon.cauhinh.db.DbGateway;
 import vn.edu.hust.bluemoon.chung.NghiepVuException;
 import vn.edu.hust.bluemoon.cudan.dto.HoForm;
@@ -60,7 +59,6 @@ class NghiepVuMoRongTest {
     @Autowired CongNoService congNoService;
     @Autowired ThongKeService thongKeService;
     @Autowired NhatKyKiemToanService nhatKyService;
-    @Autowired KhoanPhaiThuRepository phaiThuRepo;
     @Autowired DbGateway db;
 
     private static KyThuForm kyForm(int thang, int nam, String hanNop) {
@@ -278,6 +276,6 @@ class NghiepVuMoRongTest {
     }
 
     private KhoanPhaiThu layPhaiThu(Long id) {
-        return db.doc(KhoanPhaiThu.class, () -> phaiThuRepo.findById(id)).orElseThrow();
+        return db.tim(KhoanPhaiThu.class, id);
     }
 }

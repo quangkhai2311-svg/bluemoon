@@ -3,6 +3,9 @@ package vn.edu.hust.bluemoon.thuphi.entity;
 import jakarta.persistence.*;
 import java.math.BigDecimal;
 import vn.edu.hust.bluemoon.chung.KhoaCung;
+import vn.edu.hust.bluemoon.chung.NghiepVuException;
+import vn.edu.hust.bluemoon.chung.SoTien;
+import vn.edu.hust.bluemoon.chung.TenGoi;
 import vn.edu.hust.bluemoon.chung.ThucThe;
 import vn.edu.hust.bluemoon.cudan.entity.Ho;
 
@@ -11,6 +14,7 @@ import vn.edu.hust.bluemoon.cudan.entity.Ho;
  * Diện tích được chụp lại lúc lập, nên sửa diện tích căn hộ sau đó không làm đổi kỳ đã lập (US-001 AC3).
  */
 @Entity
+@TenGoi("khoản phải thu")
 @Table(name = "khoan_phai_thu",
         uniqueConstraints = @UniqueConstraint(name = "uk_phai_thu_ky_ho", columnNames = {"ky_thu_id", "ho_id"}),
         indexes = {
@@ -104,6 +108,9 @@ public class KhoanPhaiThu implements ThucThe {
     }
 
     public void daLap(BigDecimal dienTich, BigDecimal soPhaiThu) {
+        if (soPhaiThu.compareTo(SoTien.TOI_DA_CSDL) > 0) {
+            throw new NghiepVuException("donGia", "Số phải thu vượt giới hạn 15 chữ số tại căn " + ho.getCanHo().getMaCanHo());
+        }
         this.dienTich = dienTich;
         this.soPhaiThu = soPhaiThu;
         this.trangThai = TrangThaiPhaiThu.DA_LAP;
@@ -117,10 +124,29 @@ public class KhoanPhaiThu implements ThucThe {
         this.lyDo = lyDo;
     }
 
+    /** Miễn giảm hoặc sửa số tính sai; giữ lại số ban đầu và lý do. */
     public void dieuChinh(BigDecimal soMoi, String lyDo) {
+        if (kyThu.isDaChot()) throw new NghiepVuException("chung", kyThu.lyDoDaChot("điều chỉnh"));
+        if (!isDaLap()) {
+            throw new NghiepVuException("chung", "Hộ này chưa lập được số phải thu, hãy bổ sung diện tích rồi lập lại kỳ");
+        }
+        if (soMoi.compareTo(soPhaiThu) == 0) throw new NghiepVuException("soPhaiThuMoi", "Số mới trùng số đang phải thu");
+        if (soMoi.compareTo(soDaThu) < 0) {
+            throw new NghiepVuException("soPhaiThuMoi", "Hộ đã nộp " + SoTien.hienThi(soDaThu) + ", số phải thu không thể thấp hơn");
+        }
         if (soTinhBanDau == null) soTinhBanDau = soPhaiThu;
         this.soPhaiThu = soMoi;
         this.lyDoDieuChinh = lyDo;
+    }
+
+    /** Hộ nộp thêm: kỳ còn mở, còn thiếu, và không nộp quá số còn thiếu. */
+    public void nop(BigDecimal soTien) {
+        String lyDoChan = lyDoChanNop(kyThu.isDaChot(), trangThai, getSoConThieu());
+        if (lyDoChan != null) throw new NghiepVuException("soTien", lyDoChan);
+        if (soTien.compareTo(getSoConThieu()) > 0) {
+            throw new NghiepVuException("soTien", "Số tiền vượt số còn thiếu (" + SoTien.hienThi(getSoConThieu()) + ")");
+        }
+        ghiNhan(soTien);
     }
 
     public void ghiNhan(BigDecimal soTien) {

@@ -1,38 +1,11 @@
 import React, { useEffect, useState } from 'react';
 import { PhanTrang, useDanhSach } from '../PhanTrang.jsx';
+import ChonHo from '../ChonHo.jsx';
 import { apiFetch, formatTien } from '../api.js';
 import { thuocTinhNutSuaHuy } from '../quyenPhieu.js';
 
 function taoMaPhien() {
   return crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(16).slice(2)}`;
-}
-
-function ChonHo({ value, onChange, liveTick, disabled, onError }) {
-  const [q, setQ] = useState('');
-  const [query, setQuery] = useState('');
-  useEffect(() => {
-    const timer = setTimeout(() => setQuery(q.trim()), 220);
-    return () => clearTimeout(timer);
-  }, [q]);
-  const data = useDanhSach('/api/ho?q=' + encodeURIComponent(query), liveTick, onError);
-  useEffect(() => {
-    if (!disabled && value && data.ready && !data.list.some(h => String(h.id) === value)) onChange('');
-  }, [data.list, data.ready, value, disabled, onChange]);
-  return (
-    <>
-      <input aria-label="Tìm hộ" placeholder="Tìm mã hộ, căn hộ hoặc tên" value={q}
-             disabled={disabled} onChange={e => {
-               setQ(e.target.value);
-               onChange('');
-               if (data.page) data.changePage(0);
-             }} />
-      <select value={value} disabled={disabled || !data.ready || q.trim() !== query} onChange={e => onChange(e.target.value)}>
-        <option value="">-- Chọn hộ --</option>
-        {data.list.map(h => <option key={h.id} value={h.id}>{h.maHo} — {h.maCanHo} ({h.nguoiDaiDien}){h.ngayDong ? ' — đã đóng' : ''}</option>)}
-      </select>
-      <PhanTrang data={data} disabled={disabled} onChange={onChange} />
-    </>
-  );
 }
 
 function mauNop() {

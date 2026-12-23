@@ -16,25 +16,22 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.data.domain.PageRequest;
 import vn.edu.hust.bluemoon.cauhinh.db.DbGateway;
-import vn.edu.hust.bluemoon.chung.KiemTra;
-import vn.edu.hust.bluemoon.cudan.repo.HoRepository;
-import vn.edu.hust.bluemoon.cudan.entity.Ho;
+import vn.edu.hust.bluemoon.cauhinh.db.MoCong;
+import vn.edu.hust.bluemoon.cudan.truyvan.HoiCuDan.HoChua;
 import vn.edu.hust.bluemoon.thuphi.entity.CachTinh;
-import vn.edu.hust.bluemoon.thuphi.entity.KhoanPhaiThu;
 import vn.edu.hust.bluemoon.thuphi.entity.KhoanThu;
 import vn.edu.hust.bluemoon.thuphi.entity.KyThu;
-import vn.edu.hust.bluemoon.thuphi.entity.LanNop;
 import vn.edu.hust.bluemoon.thuphi.entity.LoaiKhoanThu;
-import vn.edu.hust.bluemoon.thuphi.repo.KhoanPhaiThuRepository;
 import vn.edu.hust.bluemoon.thuphi.repo.KyThuRepository;
-import vn.edu.hust.bluemoon.thuphi.repo.LanNopRepository;
 import vn.edu.hust.bluemoon.thuphi.service.CongNoService;
 import vn.edu.hust.bluemoon.thuphi.service.KhoanThuService;
 import vn.edu.hust.bluemoon.thuphi.service.ThongKeService;
+import vn.edu.hust.bluemoon.thuphi.truyvan.HoiThuPhi.LanNopCuaHo;
+import vn.edu.hust.bluemoon.thuphi.truyvan.HoiThuPhi.PhaiThuCuaHo;
 
 /**
  * NFR-002 (US-003 AC5, US-014 AC4, rủi ro R-08): ≥ 95/100 lần tìm hộ, lọc hộ còn thiếu phản hồi ≤ 2 giây,
@@ -50,10 +47,7 @@ class HieuNangTest {
     static final long NGUONG_MS = 2000;
 
     @Autowired JdbcTemplate jdbc;
-    @Autowired HoRepository hoRepo;
     @Autowired KhoanThuService khoanThuService;
-    @Autowired KhoanPhaiThuRepository phaiThuRepo;
-    @Autowired LanNopRepository lanNopRepo;
     @Autowired CongNoService congNoService;
     @Autowired ThongKeService thongKeService;
     @Autowired KyThuRepository kyThuRepo;
@@ -76,11 +70,14 @@ class HieuNangTest {
             KhoanThu k = khoanThuService.tao(ThuPhiTest.khoanThu(ma, LoaiKhoanThu.BAT_BUOC, CachTinh.THEO_DIEN_TICH, "7.000"), "canbothu");
             for (int t = 1; t <= SO_THANG; t++) {
                 int thang = t;
-                kyIds.add(dbGateway.ghi(KyThu.class,
+                kyIds.add(MoCong.ghi(dbGateway, KyThu.class,
                         () -> kyThuRepo.save(new KyThu(k, 2026, thang, null, "canbothu", LocalDateTime.now()))).getId());
             }
         }
-        dbGateway.ghi(KyThu.class, kyThuRepo::flush);
+        MoCong.ghi(dbGateway, KyThu.class, () -> {
+            kyThuRepo.flush();
+            return null;
+        });
 
         List<Object[]> phaiThu = new ArrayList<>(), lanNop = new ArrayList<>();
         long id = g;
@@ -109,7 +106,7 @@ class HieuNangTest {
                 case 2 -> "Chủ hộ số " + (1 + r.nextInt(SO_HO));
                 default -> "H0" + r.nextInt(5);
             };
-            dbGateway.doc(Ho.class, () -> hoRepo.timKiemDto(KiemTra.mauChua(q), PageRequest.of(0, 50)));
+            dbGateway.hoi(new HoChua(q, PageRequest.of(0, 50)));
         });
         baoCao("Tìm hộ DTO (US-003 AC5)", ms);
     }
@@ -119,8 +116,8 @@ class HieuNangTest {
         Random r = new Random(7);
         long[] ms = do100Lan(i -> {
             long hoId = 1_000_000 + 1 + r.nextInt(SO_HO);
-            dbGateway.doc(KhoanPhaiThu.class, () -> phaiThuRepo.dsDtoCuaHo(hoId));
-            dbGateway.doc(LanNop.class, () -> lanNopRepo.cuaHoDto(hoId));
+            dbGateway.hoi(new PhaiThuCuaHo(hoId));
+            dbGateway.hoi(new LanNopCuaHo(hoId));
         });
         baoCao("Khoản phải thu, lịch sử nộp DTO của hộ", ms);
     }

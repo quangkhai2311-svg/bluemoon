@@ -2,6 +2,7 @@ package vn.edu.hust.bluemoon;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import jakarta.persistence.EntityManager;
 import java.time.LocalDate;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
@@ -35,6 +36,7 @@ class TraCuuCuDanTest {
     @Autowired NhanKhauService nhanKhauService;
     @Autowired TamTruService tamTruService;
     @Autowired TraCuuService traCuuService;
+    @Autowired EntityManager em;
 
     static final LocalDate HOM_NAY = LocalDate.now();
 
@@ -87,6 +89,8 @@ class TraCuuCuDanTest {
                 .isEqualTo("THUONG_TRU");
         assertThat(traCuuService.traCuuKeyset("H001", null, nk.hoTen(), null, null, 10).getFirst().diaDiem())
                 .isNull();
+        em.flush();
+        em.clear(); // lượt xem sau là một phiên khác, phải đọc từ CSDL
         assertThat(tamTruService.cuaHo(nk.hoId())).extracting(TamTruTamVang::getNgayDung).containsExactly(HOM_NAY);
         var dot = tamTru(den, LoaiTamTru.TAM_VANG, "Hà Nội");
         dot.setTuNgay(CuDanTest.HOM_NAY);

@@ -14,10 +14,8 @@ import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
-import vn.edu.hust.bluemoon.taikhoan.entity.TaiKhoan;
-import vn.edu.hust.bluemoon.cudan.entity.CanHo;
-import vn.edu.hust.bluemoon.cauhinh.db.DbGateway;
 import vn.edu.hust.bluemoon.cauhinh.baomat.QuyenChuoi;
+import vn.edu.hust.bluemoon.cauhinh.db.DbGateway;
 import vn.edu.hust.bluemoon.cauhinh.db.DocHeThong;
 import vn.edu.hust.bluemoon.cudan.dto.CanHoForm;
 import vn.edu.hust.bluemoon.cudan.dto.ChuyenDiForm;
@@ -30,16 +28,16 @@ import vn.edu.hust.bluemoon.cudan.entity.GioiTinh;
 import vn.edu.hust.bluemoon.cudan.entity.Ho;
 import vn.edu.hust.bluemoon.cudan.entity.LoaiTamTru;
 import vn.edu.hust.bluemoon.cudan.entity.NhanKhau;
-import vn.edu.hust.bluemoon.cudan.repo.CanHoRepository;
 import vn.edu.hust.bluemoon.cudan.service.BienDongHoService;
 import vn.edu.hust.bluemoon.cudan.service.CanHoService;
 import vn.edu.hust.bluemoon.cudan.service.HoService;
 import vn.edu.hust.bluemoon.cudan.service.NhanKhauService;
 import vn.edu.hust.bluemoon.cudan.service.TamTruService;
-import vn.edu.hust.bluemoon.taikhoan.dto.TaiKhoanForm;
+import vn.edu.hust.bluemoon.cudan.truyvan.HoiCuDan.SoCanHo;
+import vn.edu.hust.bluemoon.taikhoan.dto.DangKyRequest;
 import vn.edu.hust.bluemoon.taikhoan.entity.VaiTro;
-import vn.edu.hust.bluemoon.taikhoan.repo.TaiKhoanRepository;
 import vn.edu.hust.bluemoon.taikhoan.service.TaiKhoanService;
+import vn.edu.hust.bluemoon.taikhoan.truyvan.HoiTaiKhoan.TenDangNhapDaCo;
 import vn.edu.hust.bluemoon.thuphi.dto.DongGopForm;
 import vn.edu.hust.bluemoon.thuphi.dto.DotDongGopForm;
 import vn.edu.hust.bluemoon.thuphi.dto.KhoanThuForm;
@@ -68,32 +66,28 @@ public class DuLieuMau implements ApplicationRunner {
     private static final Logger log = LoggerFactory.getLogger(DuLieuMau.class);
     static final String MAT_KHAU_DEMO = "matkhau123";
 
-    private final CanHoRepository canHoRepo;
     private final DbGateway db;
     private final CanHoService canHoService;
     private final HoService hoService;
     private final NhanKhauService nhanKhauService;
     private final BienDongHoService bienDongHoService;
     private final TaiKhoanService taiKhoanService;
-    private final TaiKhoanRepository taiKhoanRepo;
     private final KhoanThuService khoanThuService;
     private final KyThuService kyThuService;
     private final NopTienService nopTienService;
     private final TamTruService tamTruService;
     private final DongGopService dongGopService;
 
-    public DuLieuMau(CanHoRepository canHoRepo, CanHoService canHoService, HoService hoService,
-                     NhanKhauService nhanKhauService, BienDongHoService bienDongHoService, TaiKhoanService taiKhoanService, TaiKhoanRepository taiKhoanRepo, DbGateway db,
+    public DuLieuMau(CanHoService canHoService, HoService hoService,
+                     NhanKhauService nhanKhauService, BienDongHoService bienDongHoService, TaiKhoanService taiKhoanService, DbGateway db,
                      KhoanThuService khoanThuService, KyThuService kyThuService, NopTienService nopTienService,
                      TamTruService tamTruService, DongGopService dongGopService) {
-        this.canHoRepo = canHoRepo;
         this.db = db;
         this.canHoService = canHoService;
         this.hoService = hoService;
         this.nhanKhauService = nhanKhauService;
         this.bienDongHoService = bienDongHoService;
         this.taiKhoanService = taiKhoanService;
-        this.taiKhoanRepo = taiKhoanRepo;
         this.khoanThuService = khoanThuService;
         this.kyThuService = kyThuService;
         this.nopTienService = nopTienService;
@@ -105,7 +99,7 @@ public class DuLieuMau implements ApplicationRunner {
     @DocHeThong
     @Transactional
     public void run(ApplicationArguments args) {
-        if (db.docHeThong(CanHo.class, () -> canHoRepo.count()) > 0) return;
+        if (db.hoiHeThong(new SoCanHo()) > 0) return;
         var prev = SecurityContextHolder.getContext();
         try {
             var ctx = SecurityContextHolder.createEmptyContext();
@@ -234,7 +228,7 @@ public class DuLieuMau implements ApplicationRunner {
         napThuPhi(homNayD);
 
         log.info("Đã nạp dữ liệu mẫu: {} căn hộ, {} hộ, tài khoản demo canbo / xem / thuquy / canbothu (mật khẩu {}).",
-                db.docHeThong(CanHo.class, () -> canHoRepo.count()), dsHo.size(), MAT_KHAU_DEMO);
+                db.hoiHeThong(new SoCanHo()), dsHo.size(), MAT_KHAU_DEMO);
     }
 
     /** Đơn giá là số giả lập; thay bằng đơn giá BQT chốt (rủi ro R-01). */
@@ -305,12 +299,7 @@ public class DuLieuMau implements ApplicationRunner {
     }
 
     private void taiKhoan(String ten, String hoTen, VaiTro vaiTro) {
-        if (db.doc(TaiKhoan.class, () -> taiKhoanRepo.existsByTenDangNhapIgnoreCase(ten))) return;
-        TaiKhoanForm f = new TaiKhoanForm();
-        f.setTenDangNhap(ten);
-        f.setHoTen(hoTen);
-        f.setMatKhau(MAT_KHAU_DEMO);
-        f.setVaiTro(vaiTro);
-        taiKhoanService.dangKy(f);
+        if (db.hoi(new TenDangNhapDaCo(ten))) return;
+        taiKhoanService.dangKy(new DangKyRequest(ten, hoTen, MAT_KHAU_DEMO, vaiTro.name()));
     }
 }

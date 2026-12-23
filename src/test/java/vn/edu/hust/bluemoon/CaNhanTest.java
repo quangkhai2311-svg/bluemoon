@@ -15,14 +15,13 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.transaction.annotation.Transactional;
 import vn.edu.hust.bluemoon.cauhinh.db.DbGateway;
+import vn.edu.hust.bluemoon.taikhoan.dto.DangKyRequest;
 import vn.edu.hust.bluemoon.taikhoan.dto.DoiMatKhauForm;
-import vn.edu.hust.bluemoon.taikhoan.dto.TaiKhoanForm;
 import vn.edu.hust.bluemoon.taikhoan.dto.ThongTinCaNhanForm;
 import vn.edu.hust.bluemoon.taikhoan.entity.TaiKhoan;
-import vn.edu.hust.bluemoon.taikhoan.entity.VaiTro;
-import vn.edu.hust.bluemoon.taikhoan.repo.TaiKhoanRepository;
 import vn.edu.hust.bluemoon.taikhoan.service.CaNhanService;
 import vn.edu.hust.bluemoon.taikhoan.service.TaiKhoanService;
+import vn.edu.hust.bluemoon.taikhoan.truyvan.HoiTaiKhoan.TaiKhoanTheoTen;
 
 /** Kiểm thử theo AC của US-018 (đổi mật khẩu, sửa thông tin cá nhân, chống IDOR tại DbGateway). */
 @SpringBootTest
@@ -34,19 +33,13 @@ class CaNhanTest {
     static final String MOI = "matkhaumoi456";
 
     @Autowired TaiKhoanService taiKhoanService;
-    @Autowired TaiKhoanRepository taiKhoanRepo;
     @Autowired DbGateway db;
     @Autowired CaNhanService caNhanService;
     @Autowired PasswordEncoder encoder;
 
     @BeforeEach
     void chuanBi() {
-        TaiKhoanForm f = new TaiKhoanForm();
-        f.setTenDangNhap("thuquy1");
-        f.setHoTen("Hoàng Thị Em");
-        f.setMatKhau(CU);
-        f.setVaiTro(VaiTro.THU_QUY);
-        taiKhoanService.dangKy(f);
+        taiKhoanService.dangKy(new DangKyRequest("thuquy1", "Hoàng Thị Em", CU, "THU_QUY"));
     }
 
     static DoiMatKhauForm doi(String cu, String moi, String nhapLai) {
@@ -63,7 +56,7 @@ class CaNhanTest {
     }
 
     String matKhauDaBam() {
-        return db.docCaNhan(TaiKhoan.class, "thuquy1", () -> taiKhoanRepo.findByTenDangNhapIgnoreCase("thuquy1")).orElseThrow().getMatKhau();
+        return db.hoiCaNhan("thuquy1", new TaiKhoanTheoTen("thuquy1")).orElseThrow().getMatKhau();
     }
 
     @Nested
@@ -110,7 +103,7 @@ class CaNhanTest {
             f.setHoTen("Hoàng Thị Em Mới");
             f.setSoDienThoai("0912 345 678");
             caNhanService.capNhatThongTin("thuquy1", f);
-            TaiKhoan tk = db.docCaNhan(TaiKhoan.class, "thuquy1", () -> taiKhoanRepo.findByTenDangNhapIgnoreCase("thuquy1")).orElseThrow();
+            TaiKhoan tk = db.hoiCaNhan("thuquy1", new TaiKhoanTheoTen("thuquy1")).orElseThrow();
             assertThat(tk.getHoTen()).isEqualTo("Hoàng Thị Em Mới");
             assertThat(tk.getSoDienThoai()).isEqualTo("0912 345 678");
         }
@@ -123,7 +116,7 @@ class CaNhanTest {
             f.setSoDienThoai("abc");
             assertThat(DongGopTest.loiCua(() -> caNhanService.capNhatThongTin("thuquy1", f), "hoTen"))
                     .isEqualTo("Chưa nhập họ tên");
-            assertThat(db.docCaNhan(TaiKhoan.class, "thuquy1", () -> taiKhoanRepo.findByTenDangNhapIgnoreCase("thuquy1")).orElseThrow().getHoTen()).isEqualTo("Hoàng Thị Em");
+            assertThat(db.hoiCaNhan("thuquy1", new TaiKhoanTheoTen("thuquy1")).orElseThrow().getHoTen()).isEqualTo("Hoàng Thị Em");
         }
 
         @Test
@@ -136,11 +129,7 @@ class CaNhanTest {
 
     @Test
     void dangKyMatKhauQua64KyTuThiTuChoi() {
-        TaiKhoanForm f = new TaiKhoanForm();
-        f.setTenDangNhap("dai");
-        f.setHoTen("Dài");
-        f.setMatKhau("a".repeat(65));
-        f.setVaiTro(VaiTro.CHI_XEM);
+        var f = new DangKyRequest("dai", "Dài", "a".repeat(65), "CHI_XEM");
         assertThat(DongGopTest.loiCua(() -> taiKhoanService.dangKy(f), "matKhau")).isEqualTo("Mật khẩu từ 8 đến 64 ký tự");
     }
 }

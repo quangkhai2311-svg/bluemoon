@@ -9,12 +9,17 @@ import java.util.ArrayList;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
+import java.util.regex.Pattern;
 import java.util.spi.ToolProvider;
 import org.junit.jupiter.api.Test;
 
-/** Kiểm tra bytecode đã biên dịch bằng jdeps có sẵn trong JDK, kể cả lời gọi bên trong lambda. */
+/**
+ * Mỗi tầng chỉ thấy tầng ngay dưới: api → service → DbGateway → repo; service và repo chỉ gặp nhau ở câu hỏi (truyvan).
+ * Kiểm tra bytecode đã biên dịch bằng jdeps có sẵn trong JDK, kể cả lời gọi bên trong lambda.
+ */
 class KienTrucTest {
     private static final String GOC = "vn.edu.hust.bluemoon.";
+    private static final Pattern LOP_SERVICE = Pattern.compile("\\.service\\.\\w+Service\\b");
 
     @Test
     void kiemTraChieuPhuThuoc() throws Exception {
@@ -38,7 +43,11 @@ class KienTrucTest {
             boolean truyCapDb = den.startsWith("org.springframework.jdbc.")
                     || den.startsWith("org.springframework.data.jpa.") || den.equals("jakarta.persistence.EntityManager")
                     || den.startsWith("java.sql.") && !den.equals("java.sql.SQLException") || den.equals("javax.sql.DataSource");
-            if (den.startsWith(GOC) && den.contains(".repo.") && !service && !tu.contains(".repo.") && !tu.startsWith(GOC + "khoitao.")
+            if (den.startsWith(GOC) && den.contains(".repo.") && !tu.contains(".repo.")
+                    || tu.contains(".repo.") && den.contains(".service.")
+                    || api && den.contains(".truyvan.")
+                    || tu.contains(".truyvan.") && den.contains(".service.")
+                    || LOP_SERVICE.matcher(tu).find() && den.equals(GOC + "chung.NghiepVuException")
                     || tu.contains(".gateway.")
                     || api && (truyCapDb || den.startsWith(GOC + "cauhinh.db.")
                         || den.startsWith("org.springframework.transaction.")

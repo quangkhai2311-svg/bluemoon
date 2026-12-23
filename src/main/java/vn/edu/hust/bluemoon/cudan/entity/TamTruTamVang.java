@@ -1,10 +1,12 @@
 package vn.edu.hust.bluemoon.cudan.entity;
 
-
 import jakarta.persistence.*;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import vn.edu.hust.bluemoon.chung.KhoaCung;
+import vn.edu.hust.bluemoon.chung.NgayThang;
+import vn.edu.hust.bluemoon.chung.NghiepVuException;
+import vn.edu.hust.bluemoon.chung.TenGoi;
 import vn.edu.hust.bluemoon.chung.ThucThe;
 
 /**
@@ -12,6 +14,7 @@ import vn.edu.hust.bluemoon.chung.ThucThe;
  * Ghi riêng với biến động chuyển đến / chuyển đi, vì đợt có thể ghi trước cho tương lai.
  */
 @Entity
+@TenGoi("đợt tạm trú, tạm vắng của hộ này")
 @Table(name = "tam_tru_tam_vang", indexes = {
         @Index(name = "ix_tam_tru_nk_ngay", columnList = "nhan_khau_id, tu_ngay, den_ngay"),
         @Index(name = "ix_tam_tru_ho_ngay", columnList = "ho_id, tu_ngay, id"),
@@ -90,7 +93,14 @@ public class TamTruTamVang implements ThucThe {
     public String getNguoiGhi() { return nguoiGhi; }
     public LocalDateTime getThoiDiemGhi() { return thoiDiemGhi; }
 
-    public void dung(LocalDate ngay) {
+    /** Kết thúc sớm. Đợt chưa bắt đầu thì chỉ hủy được cả đợt; không dừng ở ngày chưa tới. */
+    public void ketThuc(LocalDate ngay, LocalDate homNay) {
+        if (ngayDung != null) throw new NghiepVuException("chung", "Đợt này đã dừng trước đó");
+        LocalDate treNhat = tuNgay.isAfter(homNay) ? tuNgay : denNgay.isBefore(homNay) ? denNgay : homNay;
+        if (ngay.isBefore(tuNgay) || ngay.isAfter(treNhat)) {
+            throw new NghiepVuException("ngayDung", "Ngày dừng phải từ " + tuNgay.format(NgayThang.HIEN_THI)
+                    + " đến " + treNhat.format(NgayThang.HIEN_THI));
+        }
         this.ngayDung = ngay;
     }
 

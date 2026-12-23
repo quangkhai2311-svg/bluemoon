@@ -1,5 +1,9 @@
 package vn.edu.hust.bluemoon.cudan.service;
 
+import static vn.edu.hust.bluemoon.cauhinh.db.CanDong.canDua;
+import static vn.edu.hust.bluemoon.cauhinh.db.CanDong.canSua;
+
+import jakarta.validation.Valid;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -8,17 +12,17 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import vn.edu.hust.bluemoon.cauhinh.baomat.YeuCauQuyen;
 import vn.edu.hust.bluemoon.cauhinh.db.DbGateway;
-import vn.edu.hust.bluemoon.chung.KhongTimThayException;
-import vn.edu.hust.bluemoon.chung.KiemTra;
+import vn.edu.hust.bluemoon.cauhinh.db.TheoLuat;
 import vn.edu.hust.bluemoon.chung.NgayThang;
-import vn.edu.hust.bluemoon.chung.NghiepVuException;
 import vn.edu.hust.bluemoon.cudan.dto.DungTamTruForm;
 import vn.edu.hust.bluemoon.cudan.dto.TamTruForm;
+import vn.edu.hust.bluemoon.cudan.entity.Ho;
 import vn.edu.hust.bluemoon.cudan.entity.LoaiTamTru;
 import vn.edu.hust.bluemoon.cudan.entity.NhanKhau;
 import vn.edu.hust.bluemoon.cudan.entity.TamTruTamVang;
-import vn.edu.hust.bluemoon.cudan.entity.TrangThaiCuTru;
-import vn.edu.hust.bluemoon.cudan.repo.TamTruTamVangRepository;
+import vn.edu.hust.bluemoon.cudan.truyvan.HoiCuDan.TamTruConHieuLuc;
+import vn.edu.hust.bluemoon.cudan.truyvan.HoiCuDan.TamTruCuaHo;
+import vn.edu.hust.bluemoon.cudan.truyvan.HoiCuDan.TamTruSapHetHan;
 import vn.edu.hust.bluemoon.taikhoan.service.NhatKyKiemToanService;
 
 /** US-006: ghi tạm trú, tạm vắng có thời hạn và cho biết trạng thái cư trú tại một ngày. */
@@ -28,13 +32,11 @@ public class TamTruService {
 
     public static final String THUONG_TRU = "Thường trú";
 
-    private final TamTruTamVangRepository tamTruTamVangRepo;
     private final DbGateway db;
     private final NhatKyKiemToanService nhatKy;
     private final Clock clock;
 
-    public TamTruService(TamTruTamVangRepository tamTruTamVangRepo, DbGateway db, NhatKyKiemToanService nhatKy, Clock clock) {
-        this.tamTruTamVangRepo = tamTruTamVangRepo;
+    TamTruService(DbGateway db, NhatKyKiemToanService nhatKy, Clock clock) {
         this.db = db;
         this.nhatKy = nhatKy;
         this.clock = clock;
@@ -42,50 +44,24 @@ public class TamTruService {
 
     @Transactional(readOnly = true)
     public List<TamTruTamVang> cuaHo(Long hoId) {
-        return db.doc(TamTruTamVang.class, () -> tamTruTamVangRepo.findByHoIdOrderByTuNgayDescIdDesc(hoId));
+        return db.hoi(new TamTruCuaHo(hoId));
     }
 
     @YeuCauQuyen(ghi = TamTruTamVang.class)
-    public TamTruTamVang ghi(Long hoId, TamTruForm f, String nguoiGhi) {
-        KiemTra kt = KiemTra.tu(f);
-        NhanKhau nk = f.getNhanKhauId() == null ? null : db.khoaDeGhi(NhanKhau.class, f.getNhanKhauId())
-                .filter(n -> n.getHo().getId().equals(hoId) && n.getTrangThai() == TrangThaiCuTru.DANG_O).orElse(null);
-        if (!kt.coLoi("nhanKhauId")) kt.neu(nk == null, "nhanKhauId", "Nhân khẩu không còn ở trong hộ này");
-        LocalDate tu = NgayThang.doc(f.getTuNgay());
-        LocalDate den = NgayThang.doc(f.getDenNgay());
-        // AC3
-        if (tu != null && den != null) kt.neu(den.isBefore(tu), "denNgay", "Ngày kết thúc phải từ ngày bắt đầu trở đi");
-        if (nk != null && tu != null && den != null && !kt.coLoi("denNgay")) {
-            Long nkId = nk.getId();
-            db.doc(TamTruTamVang.class, () -> tamTruTamVangRepo.giaoNhau(nkId, hoId, tu, den))
-                    .stream().findFirst().ifPresent(t -> kt.neu(true, "tuNgay",
-                    "Trùng thời gian với đợt " + t.getLoai().getTen().toLowerCase() + " từ "
-                            + t.getTuNgay().format(NgayThang.HIEN_THI) + " đến " + t.getDenNgay().format(NgayThang.HIEN_THI)));
-        }
-        kt.nemNeuCoLoi();
-        NhanKhau nkLuu = nk;
-        return db.ghi(TamTruTamVang.class, () -> tamTruTamVangRepo.save(new TamTruTamVang(nkLuu, f.getLoai(), tu, den,
-                KiemTra.chuanHoa(f.getDiaDiem()), KiemTra.chuanHoa(f.getLyDo()), nguoiGhi, LocalDateTime.now(clock))));
+    @TheoLuat(LuatCuDan.GhiTamTru.class)
+    public TamTruTamVang ghi(Long hoId, @Valid TamTruForm f, String nguoiGhi) {
+        NhanKhau nk = db.lay(canDua(Ho.class, hoId), canSua(NhanKhau.class, f.getNhanKhauId())).mot(NhanKhau.class, f.getNhanKhauId());
+        return db.them(new TamTruTamVang(nk, f.getLoai(), NgayThang.doc(f.getTuNgay()), NgayThang.doc(f.getDenNgay()),
+                f.getDiaDiem(), f.getLyDo(), nguoiGhi, LocalDateTime.now(clock)));
     }
 
-    /**
-     * Người tạm vắng về sớm, người tạm trú đi sớm, hoặc đợt ghi nhầm. Đợt chưa bắt đầu thì chỉ hủy được cả đợt.
-     */
+    /** Người tạm vắng về sớm, người tạm trú đi sớm, hoặc đợt ghi nhầm. */
     @YeuCauQuyen(ghi = {NhanKhau.class, TamTruTamVang.class})
-    public TamTruTamVang ketThuc(Long hoId, Long id, DungTamTruForm f) {
-        KiemTra kt = KiemTra.tu(f).batBuoc("ngayDung", f.ngayDung(), "ngày dừng");
-        kt.nemNeuCoLoi();
-        TamTruTamVang dot = db.doc(TamTruTamVang.class, () -> tamTruTamVangRepo.findById(id)).filter(t -> t.getHo().getId().equals(hoId))
-                .orElseThrow(() -> new KhongTimThayException("Không tìm thấy đợt tạm trú, tạm vắng của hộ này"));
-        dot = db.khoaDeGhi(TamTruTamVang.class, id).orElseThrow();
-        if (dot.getNgayDung() != null) throw new NghiepVuException("chung", "Đợt này đã dừng trước đó");
+    @TheoLuat(LuatCuDan.KetThucTamTru.class)
+    public TamTruTamVang ketThuc(Long hoId, Long id, @Valid DungTamTruForm f) {
+        TamTruTamVang dot = db.layDeSua(TamTruTamVang.class, id);
         LocalDate ngay = NgayThang.doc(f.ngayDung());
-        LocalDate nay = LocalDate.now(clock);
-        LocalDate treNhat = dot.getTuNgay().isAfter(nay) ? dot.getTuNgay()
-                : dot.getDenNgay().isBefore(nay) ? dot.getDenNgay() : nay;
-        kt.neu(ngay.isBefore(dot.getTuNgay()) || ngay.isAfter(treNhat), "ngayDung", "Ngày dừng phải từ "
-                + dot.getTuNgay().format(NgayThang.HIEN_THI) + " đến " + treNhat.format(NgayThang.HIEN_THI)).nemNeuCoLoi();
-        dot.dung(ngay);
+        dot.ketThuc(ngay, LocalDate.now(clock));
         nhatKy.ghi("DUNG_TAM_TRU", dot.getNhanKhau().getMaNhanKhau(), dot.getLoai().getTen() + " từ "
                 + dot.getTuNgay().format(NgayThang.HIEN_THI) + ", dừng từ " + ngay.format(NgayThang.HIEN_THI));
         return dot;
@@ -98,7 +74,7 @@ public class TamTruService {
     @Transactional(readOnly = true)
     @YeuCauQuyen(doc = TamTruTamVang.class)
     public String trangThai(Long nhanKhauId, LocalDate ngay) {
-        List<TamTruTamVang> ds = db.doc(TamTruTamVang.class, () -> tamTruTamVangRepo.lichSuHieuLuc(nhanKhauId, ngay));
+        List<TamTruTamVang> ds = db.hoi(new TamTruConHieuLuc(nhanKhauId, ngay));
         for (TamTruTamVang t : ds) {
             if (t.baoGom(ngay)) return t.getLoai().getTen() + " đến " + t.getDenNgay().format(NgayThang.HIEN_THI);
         }
@@ -114,6 +90,6 @@ public class TamTruService {
     public List<TamTruTamVang> sapHetHan(int soNgay) {
         int ngay = Math.max(1, Math.min(soNgay, 90));
         LocalDate homNay = LocalDate.now(clock);
-        return db.doc(TamTruTamVang.class, () -> tamTruTamVangRepo.sapHetHan(homNay, homNay.plusDays(ngay)));
+        return db.hoi(new TamTruSapHetHan(homNay, homNay.plusDays(ngay)));
     }
 }

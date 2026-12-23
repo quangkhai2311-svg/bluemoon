@@ -1,10 +1,13 @@
 package vn.edu.hust.bluemoon.thuphi.dto;
 
 import jakarta.validation.constraints.NotBlank;
+import vn.edu.hust.bluemoon.chung.Chuoi;
 import vn.edu.hust.bluemoon.chung.rangbuoc.NgayHopLe;
+import vn.edu.hust.bluemoon.chung.rangbuoc.ThuTuNgay;
 import vn.edu.hust.bluemoon.chung.rangbuoc.ToiDaTrim;
 import vn.edu.hust.bluemoon.thuphi.entity.DotDongGop;
 
+@ThuTuNgay(tu = "ngayBatDau", den = "ngayKetThuc")
 public class DotDongGopForm {
 
     @NotBlank(message = "Chưa nhập tên đợt")
@@ -20,9 +23,9 @@ public class DotDongGopForm {
     private String ngayKetThuc;
 
     public String getTenDot() { return tenDot; }
-    public void setTenDot(String tenDot) { this.tenDot = tenDot; }
+    public void setTenDot(String tenDot) { this.tenDot = Chuoi.chuanHoa(tenDot); }
     public String getNgayBatDau() { return ngayBatDau; }
-    public void setNgayBatDau(String ngayBatDau) { this.ngayBatDau = ngayBatDau; }
+    public void setNgayBatDau(String ngayBatDau) { this.ngayBatDau = Chuoi.chuanHoa(ngayBatDau); }
     public String getNgayKetThuc() { return ngayKetThuc; }
-    public void setNgayKetThuc(String ngayKetThuc) { this.ngayKetThuc = ngayKetThuc; }
+    public void setNgayKetThuc(String ngayKetThuc) { this.ngayKetThuc = Chuoi.chuanHoa(ngayKetThuc); }
 }

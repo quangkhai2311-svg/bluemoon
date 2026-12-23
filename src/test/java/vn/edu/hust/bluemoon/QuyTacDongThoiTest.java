@@ -328,6 +328,7 @@ class QuyTacDongThoiTest {
     /** Khóa đọc hộ rồi mới nâng lên khóa ghi thì hai yêu cầu này deadlock trên MySQL. */
     @Test
     void chuHoCungBamChuyenDiHaiLanKhongDeadlock() throws Exception {
+        long truoc = dieuTiet.soDeadlock();
         for (int i = 0; i < 10; i++) {
             Long ho = taoHo("U" + i);
             Long nk = nhanKhauService.them(ho, CuDanTest.nhanKhau("NKU" + i, "Nguyễn Văn Dũng", "2000-01-01"), "canbo").getId();
@@ -352,6 +353,7 @@ class QuyTacDongThoiTest {
             assertThat(xong).isEqualTo(1);
             jdbc.update("update ho set chu_ho_id = null where id = ?", ho);
         }
+        assertThat(dieuTiet.soDeadlock()).isEqualTo(truoc);
         assertThat((Map<?, ?>) ReflectionTestUtils.getField(dieuTiet, "theoBang")).as("số deadlock đã gặp").isEmpty();
     }
 

@@ -13,6 +13,7 @@ import org.springframework.validation.annotation.Validated;
 import vn.edu.hust.bluemoon.cauhinh.baomat.YeuCauQuyen;
 import vn.edu.hust.bluemoon.cauhinh.db.DaLay;
 import vn.edu.hust.bluemoon.cauhinh.db.DbGateway;
+import vn.edu.hust.bluemoon.cauhinh.db.DieuTietTheo;
 import vn.edu.hust.bluemoon.cauhinh.db.TheoLuat;
 import vn.edu.hust.bluemoon.chung.NgayThang;
 import vn.edu.hust.bluemoon.cudan.dto.ChuyenDiForm;
@@ -54,6 +55,7 @@ public class NhanKhauService {
     @YeuCauQuyen(ghi = {NhanKhau.class, BienDong.class})
     @TheoLuat(LuatCuDan.ThemNguoi.class)
     @Validated(NhanKhauForm.ThemMoi.class)
+    @DieuTietTheo(Ho.class)
     public NhanKhau them(Long hoId, @Valid NhanKhauForm f, String nguoiGhi) {
         Ho ho = db.lay(canDua(Ho.class, hoId)).mot(Ho.class, hoId);
         NhanKhau nk = db.them(moi(f, ho));
@@ -64,6 +66,7 @@ public class NhanKhauService {
     /** Sửa hồ sơ nhập sai. Người đứng chủ hộ đổi tên thì tên trên hộ đổi theo, nên lấy cả hộ để sửa. */
     @YeuCauQuyen(ghi = {Ho.class, NhanKhau.class})
     @TheoLuat(LuatCuDan.SuaNguoi.class)
+    @DieuTietTheo(Ho.class)
     public NhanKhau sua(Long hoId, Long nhanKhauId, @Valid NhanKhauForm f) {
         DaLay d = db.lay(canSua(Ho.class, hoId), canSua(NhanKhau.class, nhanKhauId).phienBan(f.getPhienBan()));
         Ho ho = d.mot(Ho.class, hoId);
@@ -84,6 +87,7 @@ public class NhanKhauService {
     @YeuCauQuyen(ghi = {NhanKhau.class, BienDong.class})
     @TheoLuat(LuatCuDan.ChuyenDen.class)
     @Validated(NhanKhauForm.ChuyenDen.class)
+    @DieuTietTheo(Ho.class)
     public NhanKhau chuyenDen(Long hoId, @Valid NhanKhauForm f, String nguoiGhi) {
         DaLay d = db.lay(canDua(Ho.class, hoId), canSua(NhanKhau.class, new NhanKhauTheoMa(f.getMaNhanKhau())));
         Ho ho = d.mot(Ho.class, hoId);
@@ -101,6 +105,7 @@ public class NhanKhauService {
 
     @YeuCauQuyen(ghi = {NhanKhau.class, BienDong.class, TamTruTamVang.class})
     @TheoLuat(LuatCuDan.ChuyenDi.class)
+    @DieuTietTheo(Ho.class)
     public NhanKhau chuyenDi(Long hoId, Long nhanKhauId, @Valid ChuyenDiForm f, String nguoiGhi) {
         // Người thường đi thì chỉ dựa vào hộ; chủ hộ đi thì hộ cũng bị sửa, phải nói ngay từ đầu.
         boolean laChuHo = db.hoi(new LaChuHo(hoId, nhanKhauId));

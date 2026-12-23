@@ -13,6 +13,7 @@ import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 import vn.edu.hust.bluemoon.cauhinh.baomat.YeuCauQuyen;
 import vn.edu.hust.bluemoon.cauhinh.db.DbGateway;
+import vn.edu.hust.bluemoon.cauhinh.db.DieuTietTheo;
 import vn.edu.hust.bluemoon.cauhinh.db.TheoLuat;
 import vn.edu.hust.bluemoon.cauhinh.db.UuTien;
 import vn.edu.hust.bluemoon.chung.KhongTimThayException;
@@ -87,6 +88,7 @@ public class NopTienService {
     @YeuCauQuyen(ghi = {KhoanPhaiThu.class, LanNop.class})
     @TheoLuat(LuatThuPhi.NopTien.class)
     @UuTien(10)
+    @DieuTietTheo(value = KhoanPhaiThu.class, getter = "getKhoanPhaiThuId")
     public KetQuaGhiNop ghi(@Valid NopTienForm f, String nguoiThu) {
         KhoanPhaiThu p = db.layDeSua(KhoanPhaiThu.class, f.getKhoanPhaiThuId());
         LanNop moi = new LanNop(f.getMaPhien(), p, SoTien.doc(f.getSoTien()), f.getNguoiNop(), nguoiThu, LocalDateTime.now(clock),
@@ -102,6 +104,7 @@ public class NopTienService {
     @Transactional(isolation = Isolation.READ_COMMITTED)
     @YeuCauQuyen(ghi = {KhoanPhaiThu.class, LanNop.class})
     @TheoLuat(LuatThuPhi.HuyPhieuThu.class)
+    @DieuTietTheo(LanNop.class)
     public LanNopDto huy(Long lanNopId, @Valid HuyGiaoDichForm f, String nguoiSua) {
         LanNop lan = db.layDeSua(LanNop.class, lanNopId);
         lan.getKhoanPhaiThu().huyGhiNhan(lan.getSoTien());
@@ -117,6 +120,7 @@ public class NopTienService {
     @Transactional(isolation = Isolation.READ_COMMITTED)
     @YeuCauQuyen(ghi = {KhoanPhaiThu.class, LanNop.class})
     @TheoLuat(LuatThuPhi.DieuChinhPhieuThu.class)
+    @DieuTietTheo(LanNop.class)
     public LanNopDto dieuChinh(Long lanNopId, @Valid DieuChinhGiaoDichForm f, String nguoiSua) {
         LanNop cu = db.layDeSua(LanNop.class, lanNopId);
         BigDecimal soTienMoi = SoTien.doc(f.getSoTienMoi());
@@ -133,6 +137,7 @@ public class NopTienService {
 
     /** Ghi nhận một lần in giấy xác nhận để đánh dấu "BẢN SAO" từ lần in thứ 2 trở đi. */
     @YeuCauQuyen(ghi = LanNop.class)
+    @DieuTietTheo(LanNop.class)
     public int danhDauDaIn(Long lanNopId) {
         return db.layDeSua(LanNop.class, lanNopId).tangSoLanIn();
     }

@@ -12,6 +12,7 @@ import org.springframework.transaction.annotation.Transactional;
 import vn.edu.hust.bluemoon.cauhinh.baomat.YeuCauQuyen;
 import vn.edu.hust.bluemoon.cauhinh.db.DaLay;
 import vn.edu.hust.bluemoon.cauhinh.db.DbGateway;
+import vn.edu.hust.bluemoon.cauhinh.db.DieuTietTheo;
 import vn.edu.hust.bluemoon.cauhinh.db.TheoLuat;
 import vn.edu.hust.bluemoon.chung.NgayThang;
 import vn.edu.hust.bluemoon.cudan.dto.DoiChuHoForm;
@@ -49,6 +50,7 @@ public class BienDongHoService {
 
     @YeuCauQuyen(ghi = {Ho.class, NhanKhau.class})
     @TheoLuat(LuatCuDan.DoiChuHo.class)
+    @DieuTietTheo(Ho.class)
     public Ho doiChuHo(Long hoId, @Valid DoiChuHoForm f) {
         DaLay d = db.lay(canSua(Ho.class, hoId).phienBan(f.getPhienBan()), canSua(NhanKhau.class, NhanKhauCuaHo.dangO(hoId)));
         Ho ho = d.mot(Ho.class, hoId);
@@ -67,6 +69,7 @@ public class BienDongHoService {
     /** Hộ mới ở căn hộ khác vì phí tính theo căn. */
     @YeuCauQuyen(ghi = {Ho.class, NhanKhau.class, BienDong.class, TamTruTamVang.class})
     @TheoLuat(LuatCuDan.TachHo.class)
+    @DieuTietTheo(Ho.class)
     public Ho tachHo(Long hoId, @Valid TachHoForm f, String nguoiGhi) {
         DaLay d = db.lay(canDua(CanHo.class, f.getCanHoId()), canSua(Ho.class, hoId).phienBan(f.getPhienBan()),
                 canSua(NhanKhau.class, NhanKhauCuaHo.dangO(hoId)));
@@ -92,6 +95,7 @@ public class BienDongHoService {
     /** Giữ lại hộ và lịch sử để tra cứu, trả căn hộ cho hộ sau. Còn nợ thì chưa cho đóng. */
     @YeuCauQuyen(ghi = {Ho.class, NhanKhau.class, BienDong.class, TamTruTamVang.class})
     @TheoLuat(LuatCuDan.DongHo.class)
+    @DieuTietTheo(Ho.class)
     public Ho dongHo(Long hoId, @Valid DongHoForm f, String nguoiGhi) {
         DaLay d = db.lay(canSua(Ho.class, hoId).phienBan(f.getPhienBan()), canSua(NhanKhau.class, NhanKhauCuaHo.dangO(hoId)));
         Ho ho = d.mot(Ho.class, hoId);

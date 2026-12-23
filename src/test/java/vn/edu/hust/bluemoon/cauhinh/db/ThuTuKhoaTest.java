@@ -10,6 +10,7 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.CyclicBarrier;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
@@ -48,6 +49,53 @@ class ThuTuKhoaTest {
     @Autowired JdbcTemplate jdbc;
     @Autowired CanHoService canHoService;
     @Autowired HoService hoService;
+    @Autowired DieuTietDeadlock dieuTiet;
+
+    @Test
+    void serviceChiChoDungCanHoNong() throws Exception {
+        var a = canHoService.tao(CuDanTest.canHo("TTK91", "50")).getId();
+        var b = canHoService.tao(CuDanTest.canHo("TTK92", "50")).getId();
+        String nhom = "can_ho#" + a;
+        var ls = dieuTiet.lichSu(nhom);
+        ls.ghi(true, 1);
+        ls.ghi(true, 1);
+        var ctx = SecurityContextHolder.getContext();
+        var den = new CountDownLatch(1);
+        try (var pool = Executors.newSingleThreadExecutor()) {
+            Future<CanHo> cho;
+            try (var giu = dieuTiet.xepTheoId(nhom, 0, System.nanoTime())) {
+                cho = pool.submit(() -> {
+                    SecurityContextHolder.setContext(ctx);
+                    try {
+                        den.countDown();
+                        return canHoService.capNhat(a, CuDanTest.canHo("TTK91", "60"));
+                    } finally {
+                        SecurityContextHolder.clearContext();
+                    }
+                });
+                assertThat(den.await(2, TimeUnit.SECONDS)).isTrue();
+                assertThatThrownBy(() -> cho.get(200, TimeUnit.MILLISECONDS)).isInstanceOf(TimeoutException.class);
+                assertThat(canHoService.capNhat(b, CuDanTest.canHo("TTK92", "70")).getDienTich()).isEqualByComparingTo("70");
+            }
+            assertThat(cho.get(2, TimeUnit.SECONDS).getDienTich()).isEqualByComparingTo("60");
+        } finally {
+            jdbc.update("delete from can_ho where id in (?, ?)", a, b);
+        }
+    }
+
+    @Test
+    void nhomKhoaGiuBanChupVaKhongDemTrung() {
+        try (var t = ThuTuKhoa.batDau()) {
+            var nhom = new java.util.HashMap<>(Map.of(1L, true, 2L, false));
+            thuTu.xinKhoa("ho", nhom);
+            nhom.put(3L, true);
+            nhom.remove(1L);
+            thuTu.xinKhoa("ho", Map.of(1L, false));
+            assertThat(ThuTuKhoa.dangGiu("ho", 1L)).isTrue();
+            assertThat(ThuTuKhoa.dangGiu("ho", 3L)).isFalse();
+            assertThat(t.soDong()).isEqualTo(2);
+        }
+    }
 
     @Test
     void bacTheoQuanHeChaCon() {

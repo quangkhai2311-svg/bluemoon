@@ -22,6 +22,7 @@ import org.springframework.transaction.annotation.Transactional;
 import vn.edu.hust.bluemoon.cauhinh.baomat.YeuCauQuyen;
 import vn.edu.hust.bluemoon.cauhinh.db.DaLay;
 import vn.edu.hust.bluemoon.cauhinh.db.DbGateway;
+import vn.edu.hust.bluemoon.cauhinh.db.DieuTietTheo;
 import vn.edu.hust.bluemoon.cauhinh.db.TheoLuat;
 import vn.edu.hust.bluemoon.chung.NgayThang;
 import vn.edu.hust.bluemoon.chung.PhanTrang;
@@ -140,6 +141,7 @@ public class KyThuService {
      * Đòi cả quyền ghi kỳ thu để người cầm tiền không tự giảm được số phải thu.
      */
     @YeuCauQuyen(ghi = {KhoanPhaiThu.class, KyThu.class})
+    @DieuTietTheo(KhoanPhaiThu.class)
     public void dieuChinhPhaiThu(Long id, @Valid DieuChinhPhaiThuForm f) {
         KhoanPhaiThu p = db.layDeSua(KhoanPhaiThu.class, id);
         BigDecimal cu = p.getSoPhaiThu();
@@ -154,6 +156,7 @@ public class KyThuService {
      */
     @YeuCauQuyen(ghi = {KyThu.class, KhoanPhaiThu.class}, doc = LanNop.class)
     @TheoLuat(LuatThuPhi.HuyKy.class)
+    @DieuTietTheo(KyThu.class)
     public void huyKy(Long kyThuId, @Valid HuyGiaoDichForm f) {
         KyThu ky = layCaKy(kyThuId);
         String ma = maKy(ky);
@@ -169,6 +172,7 @@ public class KyThuService {
     /** Bổ sung hộ mới vào kỳ, tính lại các hộ trước đó chưa lập được; hộ đã lập giữ nguyên. */
     @YeuCauQuyen(ghi = KhoanPhaiThu.class, ghiXuat = KyThu.class)
     @TheoLuat(LuatThuPhi.LapLaiKy.class)
+    @DieuTietTheo(KyThu.class)
     public KetQuaLapKy lapLai(Long kyThuId) {
         return tinh(db.layDeSua(KyThu.class, kyThuId), false);
     }
@@ -180,8 +184,9 @@ public class KyThuService {
 
     /** Chốt sổ kỳ thu: khóa mọi thao tác lập lại, ghi nộp, điều chỉnh hoặc hủy phiếu của kỳ này. */
     @YeuCauQuyen(ghi = {KyThu.class, KhoanPhaiThu.class})
+    @DieuTietTheo(KyThu.class)
     public KyThu chotKy(Long kyThuId, String nguoiChot) {
-        KyThu ky = layCaKy(kyThuId);
+        KyThu ky = db.layDeChot(KyThu.class, kyThuId, KhoanPhaiThu.class, new IdKhoanCuaKy(kyThuId));
         ky.chot(nguoiChot, LocalDateTime.now(clock));
         nhatKy.ghi("CHOT_KY_THU", maKy(ky),
                 "Chốt sổ kỳ " + ky.getTen());
@@ -190,6 +195,7 @@ public class KyThuService {
 
     /** Mở lại sổ kỳ thu (chỉ Quản trị viên mới có quyền mở khóa sổ kế toán). */
     @YeuCauQuyen(ghi = {KyThu.class, TaiKhoan.class})
+    @DieuTietTheo(KyThu.class)
     public KyThu moChotKy(Long kyThuId, String nguoiMo) {
         KyThu ky = db.layDeSua(KyThu.class, kyThuId);
         ky.moChot();

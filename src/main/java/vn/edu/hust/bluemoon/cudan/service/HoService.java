@@ -13,6 +13,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.validation.annotation.Validated;
 import vn.edu.hust.bluemoon.cauhinh.baomat.YeuCauQuyen;
 import vn.edu.hust.bluemoon.cauhinh.db.DbGateway;
+import vn.edu.hust.bluemoon.cauhinh.db.DieuTietTheo;
 import vn.edu.hust.bluemoon.chung.Chuoi;
 import vn.edu.hust.bluemoon.chung.NhanDong;
 import vn.edu.hust.bluemoon.chung.PhanTrang;
@@ -114,6 +115,7 @@ public class HoService {
 
     /** US-003 AC3, AC4: bị từ chối thì dữ liệu cũ giữ nguyên. */
     @YeuCauQuyen(ghi = Ho.class)
+    @DieuTietTheo(Ho.class)
     public Ho capNhat(Long id, @Valid HoForm f) {
         Ho ho = db.layDeSua(Ho.class, id, f.getPhienBan());
         String cu = ho.getNguoiDaiDien();

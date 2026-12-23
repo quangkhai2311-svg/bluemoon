@@ -14,6 +14,7 @@ import org.hibernate.Hibernate;
 import org.hibernate.LockMode;
 import org.hibernate.Session;
 import org.springframework.beans.PropertyAccessorFactory;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.AnonymousAuthenticationToken;
@@ -46,8 +47,12 @@ public class DbGateway {
 
     private static final ThreadLocal<String> PHAM_VI_DA_DUYET = new ThreadLocal<>();
     private static final Map<String, Object> TUY_CHON_KHOA = Map.of("jakarta.persistence.lock.timeout", 3000);
-    private static final int CO_LO_KHOA = 500;
+    static final int CO_LO_KHOA = 500;
 
+    /** Mọi máy phải qua CHUAN_BI trước khi chuyển giữa CASCADE và CHA, kể cả lúc hạ phiên bản. */
+    enum KhoaKy { CASCADE, CHUAN_BI, CHA }
+
+    private final KhoaKy khoaKy;
     private final BoKiemTraQuyen quyen;
     private final EntityManager entityManager;
     private final ApplicationEventPublisher events;
@@ -55,7 +60,8 @@ public class DbGateway {
     private final DanhBaTruyVan danhBa;
 
     DbGateway(BoKiemTraQuyen quyen, EntityManager entityManager, ApplicationEventPublisher events, ThuTuKhoa thuTuKhoa,
-              DanhBaTruyVan danhBa) {
+              DanhBaTruyVan danhBa, @Value("${bluemoon.db.khoa-ky:CASCADE}") KhoaKy khoaKy) {
+        this.khoaKy = khoaKy;
         this.thuTuKhoa = thuTuKhoa;
         this.danhBa = danhBa;
         this.events = events;
@@ -112,6 +118,19 @@ public class DbGateway {
         return layTheoThuTu(can);
     }
 
+    /**
+     * Chỉ đổi trạng thái cha. Nếu mọi người ghi con đã giữ khóa đọc cha, khóa ghi cha đủ để
+     * chờ họ commit. Xóa cả nhóm vẫn phải gọi khoaHet, kể cả ở chế độ CHA.
+     */
+    public <T extends ThucThe> T layDeChot(Class<T> cha, Long id, Class<? extends ThucThe> con,
+                                           CauHoi<List<Long>> dsCon) {
+        if (thuTuKhoa.khoaCung(con).stream().noneMatch(c -> !c.ghi() && c.loai() == cha)) {
+            throw new IllegalArgumentException("Quan hệ chốt phải được bảo vệ bằng @KhoaCung");
+        }
+        if (khoaKy == KhoaKy.CHA) return layDeSua(cha, id);
+        return lay(CanDong.canSua(cha, id), CanDong.khoaHet(con, dsCon)).mot(cha, id);
+    }
+
     /** Cách viết ngắn của {@link #lay} khi chỉ sửa một dòng; không có thì báo 404. */
     public <T extends ThucThe> T layDeSua(Class<T> loai, Long id) {
         return lay(CanDong.canSua(loai, id)).mot(loai, id);
@@ -148,12 +167,12 @@ public class DbGateway {
             if (c.tinhSau() == null) c.ids().forEach(id -> n.them(id, c.ghi()));
             else n.tinhSau.add(c);
         }
-        boolean snapshot = dungSnapshotGiaoDich();
+        boolean giuCha = khoaKy != KhoaKy.CASCADE || dungSnapshotGiaoDich() || ThuTuKhoa.khoaBoSung();
         // Đi từ bảng cuối ngược lên: cha vừa thêm luôn đứng trước nên sẽ được xét ở vòng sau.
-        for (var loai = nhom.lastKey(); loai != null; loai = nhom.lowerKey(loai)) themDongCha(nhom, loai, snapshot);
+        for (var loai = nhom.lastKey(); loai != null; loai = nhom.lowerKey(loai)) themDongCha(nhom, loai, giuCha);
 
         DaLay kq = new DaLay();
-        nhom.forEach((loai, n) -> khoaMotBang(kq, loai, n, snapshot));
+        nhom.forEach((loai, n) -> khoaMotBang(kq, loai, n, giuCha));
         for (CanDong<?> c : can) if (c.phienBanDangXem() != null) kiemTraPhienBan(kq, c);
         ChayLuatAspect.daGiuDong(kq);
         return kq;
@@ -181,7 +200,7 @@ public class DbGateway {
     }
 
     /** Quan hệ {@link KhoaCung} không đổi được nên ID cha đọc trước khi khóa vẫn đúng. */
-    private void themDongCha(TreeMap<Class<? extends ThucThe>, Nhom> nhom, Class<? extends ThucThe> loai, boolean snapshot) {
+    private void themDongCha(TreeMap<Class<? extends ThucThe>, Nhom> nhom, Class<? extends ThucThe> loai, boolean giuCha) {
         var cacCha = thuTuKhoa.khoaCung(loai);
         if (cacCha.isEmpty()) return;
         Nhom n = nhom.get(loai);
@@ -198,15 +217,15 @@ public class DbGateway {
                 continue;
             }
             for (var cha : cacCha) {
-                // Ngoài snapshot thì khóa con rồi đọc lại cha là đủ, xem khoaMotBang.
-                if (cha.ghi() || snapshot) {
+                // Khi bên chốt vẫn khóa cả nhóm, READ_COMMITTED có thể chỉ khóa con rồi đọc lại cha.
+                if (cha.ghi() || giuCha) {
                     nhom.computeIfAbsent(cha.loai(), k -> new Nhom()).them(idCua(cha.cua(Hibernate.unproxy(dong))), cha.ghi());
                 }
             }
         }
     }
 
-    private <T extends ThucThe> void khoaMotBang(DaLay kq, Class<T> loai, Nhom n, boolean snapshot) {
+    private <T extends ThucThe> void khoaMotBang(DaLay kq, Class<T> loai, Nhom n, boolean giuCha) {
         String bang = BangEntity.tenBang(loai);
         kq.themBang(loai);
         boolean khoaHet = false;
@@ -224,7 +243,7 @@ public class DbGateway {
         }
         n.dong.forEach((id, ghi) -> timVaKhoa(loai, id, ghi ? LockModeType.PESSIMISTIC_WRITE : LockModeType.PESSIMISTIC_READ)
                 .ifPresent(dong -> {
-                    if (ghi && !snapshot) {
+                    if (ghi && !giuCha) {
                         // Bên đổi dòng cha cũng phải khóa dòng này, nên từ đây tới lúc commit cha không đổi nữa.
                         for (var cha : thuTuKhoa.khoaCung(loai)) if (!cha.ghi()) docLai(cha.loai(), cha.cua(Hibernate.unproxy(dong)));
                     }

@@ -1,5 +1,7 @@
 package vn.edu.hust.bluemoon.cauhinh.db;
 
+import com.github.benmanes.caffeine.cache.Cache;
+import com.github.benmanes.caffeine.cache.Caffeine;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -13,6 +15,8 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.LongAdder;
+import java.util.function.Function;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.ObjectProvider;
@@ -20,7 +24,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 /**
- * Chọn cách xử lý deadlock riêng cho từng bảng theo tần suất thực tế:
+ * Với @DieuTietTheo, cửa sổ theo ID quyết định xếp hàng; Redis phối hợp lượt cùng ID giữa các máy.
+ * Các thao tác không có ID vẫn dùng tần suất theo bảng:
  * <ul>
  *   <li>Hiếm: phát hiện và phục hồi. Cứ chạy song song, gặp deadlock thì chạy lại.</li>
  *   <li>Thường xuyên: ngăn từ đầu. Các thao tác ghi bảng đó xếp hàng TRƯỚC khi mở giao dịch.</li>
@@ -58,6 +63,58 @@ public class DieuTietDeadlock {
         final Deque<Instant> moc = new ArrayDeque<>();
         final HangDoiUuTien hang = new HangDoiUuTien();
         boolean xepHang;
+    }
+
+    private final LongAdder deadlock = new LongAdder();
+
+    /** Đếm một lần cho mỗi giao dịch bị hủy trên máy này, kể cả khi retry thành công. */
+    public long soDeadlock() {
+        return deadlock.sum();
+    }
+
+    void biHuy(String nhom, List<String> bang) {
+        deadlock.increment();
+        if (nhom == null) ghiNhan(bang);
+    }
+
+    // Lịch sử cục bộ có giới hạn. Tách hàng đang giữ để cache bị loại không tạo hai hàng cho một ID.
+    private final Cache<String, LichSuTranhChap> lichSu = Caffeine.newBuilder()
+            .maximumSize(8192).expireAfterAccess(Duration.ofMinutes(10)).build();
+    private final Map<String, LuotNhom> dangCho = new ConcurrentHashMap<>();
+
+    private static final class LuotNhom {
+        final HangDoiUuTien hang = new HangDoiUuTien();
+        int soNguoi;
+    }
+
+    LichSuTranhChap lichSu(String nhom) {
+        return lichSu.get(nhom, k -> new LichSuTranhChap());
+    }
+
+    Luot xepTheoId(String nhom, int uuTien, long tuLuc) {
+        LuotNhom q = dangCho.compute(nhom, (k, cu) -> {
+            LuotNhom moi = cu == null ? new LuotNhom() : cu;
+            moi.soNguoi++;
+            return moi;
+        });
+        try {
+            Luot luot = q.hang.luongNayDangGiu() ? KHONG_XEP_HANG
+                    : vaoHang(List.of(nhom), uuTien, tuLuc, k -> q.hang);
+            return () -> {
+                try {
+                    luot.close();
+                } finally {
+                    roiNhom(nhom);
+                }
+            };
+        } catch (RuntimeException | Error e) {
+            roiNhom(nhom);
+            throw e;
+        }
+    }
+
+    private void roiNhom(String nhom) {
+        dangCho.computeIfPresent(nhom, (k, q) -> --q.soNguoi == 0 ? null : q);
     }
 
     private final Map<String, Bang> theoBang = new ConcurrentHashMap<>();
@@ -140,17 +197,22 @@ public class DieuTietDeadlock {
     public Luot xepHang(Collection<String> dsBang, int uuTien, long tuLuc) {
         List<String> nong = dsBang.stream().filter(this::dangXepHang).sorted().toList();
         if (nong.isEmpty() || theoBang.values().stream().anyMatch(b -> b.hang.luongNayDangGiu())) return KHONG_XEP_HANG;
+        return vaoHang(nong, uuTien, tuLuc, ten -> theoBang.get(ten).hang);
+    }
+
+    private Luot vaoHang(List<String> nong, int uuTien, long tuLuc,
+                          Function<String, HangDoiUuTien> timHang) {
         List<Luot> daGiu = new ArrayList<>();
         long moc = tuLuc - TimeUnit.MILLISECONDS.toNanos(uuTien * MS_MOI_DIEM);
         long han = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(CHO_TOI_DA_MS);
         try {
             for (String ten : nong) {
-                HangDoiUuTien hang = theoBang.get(ten).hang;
+                HangDoiUuTien hang = timHang.apply(ten);
                 boolean toiLuot = hang.vao(moc, han);
                 if (toiLuot) {
                     daGiu.add(hang::ra);
                     // Mỗi máy chỉ có một người đứng chờ lượt của cả cụm.
-                    Luot luotCum = choLuotCum(ten, moc, han);
+                    Luot luotCum = cum == DieuTietCum.MOT_MAY ? KHONG_XEP_HANG : choLuotCum(ten, moc, han);
                     toiLuot = luotCum != null;
                     if (toiLuot) daGiu.add(luotCum);
                 }
@@ -159,6 +221,9 @@ public class DieuTietDeadlock {
                     break;
                 }
             }
+        } catch (RuntimeException | Error e) {
+            daGiu.reversed().forEach(Luot::close);
+            throw e;
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
         }

@@ -8,6 +8,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.validation.annotation.Validated;
 import vn.edu.hust.bluemoon.cauhinh.baomat.YeuCauQuyen;
 import vn.edu.hust.bluemoon.cauhinh.db.DbGateway;
+import vn.edu.hust.bluemoon.cauhinh.db.DieuTietTheo;
 import vn.edu.hust.bluemoon.chung.KhongTimThayException;
 import vn.edu.hust.bluemoon.chung.rangbuoc.TaoMoi;
 import vn.edu.hust.bluemoon.cudan.dto.CanHoDto;
@@ -59,6 +60,7 @@ public class CanHoService {
      * lập sau: khi lập kỳ (Sprint 2, US-009) hệ thống chụp lại diện tích tại thời điểm đó.
      */
     @YeuCauQuyen(ghi = CanHo.class)
+    @DieuTietTheo(CanHo.class)
     public CanHo capNhat(Long id, @Valid CanHoForm f) {
         CanHo c = db.layDeSua(CanHo.class, id, f.getPhienBan());
         c.capNhat(f.getTang(), f.getDienTich(), f.getGhiChu());

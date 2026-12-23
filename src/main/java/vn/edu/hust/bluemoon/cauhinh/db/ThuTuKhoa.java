@@ -115,8 +115,19 @@ public class ThuTuKhoa implements Comparator<Class<? extends ThucThe>> {
     /** Các khóa đã lấy trong một thao tác nghiệp vụ, tính từ hàm service ngoài cùng. */
     static final class ThaoTac implements AutoCloseable {
         private final Set<String> bang = new HashSet<>();
-        private final Map<String, Boolean> dong = new HashMap<>();
+        // Lưu ID theo từng bảng, tránh tạo chuỗi "bảng#id" cho từng dòng.
+        private final Map<String, Map<Long, Boolean>> dong = new HashMap<>();
+        private int soDong;
         private String bangCuoi;
+        private boolean khoaBoSung;
+
+        void batKhoaBoSung() {
+            khoaBoSung = true;
+        }
+
+        int soDong() {
+            return soDong;
+        }
 
         @Override
         public void close() {
@@ -132,6 +143,11 @@ public class ThuTuKhoa implements Comparator<Class<? extends ThucThe>> {
         return moi;
     }
 
+    static boolean khoaBoSung() {
+        ThaoTac t = DANG_CHAY.get();
+        return t != null && t.khoaBoSung;
+    }
+
     static boolean dangTrongThaoTac() {
         return DANG_CHAY.get() != null;
     }
@@ -139,7 +155,9 @@ public class ThuTuKhoa implements Comparator<Class<? extends ThucThe>> {
     /** Đang giữ khóa dòng này, đọc hay ghi, kể cả khi Hibernate đã quên nó sau clear(). */
     static boolean dangGiu(String tenBang, Object id) {
         ThaoTac t = DANG_CHAY.get();
-        return t != null && t.dong.containsKey(tenBang + "#" + id);
+        if (t == null || !(id instanceof Long)) return false;
+        var nhom = t.dong.get(tenBang);
+        return nhom != null && nhom.containsKey(id);
     }
 
     /**
@@ -150,8 +168,9 @@ public class ThuTuKhoa implements Comparator<Class<? extends ThucThe>> {
     void xinKhoa(String tenBang, Map<Long, Boolean> cacDong) {
         ThaoTac t = DANG_CHAY.get();
         if (t == null) throw new IllegalStateException("db.lay(...) phải nằm trong hàm service có @YeuCauQuyen(ghi = ...)");
-        boolean dangGiuDu = !cacDong.isEmpty() && cacDong.entrySet().stream().allMatch(d -> {
-            Boolean dangGiu = t.dong.get(tenBang + "#" + d.getKey());
+        var daGiu = t.dong.get(tenBang);
+        boolean dangGiuDu = daGiu != null && !cacDong.isEmpty() && cacDong.entrySet().stream().allMatch(d -> {
+            Boolean dangGiu = daGiu.get(d.getKey());
             return dangGiu != null && (dangGiu || !d.getValue());
         });
         if (dangGiuDu) return;
@@ -160,7 +179,9 @@ public class ThuTuKhoa implements Comparator<Class<? extends ThucThe>> {
                     + "' rồi, hãy gộp mọi dòng cần dùng vào một lần db.lay(...)");
         }
         sapKhoa(tenBang);
-        cacDong.forEach((id, ghi) -> t.dong.put(tenBang + "#" + id, ghi));
+        // Chụp bất biến để việc thay đổi map đầu vào không thể giả lập một khóa mới.
+        t.dong.put(tenBang, Map.copyOf(cacDong));
+        t.soDong += cacDong.size();
     }
 
     /** Câu lệnh trong repository tự khóa cả nhóm dòng (duyệt lô, sửa hoặc xóa hàng loạt). Chỉ xét thứ tự giữa các bảng. */

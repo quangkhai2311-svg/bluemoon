@@ -16,6 +16,7 @@ import vn.edu.hust.bluemoon.cauhinh.baomat.YeuCauQuyen;
 import vn.edu.hust.bluemoon.cauhinh.db.ChayLaiKhiTrungKhoa;
 import vn.edu.hust.bluemoon.cauhinh.db.DaLay;
 import vn.edu.hust.bluemoon.cauhinh.db.DbGateway;
+import vn.edu.hust.bluemoon.cauhinh.db.DieuTietTheo;
 import vn.edu.hust.bluemoon.cauhinh.db.TheoLuat;
 import vn.edu.hust.bluemoon.cauhinh.db.UuTien;
 import vn.edu.hust.bluemoon.chung.KhongTimThayException;
@@ -124,6 +125,7 @@ public class DongGopService {
     @ChayLaiKhiTrungKhoa
     @UuTien(10)
     @YeuCauQuyen(doc = DotDongGop.class, ghi = DongGop.class)
+    @DieuTietTheo(value = Ho.class, getter = "getHoId")
     public KetQuaDongGop ghi(@Valid DongGopForm f, String nguoiThu) {
         // Giữ hộ để hộ không bị đóng trong lúc đang nhận tiền.
         DaLay d = db.lay(canDua(DotDongGop.class, f.getDotId()), canDua(Ho.class, f.getHoId()));
@@ -140,6 +142,7 @@ public class DongGopService {
     /** Hủy phiếu đóng góp ghi nhầm: không xóa cứng, bắt buộc lý do, tự động loại khỏi tổng thu đợt & thống kê. */
     @YeuCauQuyen(ghi = DongGop.class)
     @TheoLuat(LuatThuPhi.HuyDongGop.class)
+    @DieuTietTheo(DongGop.class)
     public DongGopDto huy(Long dongGopId, @Valid HuyGiaoDichForm f, String nguoiSua) {
         DongGop d = db.layDeSua(DongGop.class, dongGopId);
         d.huy(f.getLyDo(), nguoiSua, LocalDateTime.now(clock));
@@ -149,6 +152,7 @@ public class DongGopService {
 
     /** Ghi nhận một lần in giấy xác nhận đóng góp để đánh dấu "BẢN SAO" từ lần in thứ 2 trở đi. */
     @YeuCauQuyen(ghi = DongGop.class)
+    @DieuTietTheo(DongGop.class)
     public int danhDauDaIn(Long dongGopId) {
         return db.layDeSua(DongGop.class, dongGopId).tangSoLanIn();
     }

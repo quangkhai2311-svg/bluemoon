@@ -258,11 +258,13 @@ class NhapHoTest {
     }
 
     private List<Object> cungLuc(Callable<?> viec1, Callable<?> viec2) throws Exception {
+        long truoc = dieuTiet.soDeadlock();
         AtomicInteger luot = new AtomicInteger();
         List<Object> kq = GiaoDichNopTienTest.chayCungLucBatLoi(2, () -> (luot.getAndIncrement() == 0 ? viec1 : viec2).call());
         assertThat(kq).allSatisfy(o -> {
             if (o instanceof Exception e) assertThat(e).isInstanceOf(NghiepVuException.class);
         });
+        assertThat(dieuTiet.soDeadlock()).isEqualTo(truoc);
         assertThat(deadlock()).as("bảng đã gặp deadlock").isEmpty();
         return kq;
     }

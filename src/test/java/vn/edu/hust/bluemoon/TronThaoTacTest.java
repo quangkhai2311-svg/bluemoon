@@ -130,7 +130,7 @@ class TronThaoTacTest {
         }).toList();
     }
 
-    private void lamNgauNhien(int viec) {
+    private boolean lamNgauNhien(int viec) {
         long ho = chon("select id from ho where ngay_dong is null");
         var trongHo = jdbc.queryForList("select id from nhan_khau where ho_id = ? and trang_thai = 'DANG_O'", Long.class, ho);
         long nguoi = trongHo.isEmpty() ? -1 : trongHo.get(ThreadLocalRandom.current().nextInt(trongHo.size()));
@@ -167,7 +167,7 @@ class TronThaoTacTest {
                 bienDongHoService.tachHo(ho, f, "admin");
             }
             case 6 -> {
-                if (!motPhan(4)) return;
+                if (!motPhan(4)) return false;
                 var f = new DongHoForm();
                 f.setNgayDong(NAY);
                 bienDongHoService.dongHo(ho, f, "admin");
@@ -219,7 +219,7 @@ class TronThaoTacTest {
             }
             case 18 -> khoanThuService.capNhat(phi, new SuaKhoanThuForm(khoanThuService.lay(phi).getTenKhoanThu(), "Ghi chú " + so.incrementAndGet(), false));
             case 19 -> {
-                if (!motPhan(4)) return;
+                if (!motPhan(4)) return false;
                 var f = new NhapHoForm();
                 f.setHoDichId(chon("select id from ho where ngay_dong is null"));
                 f.setNgayNhap(NAY);
@@ -235,11 +235,15 @@ class TronThaoTacTest {
                 dongGopService.ghi(f, "admin");
             }
         }
+        return true;
     }
 
     @Test
     void khongDeadlockKhongLoiLaVaDuLieuVanDung() throws Exception {
         var ctx = SecurityContextHolder.getContext();
+        long truoc = dieuTiet.soDeadlock();
+        var tuChoi = new LongAdder();
+        var daXoa = new LongAdder();
         var loiLa = new ConcurrentSkipListMap<String, LongAdder>();
         var xong = new ConcurrentSkipListMap<Integer, LongAdder>();
         long het = System.nanoTime() + TimeUnit.SECONDS.toNanos(Integer.getInteger("tron.giay", 6));
@@ -250,10 +254,11 @@ class TronThaoTacTest {
                     while (System.nanoTime() < het) {
                         int viec = ThreadLocalRandom.current().nextInt(21);
                         try {
-                            lamNgauNhien(viec);
+                            if (!lamNgauNhien(viec)) continue;
                             xong.computeIfAbsent(viec, k -> new LongAdder()).increment();
                         } catch (NghiepVuException | KhongTimThayException e) {
-                            // Hai người cùng làm thì người sau có thể bị từ chối, đó là đúng.
+                            if (e instanceof NghiepVuException) tuChoi.increment();
+                            else daXoa.increment();
                         } catch (Throwable e) {
                             loiLa.computeIfAbsent(viec + " " + e, k -> new LongAdder()).increment();
                         }
@@ -262,6 +267,9 @@ class TronThaoTacTest {
             }
         }
         System.out.println("Số lần xong theo loại thao tác: " + xong);
+        System.out.printf("TRON xong=%d tuChoi=%d khongThay=%d deadlock=%d%n",
+                xong.values().stream().mapToLong(LongAdder::sum).sum(), tuChoi.sum(), daXoa.sum(), dieuTiet.soDeadlock() - truoc);
+        assertThat(dieuTiet.soDeadlock()).as("deadlock kể cả đã chạy lại thành công").isEqualTo(truoc);
         assertThat(loiLa).as("lỗi ngoài nghiệp vụ").isEmpty();
         assertThat((Map<?, ?>) ReflectionTestUtils.getField(dieuTiet, "theoBang")).as("bảng đã gặp deadlock").isEmpty();
         assertThat(jdbc.queryForObject("""

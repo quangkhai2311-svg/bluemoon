@@ -55,6 +55,8 @@ import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
 import vn.edu.hust.bluemoon.cauhinh.db.DieuTietDeadlock;
+import vn.edu.hust.bluemoon.cauhinh.db.ThuLaiKhiDeadlockAspect;
+import vn.edu.hust.bluemoon.cauhinh.db.UuTien;
 import vn.edu.hust.bluemoon.cudan.service.CanHoService;
 import vn.edu.hust.bluemoon.cudan.service.HoService;
 import vn.edu.hust.bluemoon.cudan.service.NhanKhauService;
@@ -210,6 +212,23 @@ class QuyTacDongThoiTest {
         }
     }
 
+    /** Khai trên hàm không được theo dõi deadlock thì không có tác dụng gì mà cũng không ai biết. */
+    @Test
+    void uuTienChiKhaiTrenHamGhi() {
+        var loi = new ArrayList<String>();
+        var coKhai = new ArrayList<String>();
+        for (Object bean : context.getBeansWithAnnotation(Service.class).values()) {
+            for (Method m : AopUtils.getTargetClass(bean).getDeclaredMethods()) {
+                if (!AnnotatedElementUtils.hasAnnotation(m, UuTien.class)) continue;
+                coKhai.add(m.getName());
+                List<?> bangGhi = ReflectionTestUtils.invokeMethod(ThuLaiKhiDeadlockAspect.class, "docBangGhi", m);
+                if (bangGhi.isEmpty()) loi.add(m.toString());
+            }
+        }
+        assertThat(coKhai).isNotEmpty();
+        assertThat(loi).isEmpty();
+    }
+
     @Test
     void ketNoiMacDinhLaReadCommitted() throws Exception {
         try (Connection c = dataSource.getConnection()) {
@@ -270,7 +289,7 @@ class QuyTacDongThoiTest {
         var tha = new CountDownLatch(1);
         // Giữ lượt của bảng ky_thu, chưa hề khóa dòng nào trong CSDL.
         var giu = chayLuongKhac(() -> {
-            try (var luot = dieuTiet.xepHang(List.of("ky_thu"))) {
+            try (var luot = dieuTiet.xepHang(List.of("ky_thu"), 0, System.nanoTime())) {
                 dangGiu.countDown();
                 tha.await(10, TimeUnit.SECONDS);
             }
@@ -396,7 +415,7 @@ class QuyTacDongThoiTest {
         assertThat(dieuTiet.dangXepHang("tai_khoan")).isTrue();
         var batDau = new CountDownLatch(1);
         Future<?> sua;
-        try (var luot = dieuTiet.xepHang(List.of("tai_khoan"))) {
+        try (var luot = dieuTiet.xepHang(List.of("tai_khoan"), 0, System.nanoTime())) {
             sua = chayLuongKhac(() -> {
                 dangNhapCaNhan(ten);
                 batDau.countDown();

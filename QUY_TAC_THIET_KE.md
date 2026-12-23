@@ -37,6 +37,8 @@ Tài liệu ghi lại các quy tắc kỹ thuật cốt lõi được rút ra tr
 - **Xóa cache khi đang nạp:** Caffeine bỏ qua mục đang nạp dở khi xóa tất cả. Cache đếm số lần xóa (`dotXoa`); nạp xong mà số này đã đổi thì bỏ giá trị vừa nạp.
 - **Tuyệt đối không dùng Write-Behind** (ghi trên Caffeine/Redis rồi flush định kỳ) cho dữ liệu tài chính/nghiệp vụ — mọi lệnh ghi phải commit trực tiếp vào CSDL để đảm bảo ACID.
 - **Cụm nhiều máy chủ (`BLUEMOON_REDIS_ENABLED=true`):** Dùng Cache 2 tầng **L1 Caffeine (TTL ngắn) + L2 Redis (TTL dài)** kèm Redis Pub/Sub đồng bộ xóa L1 ngay lập tức.
+  - Khóa trong RAM chỉ có tác dụng trong một máy. Để máy khác không cất lại giá trị cũ, mỗi mục trên Redis nằm trong một **đợt** (`DotChung`). Xóa là đổi mã đợt; máy đọc CSDL từ trước đó sẽ cất vào đợt cũ, nơi không ai đọc nữa.
+  - Luôn dùng `@Cacheable(sync = true)`. Không có `sync` thì cache không biết giá trị được đọc từ lúc nào nên không chống được.
 
 ## 4. Đồng thời, Idempotency & Chứng từ tài chính
 - **Idempotency (`maPhien`) luôn phải khớp ngữ cảnh:** Khi tìm thấy `maPhien` đã lưu, bắt buộc đối chiếu khớp đầy đủ (`khoanPhaiThuId` / `dotId` + `hoId`, `soTien`, người nộp, ghi chú, người thu). Khớp mới trả `ghiTrung = true`; lệch trả **`409 Conflict`**.
@@ -61,6 +63,8 @@ Tài liệu ghi lại các quy tắc kỹ thuật cốt lõi được rút ra tr
 4. **Giữ tài nguyên ít nhất:** truy vấn có `@Lock` không dùng hàm (`lower`) hay `like` trên cột; tìm ID trước rồi khóa theo khóa chính. Khóa một dòng luôn qua `DbGateway`; repository chỉ giữ truy vấn khóa cả nhóm dòng, và chỉ chứa câu lệnh CSDL, không có logic.
 5. **Phát hiện và phục hồi**. Khi CSDL báo deadlock và rollback, `ThuLaiKhiDeadlockAspect` chỉ chạy lại thao tác ghi ngoài cùng có khai báo bảng, tối đa 3 lần tính cả lần đầu. Bỏ qua giao dịch chỉ đọc, xuất báo cáo và lỗi hết giờ chờ khóa. Không tự chạy lại callback đã ghi dữ liệu ra HTTP.
 6. **Đổi cách xử lý theo tần suất:** `DieuTietDeadlock` đếm deadlock riêng từng bảng. Điểm = 0,5 × (số trong 1 giờ) + 0,3 × (số trong 12 giờ ÷ 12) + 0,2 × (số trong 24 giờ ÷ 24). Từ 3 điểm thì các thao tác ghi bảng đó xếp hàng trước khi mở giao dịch; dưới 1 điểm thì trở lại chạy song song. Lấy bảng ghi từ `@YeuCauQuyen` qua `ghi` và `ghiXuat`. Với thao tác cá nhân hoặc ghi nhật ký dùng cơ chế riêng, đánh dấu `@BangGhiBoSung` trên phương thức ghi. Annotation này chỉ phục vụ điều tiết và thử lại. Quyền truy cập vẫn do DbGateway kiểm tra.
+   - **Ai đi trước trong hàng:** điểm = số khai ở `@UuTien` (mặc định 0) + 1 cho mỗi 100 ms đã chờ, tính từ lúc thao tác bắt đầu, kể cả các lần bị rollback. Điểm thấp vì vậy không bị chen mãi. Người đang chạy thì không bị ngắt. Chờ quá 3 giây thì chạy luôn, nên khai quá 30 điểm là luôn đi trước mọi người ở mức 0. Đừng khai cao tràn lan: ai cũng cao thì bằng không khai.
+   - **Khi chạy cụm** (`RedisDieuTietCum`): máy gặp deadlock báo qua Pub/Sub để mọi máy cùng đếm. Bảng đang nóng thì người đứng đầu hàng của từng máy phải lấy thêm một lượt chung, là khóa có hạn 20 giây trên Redis. Hàng chung cũng xếp theo điểm trên, trong một script Lua. Người đã đứng đầu hàng của máy mình thì không nhường cho người đến sau trên cùng máy. Mất Redis thì từng máy tự xếp hàng. Lượt này chỉ để giảm va chạm, không được dựa vào nó để bảo đảm tính đúng.
 
 **Không dùng API nội bộ của Hibernate** (`org.hibernate.*.spi`, `org.hibernate.*.internal`), vì chúng đổi giữa các phiên bản mà không báo trước. Chỉ dùng JPA và API công khai, tránh cả hàm đánh dấu `@Incubating`. `KienTrucTest` chặn hai gói trên, `KhoaDongTest` giữ hành vi khóa khi nâng cấp.
 

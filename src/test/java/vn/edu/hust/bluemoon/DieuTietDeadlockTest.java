@@ -98,7 +98,7 @@ class DieuTietDeadlockTest {
         for (List<String> thuTu : List.of(List.of("a", "b"), List.of("b", "a"))) {
             Thread.ofVirtual().start(() -> {
                 for (int i = 0; i < 2000; i++) {
-                    try (var luot = dieuTiet.xepHang(thuTu)) {
+                    try (var luot = dieuTiet.xepHang(thuTu, 0, System.nanoTime())) {
                         Thread.onSpinWait();
                     }
                 }

@@ -78,6 +78,9 @@ Cả ba đều thành HTTP 400 với lỗi theo từng ô. Hai loại đầu bá
 ### `cauhinh.db.ChayLaiKhiTrungKhoa`
 Đặt trên hàm service: gặp UNIQUE thì chạy lại cả hàm, dùng khi lần chạy lại sẽ tìm ra bản ghi người kia vừa thêm (ghi trùng `maPhien`).
 
+### `cauhinh.db.UuTien`
+- `int value()`: điểm ưu tiên của hàm ghi, ví dụ `@UuTien(10)`; không khai là 0, càng cao càng được đi trước khi bảng đang xếp hàng. Mỗi điểm bằng 100 ms chờ, nên 10 điểm là đi trước người thường đến sớm hơn dưới 1 giây. Chỉ khai khi có người đứng chờ, như nộp tiền.
+
 ### Gói `chung.rangbuoc`
 - `@SoTienHopLe(ten = "Số tiền", batBuoc = true, duocBang0 = false)`: số nguyên đồng. Bắt buộc nếu không đặt `batBuoc = false`.
 - `@NgayHopLe`, `@NgayHieuLuc` (bắt buộc, không ở tương lai), `@ThuTuNgay(tu, den)` trên form.

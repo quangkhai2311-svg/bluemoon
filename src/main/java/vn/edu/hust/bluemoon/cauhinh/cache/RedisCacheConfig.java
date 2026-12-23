@@ -5,6 +5,7 @@ import java.time.Duration;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 import java.util.concurrent.Callable;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicLong;
@@ -30,6 +31,7 @@ import org.springframework.data.redis.listener.RedisMessageListenerContainer;
  * Tự động kích hoạt khi triển khai nhiều máy chủ (BLUEMOON_REDIS_ENABLED=true):
  * Cache 2 tầng L1 (Caffeine cục bộ TTL ngắn + Jitter, đọc ~0.01ms) + L2 (Redis dùng chung TTL dài),
  * kèm kênh Pub/Sub "bluemoon:cache-evict" để xóa L1 tức thì trên mọi server khi dữ liệu thay đổi.
+ * Mỗi mục trên L2 nằm trong một đợt. Xóa là chuyển cả cụm sang đợt mới, xem {@link DotChung}.
  */
 @Configuration
 @ConditionalOnProperty(name = "bluemoon.redis.enabled", havingValue = "true")
@@ -46,7 +48,7 @@ public class RedisCacheConfig {
                 .prefixCacheNameWith("bluemoon:")
                 .disableCachingNullValues()
                 .entryTtl(Duration.ofMinutes(5));
-        // Bật immediateWrites() để evict/clear trên L2 hoàn tất đồng bộ trước khi trả về (tránh đọc lại dữ liệu cũ do async write của Spring Data Redis 4)
+        // Bật immediateWrites() để lệnh ghi L2 hoàn tất trước khi trả về (Spring Data Redis 4 mặc định ghi bất đồng bộ)
         RedisCacheWriter writer = RedisCacheWriter.create(factory, RedisCacheWriter.RedisCacheWriterConfigurer::immediateWrites);
         RedisCacheManager l2Manager = RedisCacheManager.builder(writer)
                 .cacheDefaults(macDinh)
@@ -57,7 +59,8 @@ public class RedisCacheConfig {
 
         // L1 Caffeine TTL ngắn có Jitter + Idle TTL; L2 Redis TTL dài
         Map<String, CacheHaiTang> caches = khaiBao.stream().collect(Collectors.toMap(KhaiBaoCache::ten,
-                k -> new CacheHaiTang(k.ten(), CacheConfig.taoCaffeineCache(k, k.l1()), l2Manager.getCache(k.ten()), redis)));
+                k -> new CacheHaiTang(k.ten(), CacheConfig.taoCaffeineCache(k, k.l1()), l2Manager.getCache(k.ten()),
+                        new DotTrenRedis(k.ten(), redis))));
 
         return new CacheHaiTangManager(caches);
     }
@@ -105,21 +108,55 @@ public class RedisCacheConfig {
         }
     }
 
+    /**
+     * Mã đợt của một cache, chung cho cả cụm và nằm trong khóa của mọi mục L2.
+     * Máy đọc CSDL trước khi có lệnh xóa thì cất giá trị vào đợt cũ, nơi không ai đọc nữa, nên không cần khóa giữa các máy.
+     * Mục của đợt cũ tự hết hạn.
+     */
+    interface DotChung {
+        String hienTai();
+
+        /** Chuyển sang đợt mới rồi báo các máy xóa mục này trong L1; "*" là xóa hết. */
+        void sangDotMoi(Object key);
+    }
+
+    /** Mã là UUID chứ không phải số đếm: Redis đầy bộ nhớ có thể bỏ khóa này, đếm lại từ đầu sẽ trùng đợt cũ. */
+    record DotTrenRedis(String ten, StringRedisTemplate redis) implements DotChung {
+
+        private String khoa() {
+            return "bluemoon:dot-cache:" + ten;
+        }
+
+        @Override
+        public String hienTai() {
+            String dot = redis.opsForValue().get(khoa());
+            if (dot != null) return dot;
+            redis.opsForValue().setIfAbsent(khoa(), UUID.randomUUID().toString());
+            return redis.opsForValue().get(khoa());
+        }
+
+        @Override
+        public void sangDotMoi(Object key) {
+            redis.opsForValue().set(khoa(), UUID.randomUUID().toString());
+            redis.convertAndSend(KENH_XOA_CACHE, ten + "|" + key);
+        }
+    }
+
     /** Cache 2 tầng: L1 Caffeine (nhanh, TTL ngắn) → L2 Redis (dùng chung cụm, TTL dài) → DB (single-flight). */
     static final class CacheHaiTang implements Cache {
         private final String name;
         private final CaffeineCache l1;
         private final Cache l2;
-        private final StringRedisTemplate redis;
+        private final DotChung dotChung;
         private final ConcurrentHashMap<Object, Object> khoaTheoKey = new ConcurrentHashMap<>();
-        /** Tăng ở mỗi lần xóa; giá trị nạp từ trước lần xóa thì không được giữ lại. */
-        private final AtomicLong dotXoa = new AtomicLong();
+        /** Tăng ở mỗi lần xóa L1; giá trị lấy từ trước lần xóa thì không được giữ lại trong L1. */
+        private final AtomicLong soLanXoa = new AtomicLong();
 
-        CacheHaiTang(String name, CaffeineCache l1, Cache l2, StringRedisTemplate redis) {
+        CacheHaiTang(String name, CaffeineCache l1, Cache l2, DotChung dotChung) {
             this.name = name;
             this.l1 = l1;
             this.l2 = l2;
-            this.redis = redis;
+            this.dotChung = dotChung;
         }
 
         @Override
@@ -136,10 +173,9 @@ public class RedisCacheConfig {
         public ValueWrapper get(Object key) {
             ValueWrapper v = l1.get(key);
             if (v != null) return v;
-            v = docL2(key);
-            if (v != null) {
-                l1.put(key, v.get());
-            }
+            long truoc = soLanXoa.get();
+            v = docL2(dotHienTai(), key);
+            if (v != null) giuL1(key, v.get(), truoc);
             return v;
         }
 
@@ -160,12 +196,14 @@ public class RedisCacheConfig {
                 synchronized (lock) {
                     v = l1.get(key);
                     if (v != null) return (T) v.get();
-                    v = docL2(key);
+                    // Ghi lại số lần xóa và đợt TRƯỚC khi đọc, để nhận ra lệnh xóa chen vào giữa
+                    long truoc = soLanXoa.get();
+                    String dot = dotHienTai();
+                    v = docL2(dot, key);
                     if (v != null) {
-                        l1.put(key, v.get());
+                        giuL1(key, v.get(), truoc);
                         return (T) v.get();
                     }
-                    long truoc = dotXoa.get();
                     T val;
                     try {
                         val = valueLoader.call();
@@ -173,12 +211,8 @@ public class RedisCacheConfig {
                         throw new ValueRetrievalException(key, valueLoader, ex);
                     }
                     if (val != null) {
-                        ghiL2(() -> l2.put(key, val));
-                        l1.put(key, val);
-                        if (dotXoa.get() != truoc) {
-                            l1.evict(key);
-                            ghiL2(() -> l2.evict(key));
-                        }
+                        ghiL2(dot, key, val);
+                        giuL1(key, val, truoc);
                     }
                     return val;
                 }
@@ -187,62 +221,80 @@ public class RedisCacheConfig {
             }
         }
 
+        /** Không biết giá trị được đọc từ lúc nào nên không chống được lệnh xóa chen vào: dùng {@code @Cacheable(sync = true)}. */
         @Override
         public void put(Object key, Object value) {
             if (value == null) {
                 l1.evict(key);
                 return;
             }
-            ghiL2(() -> l2.put(key, value));
+            ghiL2(dotHienTai(), key, value);
             l1.put(key, value);
         }
 
         @Override
         public void evict(Object key) {
-            dotXoa.incrementAndGet();
-            l1.evict(key);
-            ghiL2(() -> {
-                l2.evict(key);
-                redis.convertAndSend(KENH_XOA_CACHE, name + "|" + key);
-            });
+            xoaCaCum(key, () -> xoaL1Key(key));
         }
 
         @Override
         public void clear() {
-            dotXoa.incrementAndGet();
-            l1.clear();
-            ghiL2(() -> {
-                l2.clear();
-                redis.convertAndSend(KENH_XOA_CACHE, name + "|*");
-            });
+            xoaCaCum("*", this::xoaL1TatCa);
         }
 
-        /** Redis lỗi thì coi như chưa có trong cache và đọc CSDL, để cụm vẫn chạy được khi mất Redis. */
-        private ValueWrapper docL2(Object key) {
+        /** Xóa L1 trước để có hiệu lực ngay cả khi Redis chậm, và sau khi đổi đợt để bỏ giá trị vừa lấy từ đợt cũ. */
+        private void xoaCaCum(Object key, Runnable xoaL1) {
+            xoaL1.run();
             try {
-                return l2.get(key);
+                dotChung.sangDotMoi(key);
+            } catch (RuntimeException e) {
+                // Mục cũ còn trên Redis tối đa bằng thời hạn của cache
+                log.error("Không xóa được cache '{}' trên Redis: {}", name, e.getMessage());
+            }
+            xoaL1.run();
+        }
+
+        private void giuL1(Object key, Object value, long truoc) {
+            l1.put(key, value);
+            if (soLanXoa.get() != truoc) l1.evict(key);
+        }
+
+        /** Null khi Redis lỗi: coi như chưa có trong cache và đọc CSDL, để cụm vẫn chạy được khi mất Redis. */
+        private String dotHienTai() {
+            try {
+                return dotChung.hienTai();
             } catch (RuntimeException e) {
                 log.warn("Không đọc được cache '{}' trên Redis: {}", name, e.getMessage());
                 return null;
             }
         }
 
-        /** Xóa hỏng thì mục cũ còn trên Redis tối đa bằng thời hạn của cache. */
-        private void ghiL2(Runnable lenh) {
+        private ValueWrapper docL2(String dot, Object key) {
+            if (dot == null) return null;
             try {
-                lenh.run();
+                return l2.get(dot + "|" + key);
             } catch (RuntimeException e) {
-                log.error("Không ghi/xóa được cache '{}' trên Redis: {}", name, e.getMessage());
+                log.warn("Không đọc được cache '{}' trên Redis: {}", name, e.getMessage());
+                return null;
+            }
+        }
+
+        private void ghiL2(String dot, Object key, Object value) {
+            if (dot == null) return;
+            try {
+                l2.put(dot + "|" + key, value);
+            } catch (RuntimeException e) {
+                log.warn("Không ghi được cache '{}' trên Redis: {}", name, e.getMessage());
             }
         }
 
         void xoaL1Key(Object key) {
-            dotXoa.incrementAndGet();
+            soLanXoa.incrementAndGet();
             l1.evict(key);
         }
 
         void xoaL1TatCa() {
-            dotXoa.incrementAndGet();
+            soLanXoa.incrementAndGet();
             l1.clear();
         }
     }

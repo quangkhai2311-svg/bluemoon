@@ -9,11 +9,14 @@ import java.util.Collection;
 import java.util.Deque;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ThreadLocalRandom;
 import java.util.concurrent.TimeUnit;
-import java.util.concurrent.locks.ReentrantLock;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 /**
@@ -24,7 +27,9 @@ import org.springframework.stereotype.Component;
  * </ul>
  * Điểm = trung bình có trọng số của số deadlock mỗi giờ trong 1, 12 và 24 giờ gần nhất, giống tải trung bình 1/5/15 phút
  * của Unix. Ngưỡng bật cao hơn ngưỡng tắt để không bật tắt liên tục.
- * <p>Số liệu và hàng đợi nằm trong RAM của từng máy chủ. Chỉ là tối ưu: tính đúng vẫn do khóa của CSDL bảo đảm.
+ * <p>Tần suất deadlock quyết định khi nào xếp hàng; {@link UuTien} quyết định ai đi trước trong hàng.
+ * <p>Chạy cụm thì {@link DieuTietCum} báo deadlock cho các máy cùng đếm và thêm một lượt chung sau hàng đợi của từng máy.
+ * Chỉ là tối ưu: tính đúng vẫn do khóa của CSDL bảo đảm.
  */
 @Component
 public class DieuTietDeadlock {
@@ -37,6 +42,8 @@ public class DieuTietDeadlock {
     static final double NGUONG_TAT = 1;
     private static final int SO_MOC_TOI_DA = 1000;
     private static final long CHO_TOI_DA_MS = 3000;
+    /** Chờ thêm chừng này thì được một điểm ưu tiên. */
+    static final long MS_MOI_DIEM = 100;
     private static final Logger log = LoggerFactory.getLogger(DieuTietDeadlock.class);
 
     /** Lượt đang giữ, đóng lại để nhường người sau. */
@@ -45,22 +52,40 @@ public class DieuTietDeadlock {
         void close();
     }
 
-    private static final Luot KHONG_XEP_HANG = () -> { };
+    static final Luot KHONG_XEP_HANG = () -> { };
 
     private static final class Bang {
         final Deque<Instant> moc = new ArrayDeque<>();
-        final ReentrantLock hang = new ReentrantLock(true);
+        final HangDoiUuTien hang = new HangDoiUuTien();
         boolean xepHang;
     }
 
     private final Map<String, Bang> theoBang = new ConcurrentHashMap<>();
     private final Clock clock;
+    private final DieuTietCum cum;
 
-    public DieuTietDeadlock(Clock clock) {
-        this.clock = clock;
+    @Autowired
+    DieuTietDeadlock(Clock clock, ObjectProvider<DieuTietCum> cum) {
+        this(clock, cum.getIfAvailable(() -> DieuTietCum.MOT_MAY));
     }
 
+    DieuTietDeadlock(Clock clock, DieuTietCum cum) {
+        this.clock = clock;
+        this.cum = cum;
+    }
+
+    /** Một máy chủ. */
+    public DieuTietDeadlock(Clock clock) {
+        this(clock, DieuTietCum.MOT_MAY);
+    }
+
+    /** Deadlock vừa xảy ra trên máy này. */
     public void ghiNhan(Collection<String> dsBang) {
+        demDeadlock(dsBang);
+        cum.bao(dsBang);
+    }
+
+    void demDeadlock(Collection<String> dsBang) {
         for (String ten : dsBang) {
             Bang b = theoBang.computeIfAbsent(ten, k -> new Bang());
             synchronized (b) {
@@ -108,24 +133,50 @@ public class DieuTietDeadlock {
     /**
      * Chờ tới lượt trên các bảng đang nóng. Gọi khi CHƯA mở giao dịch, để người chờ không giữ khóa CSDL nào.
      * Lấy theo thứ tự tên bảng nên các hàng đợi không tự tạo vòng chờ. Quá giờ thì cứ chạy, CSDL vẫn bảo vệ.
+     *
+     * @param uuTien điểm khai ở {@link UuTien}
+     * @param tuLuc  {@link System#nanoTime()} lúc thao tác bắt đầu, trước mọi lần chạy lại, để người bị rollback không mất điểm chờ
      */
-    public Luot xepHang(Collection<String> dsBang) {
+    public Luot xepHang(Collection<String> dsBang, int uuTien, long tuLuc) {
         List<String> nong = dsBang.stream().filter(this::dangXepHang).sorted().toList();
-        if (nong.isEmpty() || theoBang.values().stream().anyMatch(b -> b.hang.isHeldByCurrentThread())) return KHONG_XEP_HANG;
-        List<ReentrantLock> daGiu = new ArrayList<>();
+        if (nong.isEmpty() || theoBang.values().stream().anyMatch(b -> b.hang.luongNayDangGiu())) return KHONG_XEP_HANG;
+        List<Luot> daGiu = new ArrayList<>();
+        long moc = tuLuc - TimeUnit.MILLISECONDS.toNanos(uuTien * MS_MOI_DIEM);
         long han = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(CHO_TOI_DA_MS);
         try {
             for (String ten : nong) {
-                ReentrantLock hang = theoBang.get(ten).hang;
-                if (!hang.tryLock(han - System.nanoTime(), TimeUnit.NANOSECONDS)) {
+                HangDoiUuTien hang = theoBang.get(ten).hang;
+                boolean toiLuot = hang.vao(moc, han);
+                if (toiLuot) {
+                    daGiu.add(hang::ra);
+                    // Mỗi máy chỉ có một người đứng chờ lượt của cả cụm.
+                    Luot luotCum = choLuotCum(ten, moc, han);
+                    toiLuot = luotCum != null;
+                    if (toiLuot) daGiu.add(luotCum);
+                }
+                if (!toiLuot) {
                     log.warn("Chờ lượt ghi bảng {} quá {} ms, chạy không xếp hàng", ten, CHO_TOI_DA_MS);
                     break;
                 }
-                daGiu.add(hang);
             }
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
         }
-        return () -> daGiu.reversed().forEach(ReentrantLock::unlock);
+        return () -> daGiu.reversed().forEach(Luot::close);
+    }
+
+    /** Null khi hết giờ chờ. */
+    private Luot choLuotCum(String ten, long moc, long han) throws InterruptedException {
+        String the = UUID.randomUUID().toString();
+        Luot luot = null;
+        try {
+            while (true) {
+                luot = cum.thuGiu(ten, the, TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - moc));
+                if (luot != null || System.nanoTime() >= han) return luot;
+                Thread.sleep(ThreadLocalRandom.current().nextInt(10, 40));
+            }
+        } finally {
+            if (luot == null) cum.thoiCho(ten, the);
+        }
     }
 }

@@ -11,7 +11,6 @@ import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.Test;
 import org.springframework.cache.Cache;
 import org.springframework.data.redis.RedisConnectionFailureException;
-import org.springframework.data.redis.core.StringRedisTemplate;
 
 /** Mất Redis thì cụm vẫn đọc được từ CSDL và vẫn xóa được cache trong RAM. */
 class MatRedisTest {
@@ -22,11 +21,36 @@ class MatRedisTest {
         Cache l2 = mock(Cache.class);
         when(l2.get(any())).thenThrow(loi);
         doThrow(loi).when(l2).put(any(), any());
-        doThrow(loi).when(l2).evict(any());
-        doThrow(loi).when(l2).clear();
+        var dotMat = new RedisCacheConfig.DotChung() {
+            @Override
+            public String hienTai() {
+                throw loi;
+            }
+
+            @Override
+            public void sangDotMoi(Object key) {
+                throw loi;
+            }
+        };
+        var dotCon = new RedisCacheConfig.DotChung() {
+            @Override
+            public String hienTai() {
+                return "đợt";
+            }
+
+            @Override
+            public void sangDotMoi(Object key) {
+                throw loi;
+            }
+        };
+        kiemTra(l2, dotMat);
+        kiemTra(l2, dotCon);
+    }
+
+    private static void kiemTra(Cache l2, RedisCacheConfig.DotChung dot) {
         var cache = new RedisCacheConfig.CacheHaiTang("quyen",
                 CacheConfig.taoCaffeineCache("quyen", 10, Duration.ofMinutes(5), Duration.ZERO, Duration.ofMinutes(2)),
-                l2, mock(StringRedisTemplate.class));
+                l2, dot);
         var soLanDocDb = new AtomicInteger();
 
         assertThat(cache.get("an")).isNull();

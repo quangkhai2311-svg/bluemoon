@@ -14,6 +14,7 @@ import org.springframework.transaction.annotation.Transactional;
 import vn.edu.hust.bluemoon.cauhinh.baomat.YeuCauQuyen;
 import vn.edu.hust.bluemoon.cauhinh.db.DbGateway;
 import vn.edu.hust.bluemoon.cauhinh.db.TheoLuat;
+import vn.edu.hust.bluemoon.cauhinh.db.UuTien;
 import vn.edu.hust.bluemoon.chung.KhongTimThayException;
 import vn.edu.hust.bluemoon.chung.SoTien;
 import vn.edu.hust.bluemoon.taikhoan.service.NhatKyKiemToanService;
@@ -85,6 +86,7 @@ public class NopTienService {
     @Transactional(isolation = Isolation.READ_COMMITTED)
     @YeuCauQuyen(ghi = {KhoanPhaiThu.class, LanNop.class})
     @TheoLuat(LuatThuPhi.NopTien.class)
+    @UuTien(10)
     public KetQuaGhiNop ghi(@Valid NopTienForm f, String nguoiThu) {
         KhoanPhaiThu p = db.layDeSua(KhoanPhaiThu.class, f.getKhoanPhaiThuId());
         LanNop moi = new LanNop(f.getMaPhien(), p, SoTien.doc(f.getSoTien()), f.getNguoiNop(), nguoiThu, LocalDateTime.now(clock),

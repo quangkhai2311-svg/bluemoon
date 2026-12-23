@@ -17,6 +17,7 @@ import vn.edu.hust.bluemoon.cauhinh.db.ChayLaiKhiTrungKhoa;
 import vn.edu.hust.bluemoon.cauhinh.db.DaLay;
 import vn.edu.hust.bluemoon.cauhinh.db.DbGateway;
 import vn.edu.hust.bluemoon.cauhinh.db.TheoLuat;
+import vn.edu.hust.bluemoon.cauhinh.db.UuTien;
 import vn.edu.hust.bluemoon.chung.KhongTimThayException;
 import vn.edu.hust.bluemoon.chung.NhanDong;
 import vn.edu.hust.bluemoon.chung.PhanTrang;
@@ -121,6 +122,7 @@ public class DongGopService {
     }
 
     @ChayLaiKhiTrungKhoa
+    @UuTien(10)
     @YeuCauQuyen(doc = DotDongGop.class, ghi = DongGop.class)
     public KetQuaDongGop ghi(@Valid DongGopForm f, String nguoiThu) {
         // Giữ hộ để hộ không bị đóng trong lúc đang nhận tiền.

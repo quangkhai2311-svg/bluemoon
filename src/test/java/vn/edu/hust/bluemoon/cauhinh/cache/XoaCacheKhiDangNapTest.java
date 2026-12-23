@@ -1,16 +1,15 @@
 package vn.edu.hust.bluemoon.cauhinh.cache;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.Mockito.mock;
 
 import java.time.Duration;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.BiConsumer;
 import org.junit.jupiter.api.Test;
 import org.springframework.cache.Cache;
 import org.springframework.cache.concurrent.ConcurrentMapCache;
-import org.springframework.data.redis.core.StringRedisTemplate;
 
 /** Thu hồi quyền đúng lúc cache đang nạp: giá trị cũ không được nằm lại tới hết hạn. */
 class XoaCacheKhiDangNapTest {
@@ -22,7 +21,19 @@ class XoaCacheKhiDangNapTest {
     private static Cache haiTang() {
         return new RedisCacheConfig.CacheHaiTang("quyen",
                 CacheConfig.taoCaffeineCache("quyen", 10, Duration.ofMinutes(5), Duration.ZERO, Duration.ofMinutes(2)),
-                new ConcurrentMapCache("l2"), mock(StringRedisTemplate.class));
+                new ConcurrentMapCache("l2"), new RedisCacheConfig.DotChung() {
+                    private final AtomicInteger dot = new AtomicInteger();
+
+                    @Override
+                    public String hienTai() {
+                        return dot.toString();
+                    }
+
+                    @Override
+                    public void sangDotMoi(Object key) {
+                        dot.incrementAndGet();
+                    }
+                });
     }
 
     /** Luồng nạp đã đọc giá trị cũ, chưa kịp cất thì có lệnh xóa. Không chờ lệnh xóa vì xóa một mục phải đợi nạp xong. */

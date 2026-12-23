@@ -62,8 +62,10 @@ public class ThuLaiKhiDeadlockAspect {
         // Rollback không thu hồi được những dòng đã gửi ra HTTP. Không phát lại báo cáo.
         if (bangGhi.isEmpty()) return jp.proceed();
         boolean chayLaiKhiTrung = AnnotatedElementUtils.hasAnnotation(((MethodSignature) jp.getSignature()).getMethod(), ChayLaiKhiTrungKhoa.class);
+        UuTien uuTien = AnnotatedElementUtils.findMergedAnnotation(((MethodSignature) jp.getSignature()).getMethod(), UuTien.class);
+        long tuLuc = System.nanoTime();
         for (int lan = 1; ; lan++) {
-            try (var luot = dieuTiet.xepHang(bangGhi)) {
+            try (var luot = dieuTiet.xepHang(bangGhi, uuTien == null ? 0 : uuTien.value(), tuLuc)) {
                 return motThaoTac(jp);
             } catch (RuntimeException e) {
                 // Khóa qua EntityManager ném lỗi JPA, qua repository ném DataAccessException: nhận diện bằng mã SQL gốc.

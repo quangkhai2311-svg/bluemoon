@@ -1,5 +1,5 @@
-import React, { useEffect, useState } from 'react';
-import { useLanCuoi, useTrangBaoCao } from '../PhanTrang.jsx';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { useTrangBaoCao } from '../PhanTrang.jsx';
 import { apiDownload, apiFetch, formatTien } from '../api.js';
 
 function pathFor(thang, nam, khoanThuId, chiQuaHan) {
@@ -18,7 +18,7 @@ export default function CongNoPage({ coQuyenXuat, coQuyenThongBao = true, liveTi
   const [khoanThus, setKhoanThus] = useState([]);
   const [thongBao, setThongBao] = useState(null);
   const [err, setErr] = useState('');
-  const hoiPhieu = useLanCuoi();
+  const yeuCauPhieu = useRef(null);
   const { data, path, page, hasNext, load, changePage } =
     useTrangBaoCao(pathFor(thang, nam, khoanThuId, chiQuaHan), liveTick, 'ds', setErr);
 
@@ -30,15 +30,31 @@ export default function CongNoPage({ coQuyenXuat, coQuyenThongBao = true, liveTi
     return () => ctrl.abort();
   }, [khoanThuTick]);
 
-  const moThongBaoPhi = async (hoId) => {
-    const conMoi = hoiPhieu();
-    setErr('');
+  const dongThongBao = useCallback(() => {
+    yeuCauPhieu.current?.abort();
     setThongBao(null);
+  }, []);
+
+  // Có thể tự lùi trang sau khi hộ cuối đã nộp đủ. Không giữ phiếu của bảng cũ.
+  useEffect(() => {
+    dongThongBao();
+    return () => yeuCauPhieu.current?.abort();
+  }, [data, dongThongBao]);
+
+  const moThongBaoPhi = async (hoId) => {
+    dongThongBao();
+    const ctrl = new AbortController();
+    yeuCauPhieu.current = ctrl;
+    setErr('');
     try {
-      const tb = await apiFetch(`/api/thong-bao-phi/ho/${hoId}?thang=${data?.thang || thang}&nam=${data?.nam || nam}`);
-      if (conMoi()) setThongBao(tb);
+      const tb = await apiFetch(`/api/thong-bao-phi/ho/${hoId}?thang=${data.thang}&nam=${data.nam}`,
+        { signal: ctrl.signal });
+      if (ctrl.signal.aborted) return;
+      if (tb?.hoId !== hoId || tb.thang !== data.thang || tb.nam !== data.nam)
+        throw new Error('Thông báo phí không khớp với hộ và kỳ đang xem.');
+      setThongBao(tb);
     } catch (e) {
-      if (conMoi()) setErr(e.message);
+      if (!ctrl.signal.aborted) setErr(e.message);
     }
   };
 
@@ -68,7 +84,7 @@ export default function CongNoPage({ coQuyenXuat, coQuyenThongBao = true, liveTi
             <h2>Phiếu thông báo phí kỳ {thongBao.thang}/{thongBao.nam} — Hộ {thongBao.maHo} ({thongBao.maCanHo})</h2>
             <div className="khong-in" style={{ display: 'flex', gap: 8 }}>
               <button type="button" className="sm" onClick={() => window.print()}>In thông báo phí</button>
-              <button type="button" className="secondary sm" onClick={() => setThongBao(null)}>Đóng</button>
+              <button type="button" className="secondary sm" onClick={dongThongBao}>Đóng</button>
             </div>
           </div>
           <p>
@@ -143,7 +159,7 @@ export default function CongNoPage({ coQuyenXuat, coQuyenThongBao = true, liveTi
       )}
 
       <div className="card">
-        <form onSubmit={(e) => { e.preventDefault(); load(pathFor(thang, nam, khoanThuId, chiQuaHan)); }}>
+        <form onSubmit={(e) => { e.preventDefault(); dongThongBao(); load(pathFor(thang, nam, khoanThuId, chiQuaHan)); }}>
           <div className="grid-2">
             <div className="field">
               <label>Tháng</label>
@@ -246,12 +262,12 @@ export default function CongNoPage({ coQuyenXuat, coQuyenThongBao = true, liveTi
               {(page > 0 || hasNext) && (
                 <div className="actions" style={{ marginTop: 12 }}>
                   <button type="button" className="secondary sm" disabled={page === 0}
-                          onClick={() => changePage(page - 1)}>
+                          onClick={() => { dongThongBao(); changePage(page - 1); }}>
                     Trang trước
                   </button>
                   <span style={{ alignSelf: 'center', color: '#64748b' }}>Trang {page + 1}</span>
                   <button type="button" className="secondary sm" disabled={!hasNext}
-                          onClick={() => changePage(page + 1)}>
+                          onClick={() => { dongThongBao(); changePage(page + 1); }}>
                     Trang sau
                   </button>
                 </div>

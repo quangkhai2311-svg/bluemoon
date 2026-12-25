@@ -1,14 +1,20 @@
 package vn.edu.hust.bluemoon.cauhinh.db;
 
+import java.util.Locale;
 import java.util.Set;
 import java.util.concurrent.Callable;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-/** Nghe xem một đoạn việc trên luồng này đọc những bảng nào, lấy từ chính câu SQL được chạy nên không ai khai sót được. */
+/** Nghe các bảng được đọc trong lúc nạp cache, kể cả khi lồng nhiều lần nạp. */
 public final class BangDaDoc {
-
-    private static final Pattern BANG = Pattern.compile("\\b(?:from|join)\\s+([a-z_][a-z0-9_]*)", Pattern.CASE_INSENSITIVE);
+    private static final String TEN = "(?:[a-z_][a-z0-9_$]*+|`(?:[^`]|``)++`|\"(?:[^\"]|\"\")++\")";
+    private static final String CHU_THICH = "/\\*(?s:.*?)\\*/|--[^\\r\\n]*";
+    private static final String CACH = "(?:\\s|" + CHU_THICH + ")*+";
+    private static final Pattern BANG = Pattern.compile(
+            "'(?:''|[^'])*+'|" + CHU_THICH + "|\\b(from|join)\\b" + CACH
+            + "(?:" + TEN + CACH + "\\." + CACH + ")*+(" + TEN + ")?",
+            Pattern.CASE_INSENSITIVE);
     private static final ThreadLocal<Set<String>> DANG_NGHE = new ThreadLocal<>();
 
     private BangDaDoc() {
@@ -31,6 +37,16 @@ public final class BangDaDoc {
     static void sapChay(String sql) {
         Set<String> bang = DANG_NGHE.get();
         if (bang == null) return;
-        for (Matcher m = BANG.matcher(sql); m.find(); ) bang.add(m.group(1).toLowerCase());
+        for (Matcher m = BANG.matcher(sql); m.find(); ) {
+            if (m.group(1) == null) continue; // Chuỗi hoặc chú thích.
+            String ten = m.group(2); // Chỉ lấy phần cuối của schema.bảng.
+            if (ten == null) {
+                // ChotCache không cất kết quả khi có phụ thuộc chưa xác định.
+                bang.add("?");
+                continue;
+            }
+            if (ten.startsWith("`") || ten.startsWith("\"")) ten = ten.substring(1, ten.length() - 1);
+            bang.add(ten.toLowerCase(Locale.ROOT));
+        }
     }
 }

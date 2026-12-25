@@ -51,7 +51,7 @@ class MoHinhCuDanTest extends MoHinhNgauNhien {
     @Autowired CacheManager cache;
 
     private static final class Ho { long id, canHoId; String ma, daiDien; Nguoi chu; LocalDate lap, dong; }
-    private static final class Nguoi { long id; String ma, ten, cccd, quanHe; Ho ho; boolean dangO = true; }
+    private static final class Nguoi { long id; String ma, ten, cccd, quanHe, noiDen; Ho ho; boolean dangO = true; }
     private record BienDong(Nguoi nguoi, Ho ho, String loai, LocalDate ngay) {}
     private static final class Dot { long id; Nguoi nguoi; Ho ho; LoaiTamTru loai; LocalDate tu, den, dung; }
 
@@ -168,11 +168,13 @@ class MoHinhCuDanTest extends MoHinhNgauNhien {
         LocalDate ngay = ngay();
         var f = new ChuyenDiForm();
         f.setNgayChuyenDi(ngay.toString());
+        f.setNoiChuyenDen(r.nextInt(4) == 0 ? null : "Nơi " + r.nextInt(1000));
         String vi = dau(neu(h != n.ho || !n.dangO, "không ở hộ này"), neu(ngay.isAfter(nay()), "tương lai"), neu(h.chu == n && trong(h).size() > 1, "đang là chủ hộ"), lui(ngay, List.of(n)));
         if (buoc("chuyenDi", h.ma + " " + n.ma + " " + ngay, vi, () -> nhanKhauService.chuyenDi(h.id, n.id, f, "admin")) == null) return;
         ghi(n, h, "CHUYEN_DI", ngay);
         dungTamTru(n, h, ngay);
         n.dangO = false;
+        n.noiDen = f.getNoiChuyenDen();
         if (h.chu == n) h.chu = null;
     }
 
@@ -268,7 +270,7 @@ class MoHinhCuDanTest extends MoHinhNgauNhien {
         String vi = dau(neu(h.dong != null, "hộ đã đóng"), neu(ngay.isAfter(nay()), "tương lai"), neu(ngay.isBefore(h.lap), "trước ngày lập hộ"), lui(ngay, trong(h)));
         var ai = trong(h);
         if (buoc("dong", h.ma + " " + ngay, vi, () -> bienDongHoService.dongHo(h.id, f, "admin")) == null) return;
-        ai.forEach(n -> { ghi(n, h, "CHUYEN_DI", ngay); dungTamTru(n, h, ngay); n.dangO = false; });
+        ai.forEach(n -> { ghi(n, h, "CHUYEN_DI", ngay); dungTamTru(n, h, ngay); n.dangO = false; n.noiDen = f.getNoiChuyenDen(); });
         h.dong = ngay; h.chu = null;
     }
 
@@ -376,17 +378,17 @@ class MoHinhCuDanTest extends MoHinhNgauNhien {
     @Override
     void soBaoCao() {
         for (LoaiCuTru loai : LoaiCuTru.values()) {
-            var can = cacNguoi.stream().filter(n -> loai(n).equals(loai.name())).map(n -> n.ma).sorted().toList();
+            var can = cacNguoi.stream().filter(n -> loai(n).equals(loai.name())).map(n -> n.ma + (n.dangO ? "" : " đến " + n.noiDen)).sorted().toList();
             var that = new ArrayList<String>();
             int co = 1 + r.nextInt(7);
             for (int trang = 0; ; trang++) {
                 var ds = traCuuService.traCuu(null, null, null, loai, trang, co);
-                ds.stream().limit(co).forEach(d -> that.add(d.maNhanKhau()));
+                ds.stream().limit(co).forEach(d -> that.add(d.maNhanKhau() + (loai == LoaiCuTru.DA_CHUYEN_DI ? " đến " + d.diaDiem() : "")));
                 if (ds.size() < co) break;
             }
             bang("tra cứu " + loai + " trang cỡ " + co, can, that.stream().sorted().toList());
             var xuat = new ArrayList<String>();
-            traCuuService.duyet(null, null, null, loai, d -> xuat.add(d.maNhanKhau()));
+            traCuuService.duyet(null, null, null, loai, d -> xuat.add(d.maNhanKhau() + (loai == LoaiCuTru.DA_CHUYEN_DI ? " đến " + d.diaDiem() : "")));
             bang("tệp xuất " + loai, can, xuat.stream().sorted().toList());
         }
         for (Ho ho : cacHo) {

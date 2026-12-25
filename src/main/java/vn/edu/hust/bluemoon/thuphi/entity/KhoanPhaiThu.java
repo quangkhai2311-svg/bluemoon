@@ -68,11 +68,6 @@ public class KhoanPhaiThu implements CoPhienBan {
     protected KhoanPhaiThu() {
     }
 
-    public KhoanPhaiThu(KyThu kyThu, Ho ho) {
-        this.kyThu = kyThu;
-        this.ho = ho;
-    }
-
     public Long getId() { return id; }
     public KyThu getKyThu() { return kyThu; }
     public Ho getHo() { return ho; }
@@ -111,21 +106,28 @@ public class KhoanPhaiThu implements CoPhienBan {
         return isDaLap() && getSoConThieu().signum() <= 0;
     }
 
-    public void daLap(BigDecimal dienTich, BigDecimal soPhaiThu) {
-        if (soPhaiThu.compareTo(SoTien.TOI_DA_CSDL) > 0) {
-            throw new NghiepVuException("donGia", "Số phải thu vượt giới hạn 15 chữ số tại căn " + ho.getCanHo().getMaCanHo());
-        }
-        this.dienTich = dienTich;
-        this.soPhaiThu = soPhaiThu;
-        this.trangThai = TrangThaiPhaiThu.DA_LAP;
-        this.lyDo = null;
+    /** Kết quả tính cho một hộ trong kỳ, chưa phải entity để lập kỳ không phải nạp hộ và căn hộ. */
+    public record DongLap(Long kyId, Long hoId, BigDecimal dienTich, BigDecimal soPhaiThu, TrangThaiPhaiThu trangThai, String lyDo) {
+        public boolean daLap() { return trangThai == TrangThaiPhaiThu.DA_LAP; }
     }
 
-    public void chuaLapDuoc(String lyDo) {
-        this.dienTich = null;
-        this.soPhaiThu = null;
-        this.trangThai = TrangThaiPhaiThu.CHUA_LAP_DUOC;
-        this.lyDo = lyDo;
+    /** soPhaiThu null là căn hộ chưa có diện tích để tính. */
+    public static DongLap lap(Long kyId, Long hoId, String maCanHo, BigDecimal dienTich, BigDecimal soPhaiThu) {
+        if (soPhaiThu == null) {
+            return new DongLap(kyId, hoId, null, null, TrangThaiPhaiThu.CHUA_LAP_DUOC, "Căn hộ " + maCanHo + " chưa có diện tích");
+        }
+        if (soPhaiThu.compareTo(SoTien.TOI_DA_CSDL) > 0) {
+            throw new NghiepVuException("donGia", "Số phải thu vượt giới hạn 15 chữ số tại căn " + maCanHo);
+        }
+        return new DongLap(kyId, hoId, dienTich, soPhaiThu, TrangThaiPhaiThu.DA_LAP, null);
+    }
+
+    /** Khoản trước đây thiếu diện tích, nay tính được. */
+    public void daLap(DongLap d) {
+        this.dienTich = d.dienTich();
+        this.soPhaiThu = d.soPhaiThu();
+        this.trangThai = d.trangThai();
+        this.lyDo = d.lyDo();
     }
 
     /** Miễn giảm hoặc sửa số tính sai; giữ lại số ban đầu và lý do. */

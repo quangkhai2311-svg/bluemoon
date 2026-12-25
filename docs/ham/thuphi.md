@@ -95,7 +95,7 @@ DTO để hiển thị, báo cáo:
 - `ThucThuBatBuocTheoHinhThuc(LocalDateTime tu, LocalDateTime den)`, `ThucThuTuNguyenTheoHinhThuc(LocalDateTime tu, LocalDateTime den)`: `List<TongHinhThuc>`.
 
 Lệnh hàng loạt. Chạy xong thì mọi entity đã nạp trước đó không dùng tiếp được, `db.tim` lại nếu cần:
-- `ThemLoKhoan(List<KhoanPhaiThu> khoan)`: thêm nhanh cả lô. Phải đang giữ kỳ và các hộ; máy không kiểm tra giúp.
+- `ThemLoKhoan(List<DongLap> khoan)`: thêm nhanh cả lô, mỗi dòng lấy từ `KhoanPhaiThu.lap(…)`. Phải đang giữ kỳ; máy không kiểm tra giúp.
 - `XoaKhoanCuaKy(Long kyThuId)`, `XoaKy(Long kyThuId)`: xóa khoản trước, kỳ sau. Phải đang giữ kỳ cùng mọi khoản, và kỳ chưa có phiếu.
 
 ## Service

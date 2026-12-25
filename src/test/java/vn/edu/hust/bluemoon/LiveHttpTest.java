@@ -8,6 +8,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
 
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -32,6 +33,11 @@ class LiveHttpTest {
     private int so;
     @Autowired JwtService jwt;
     @Autowired JdbcTemplate jdbc;
+
+    @AfterEach
+    void don() {
+        DonCsdl.nghiepVu(jdbc);
+    }
 
     private final class Tab implements AutoCloseable {
         final Socket s = new Socket("127.0.0.1", cong);

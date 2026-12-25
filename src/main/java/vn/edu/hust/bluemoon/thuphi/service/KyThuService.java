@@ -10,6 +10,7 @@ import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
@@ -28,8 +29,8 @@ import vn.edu.hust.bluemoon.cauhinh.db.TheoLuat;
 import vn.edu.hust.bluemoon.chung.NgayThang;
 import vn.edu.hust.bluemoon.chung.PhanTrang;
 import vn.edu.hust.bluemoon.chung.SoTien;
+import vn.edu.hust.bluemoon.cudan.dto.HoLapKy;
 import vn.edu.hust.bluemoon.cudan.dto.SoHoTheoDienTich;
-import vn.edu.hust.bluemoon.cudan.entity.CanHo;
 import vn.edu.hust.bluemoon.cudan.entity.Ho;
 import vn.edu.hust.bluemoon.cudan.truyvan.HoiCuDan.CanThieuDienTich;
 import vn.edu.hust.bluemoon.cudan.truyvan.HoiCuDan.LoHoDangO;
@@ -47,6 +48,7 @@ import vn.edu.hust.bluemoon.thuphi.dto.TinhHinhKy;
 import vn.edu.hust.bluemoon.thuphi.dto.XemTruocKy;
 import vn.edu.hust.bluemoon.thuphi.entity.CachTinh;
 import vn.edu.hust.bluemoon.thuphi.entity.KhoanPhaiThu;
+import vn.edu.hust.bluemoon.thuphi.entity.KhoanPhaiThu.DongLap;
 import vn.edu.hust.bluemoon.thuphi.entity.KhoanThu;
 import vn.edu.hust.bluemoon.thuphi.entity.KyThu;
 import vn.edu.hust.bluemoon.thuphi.entity.LanNop;
@@ -107,7 +109,7 @@ public class KyThuService {
         // Giữ đọc khoản thu để chặn đổi giá/ngừng áp dụng xen giữa; nếu 2 yêu cầu lập cùng kỳ mới song song, UNIQUE + retry xử lý người sau.
         DaLay d = db.lay(canDua(KhoanThu.class, khoanThuId), canSua(KyThu.class, new IdKy(khoanThuId, f.getNam(), f.getThang())));
         var daCo = d.het(KyThu.class);
-        List<Ho> dsHo = hoDangO();
+        List<HoLapKy> dsHo = hoDangO();
         if (!daCo.isEmpty()) return tinh(daCo.getFirst(), false, dsHo);
         KyThu ky = db.them(new KyThu(d.mot(KhoanThu.class, khoanThuId), f.getNam(), f.getThang(), NgayThang.doc(f.getHanNop()), nguoiLap, LocalDateTime.now(clock)));
         return tinh(ky, true, dsHo);
@@ -210,72 +212,57 @@ public class KyThuService {
     }
 
     /**
-     * Mọi hộ đang ở kèm căn hộ, nạp từng lô. Đọc hết rồi mới ghi: đọc xen với ghi thì ai sửa diện tích hay đóng hộ trong lúc đó
-     * cũng làm cả kỳ phải lập lại từ đầu.
+     * Mọi hộ đang ở, đọc từng lô và chỉ lấy ba giá trị cần để tính. Đọc hết rồi mới ghi: đọc xen với ghi thì ai sửa diện tích
+     * hay đóng hộ trong lúc đó cũng làm cả kỳ phải lập lại từ đầu. Không khóa hộ nào, máy hỏi lại trước khi commit.
      */
-    private List<Ho> hoDangO() {
-        List<Ho> tatCa = new ArrayList<>();
-        List<Ho> lo;
+    private List<HoLapKy> hoDangO() {
+        List<HoLapKy> tatCa = new ArrayList<>();
+        List<HoLapKy> lo;
         do {
-            lo = db.hoi(new LoHoDangO(tatCa.isEmpty() ? 0 : tatCa.getLast().getId(), PageRequest.of(0, SO_HO_MOI_LO)));
+            lo = db.hoi(new LoHoDangO(tatCa.isEmpty() ? 0 : tatCa.getLast().id(), PageRequest.of(0, SO_HO_MOI_LO)));
             tatCa.addAll(lo);
         } while (lo.size() == SO_HO_MOI_LO);
         return tatCa;
     }
 
-    private KetQuaLapKy tinh(KyThu ky, boolean kyMoi, List<Ho> tatCa) {
+    /** AC1: số phải thu = diện tích × đơn giá (làm tròn đến đồng). AC3: thiếu diện tích thì đánh dấu, không ghi 0 đ. */
+    private KetQuaLapKy tinh(KyThu ky, boolean kyMoi, List<HoLapKy> tatCa) {
         Long kyId = ky.getId();
         CachTinh cachTinh = ky.getCachTinh();
         BigDecimal donGia = ky.getDonGia();
 
         int lapMoi = 0, chuaLapDuoc = 0, giuNguyen = 0;
-        List<Long> canTinhLai = new ArrayList<>();
+        Map<Long, DongLap> tinhLai = new HashMap<>();
         for (int i = 0; i < tatCa.size(); i += SO_HO_MOI_LO) {
-            List<Ho> dsHo = tatCa.subList(i, Math.min(tatCa.size(), i + SO_HO_MOI_LO));
+            List<HoLapKy> dsHo = tatCa.subList(i, Math.min(tatCa.size(), i + SO_HO_MOI_LO));
             Map<Long, KhoanTrongKy> daCoLo = kyMoi ? Map.of()
-                    : db.hoi(new KhoanPhaiThuCuaNhomHo(kyId, dsHo.stream().map(Ho::getId).toList())).stream()
+                    : db.hoi(new KhoanPhaiThuCuaNhomHo(kyId, dsHo.stream().map(HoLapKy::id).toList())).stream()
                             .collect(Collectors.toMap(KhoanTrongKy::hoId, Function.identity()));
 
-            List<KhoanPhaiThu> moi = new ArrayList<>(dsHo.size());
-            for (Ho ho : dsHo) {
-                KhoanTrongKy daCo = daCoLo.get(ho.getId());
+            List<DongLap> moi = new ArrayList<>(dsHo.size());
+            for (HoLapKy ho : dsHo) {
+                KhoanTrongKy daCo = daCoLo.get(ho.id());
                 if (daCo != null && daCo.daLap()) {
                     giuNguyen++;
                     continue;
                 }
-                if (daCo != null) {
-                    if (soTien(cachTinh, donGia, ho.getCanHo().getDienTich()) == null) chuaLapDuoc++;
-                    else canTinhLai.add(daCo.id());
-                    continue;
-                }
-                KhoanPhaiThu p = new KhoanPhaiThu(ky, ho);
-                if (tinhMotHo(p, cachTinh, donGia, ho.getCanHo())) lapMoi++;
+                BigDecimal dienTich = cachTinh == CachTinh.THEO_HO ? null : ho.dienTich();
+                DongLap dong = KhoanPhaiThu.lap(kyId, ho.id(), ho.maCanHo(), dienTich, soTien(cachTinh, donGia, dienTich));
+                if (dong.daLap()) lapMoi++;
                 else chuaLapDuoc++;
-                moi.add(p);
+                if (daCo == null) moi.add(dong);
+                else if (dong.daLap()) tinhLai.put(daCo.id(), dong);
             }
             db.chay(new ThemLoKhoan(moi));
         }
 
         // Các hộ trước đó thiếu diện tích, nay đã có. Khoản phải thu đứng sau hộ nên lấy khi đã duyệt hết các lô hộ.
-        for (KhoanPhaiThu p : db.lay(canSua(KhoanPhaiThu.class, canTinhLai)).het(KhoanPhaiThu.class)) {
-            tinhMotHo(p, cachTinh, donGia, p.getHo().getCanHo());
-            lapMoi++;
+        for (KhoanPhaiThu p : db.lay(canSua(KhoanPhaiThu.class, tinhLai.keySet())).het(KhoanPhaiThu.class)) {
+            p.daLap(tinhLai.get(p.getId()));
         }
 
         KyThu kyKetQua = db.tim(KyThu.class, kyId);
         return new KetQuaLapKy(kyKetQua, kyMoi, lapMoi, chuaLapDuoc, giuNguyen);
-    }
-
-    /** AC1: số phải thu = diện tích × đơn giá (làm tròn đến đồng). AC3: thiếu diện tích thì đánh dấu, không ghi 0 đ. */
-    private static boolean tinhMotHo(KhoanPhaiThu p, CachTinh cachTinh, BigDecimal donGia, CanHo canHo) {
-        BigDecimal dienTich = canHo == null || cachTinh == CachTinh.THEO_HO ? null : canHo.getDienTich();
-        BigDecimal tien = soTien(cachTinh, donGia, dienTich);
-        if (tien == null) {
-            p.chuaLapDuoc("Căn hộ " + (canHo == null ? "" : canHo.getMaCanHo() + " ") + "chưa có diện tích");
-            return false;
-        }
-        p.daLap(dienTich, tien);
-        return true;
     }
 
     /** Null khi tính theo diện tích mà căn hộ chưa có diện tích. */

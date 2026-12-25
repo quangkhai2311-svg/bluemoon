@@ -29,7 +29,7 @@ function mayChu() {
         m.so.set(b.maPhien, b);
       }
       if (m.hong === 've') rot();
-      const phieu = { soTien: b.soTien };
+      const phieu = { ...m.so.get(b.maPhien), id: 7, soTien: Number(m.so.get(b.maPhien).soTien) };
       return json({ ghiTrung, [b.khoanPhaiThuId ? 'lanNop' : 'dongGop']: phieu });
     }
     if (m.hong && m.hong !== '409' && m.hong !== '500') rot();

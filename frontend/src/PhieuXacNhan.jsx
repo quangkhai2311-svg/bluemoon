@@ -7,6 +7,7 @@ import { useLanCuoi } from './PhanTrang.jsx';
 /** US-013: xem và in giấy xác nhận. loai: 'nop-tien' hoặc 'dong-gop'. Trang chỉ việc đặt `khung` vào chỗ muốn hiện. */
 export function usePhieuXacNhan({ coQuyenIn, onError }) {
   const hoi = useLanCuoi();
+  const [dangIn, setDangIn] = useState(false);
   const [dang, setDang] = useState(null); // { loai, id, phieu }
 
   const dong = () => {
@@ -27,18 +28,34 @@ export function usePhieuXacNhan({ coQuyenIn, onError }) {
   };
 
   const inPhieu = async () => {
+    if (dangIn) return;
     const conMoi = hoi();
+    onError('');
     if (coQuyenIn) {
+      setDangIn(true);
       try {
         const kq = await apiFetch(`/api/xac-nhan/${dang.loai}/${dang.id}/in`, { method: 'POST' });
-        if (conMoi()) {
-          flushSync(() => setDang(old => old && { ...old, phieu: { ...old.phieu, soLanIn: kq.soLanIn, laBanSao: kq.laBanSao } }));
-        }
+        if (!conMoi()) return;
+        if (!Number.isSafeInteger(kq?.soLanIn) || kq.soLanIn <= dang.phieu.soLanIn ||
+            kq.laBanSao !== (kq.soLanIn > 1)) throw new Error('Lượt in không hợp lệ');
+        flushSync(() => setDang(old => old && { ...old, phieu: { ...old.phieu,
+          soLanIn: kq.soLanIn, laBanSao: kq.laBanSao } }));
       } catch {
-        // vẫn cho in nếu chỉ có quyền xem
+        if (conMoi()) {
+          dong();
+          onError('Chưa xác nhận được lượt in. Hãy mở lại phiếu để kiểm tra trước khi in.');
+        }
+        return;
+      } finally {
+        setDangIn(false);
       }
     }
-    if (conMoi()) window.print(); // đã mở phiếu khác hoặc đóng phiếu thì không in nữa
+    if (!conMoi()) return;
+    // Người chỉ xem có thể in bản sao, không ghi nhận lượt in bản gốc.
+    if (!coQuyenIn) {
+      flushSync(() => setDang(old => ({ ...old, phieu: { ...old.phieu, laBanSao: true } })));
+    }
+    window.print();
   };
 
   return {
@@ -46,21 +63,21 @@ export function usePhieuXacNhan({ coQuyenIn, onError }) {
     dong,
     /** Phiếu vừa bị hủy hoặc thay thế thì không để bản cũ trên màn hình. */
     dongNeuLa: (loai, id) => { if (dang?.loai === loai && dang.id === id) dong(); },
-    khung: dang && <KhungPhieu phieu={dang.phieu} onIn={inPhieu} onDong={dong} />,
+    khung: dang && <KhungPhieu phieu={dang.phieu} dangIn={dangIn} onIn={inPhieu} onDong={dong} />,
   };
 }
 
-function KhungPhieu({ phieu: p, onIn, onDong }) {
+function KhungPhieu({ phieu: p, dangIn, onIn, onDong }) {
   return (
     <div className="card khung-in" style={{ border: '2px solid #2563eb' }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
         <h2>
           Giấy xác nhận thu tiền — {p.maGiaoDich || p.maPhieu}
-          {p.laBanSao && <span className="badge" style={{ marginLeft: 8 }}>BẢN SAO (Lần in #{p.soLanIn})</span>}
+          {p.laBanSao && <span className="badge" style={{ marginLeft: 8 }}>BẢN SAO{p.soLanIn > 0 && ` (Lần in #${p.soLanIn})`}</span>}
           {p.trangThai === 'DA_HUY' && <span className="badge off" style={{ marginLeft: 8 }}>ĐÃ HỦY</span>}
         </h2>
         <div className="khong-in" style={{ display: 'flex', gap: 8 }}>
-          <button type="button" className="sm" onClick={onIn}>In phiếu</button>
+          <button type="button" className="sm" disabled={dangIn} onClick={onIn}>In phiếu</button>
           <button type="button" className="secondary sm" onClick={onDong}>Đóng</button>
         </div>
       </div>

@@ -73,14 +73,17 @@ class DoTranhChapTest {
                 """);
         int truoc = 0;
         for (int n : new int[]{1, 100, 500, 2000, 10000}) {
-            var lo = IntStream.rangeClosed(truoc + 1, n).mapToObj(x -> new Object[]{x}).toList();
-            sql.batchUpdate("insert into can_ho(id,ma_can_ho,tang,dien_tich) select x,concat('T',x),1,70 from (select ? x) s", lo);
+            var lo = IntStream.rangeClosed(truoc + 1, n).boxed().toList();
+            sql.batchUpdate("insert into can_ho(id,ma_can_ho,tang,dien_tich) values (?,?,1,70)",
+                    lo.stream().map(x -> new Object[]{x, "T" + x}).toList());
             sql.batchUpdate("""
                     insert into ho(id,ma_ho,can_ho_id,can_ho_dang_o_id,nguoi_dai_dien,ngay_lap)
-                    select x,concat('H',x),x,x,'Test',CURRENT_DATE from (select ? x) s""", lo);
+                    values (?,?,?,?,'Test',CURRENT_DATE)""",
+                    lo.stream().map(x -> new Object[]{x, "H" + x, x, x}).toList());
             sql.batchUpdate("""
                     insert into khoan_phai_thu(id,ky_thu_id,ho_id,dien_tich,so_phai_thu,so_da_thu,trang_thai)
-                    select x,1,x,70,1000000000,0,'DA_LAP' from (select ? x) s""", lo);
+                    values (?,1,?,70,1000000000,0,'DA_LAP')""",
+                    lo.stream().map(x -> new Object[]{x, x}).toList());
             truoc = n;
             doChot(n);
         }

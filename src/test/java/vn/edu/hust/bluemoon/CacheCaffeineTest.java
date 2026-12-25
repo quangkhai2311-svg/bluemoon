@@ -3,15 +3,25 @@ package vn.edu.hust.bluemoon;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.nio.charset.StandardCharsets;
+import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.cache.Cache;
 import org.springframework.cache.CacheManager;
+import org.springframework.data.redis.connection.MessageListener;
+import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.data.redis.listener.ChannelTopic;
+import org.springframework.data.redis.listener.RedisMessageListenerContainer;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.support.TransactionTemplate;
+import vn.edu.hust.bluemoon.cauhinh.cache.RedisCacheConfig;
 import vn.edu.hust.bluemoon.cudan.service.CanHoService;
 import vn.edu.hust.bluemoon.taikhoan.dto.DangKyRequest;
 import vn.edu.hust.bluemoon.taikhoan.service.CacheXacThuc;
@@ -38,9 +48,31 @@ class CacheCaffeineTest {
     @Autowired TransactionTemplate txTemplate;
     @Autowired JdbcTemplate jdbc;
 
+    @Autowired(required = false) @Qualifier("redisCacheEvictListenerContainer") RedisMessageListenerContainer kenh;
+    @Autowired(required = false) StringRedisTemplate redis;
+
     @BeforeEach
-    void xoaCacheCu() {
+    void xoaCacheCu() throws InterruptedException {
         cacheManager.getCacheNames().forEach(n -> cacheManager.getCache(n).clear());
+        choNhanXongLenhXoa();
+    }
+
+    // Kênh xóa dùng một executor FIFO. Đợi tin đánh dấu để lệnh xóa cũ không chen vào giữa hai lần đọc.
+    private void choNhanXongLenhXoa() throws InterruptedException {
+        if (kenh == null) return;
+        var chuDe = new ChannelTopic(RedisCacheConfig.KENH_XOA_CACHE);
+        String moc = "@test|" + UUID.randomUUID();
+        var daNhan = new CountDownLatch(1);
+        MessageListener nghe = (tin, mau) -> {
+            if (moc.equals(new String(tin.getBody(), StandardCharsets.UTF_8))) daNhan.countDown();
+        };
+        kenh.addMessageListener(nghe, chuDe);
+        try {
+            redis.convertAndSend(chuDe.getTopic(), moc);
+            assertThat(daNhan.await(3, TimeUnit.SECONDS)).as("Redis đã xử lý các lệnh xóa trước đó").isTrue();
+        } finally {
+            kenh.removeMessageListener(nghe, chuDe);
+        }
     }
 
     @AfterEach
@@ -56,12 +88,13 @@ class CacheCaffeineTest {
     }
 
     @Test
-    void xacThucJwtHitCacheVaAopChiXoaSauKhiCommit() {
+    void xacThucJwtHitCacheVaAopChiXoaSauKhiCommit() throws InterruptedException {
         Cache authCache = cacheManager.getCache(CacheXacThuc.TEN);
         long hitTruoc = nativeL1(authCache).stats().hitCount();
 
         var tk = taiKhoanService.dangKy(new DangKyRequest("cache_user", "Người dùng Cache", "matkhau123", "CHI_XEM"));
 
+        choNhanXongLenhXoa();
         // Lần 1 miss (nạp từ DB), lần 2 & 3 hit thẳng RAM
         assertThat(taiKhoanCache.lay("cache_user")).isPresent().get().extracting("hoatDong").isEqualTo(true);
         assertThat(taiKhoanCache.lay("cache_user")).isPresent();
@@ -118,7 +151,6 @@ class CacheCaffeineTest {
     @Test
     void chongBaoCacheSingleFlightKhiNhieuLuongMissCungLuc() throws Exception {
         Cache tqCache = cacheManager.getCache(CacheTongQuan.TEN);
-        tqCache.clear();
 
         var kq = GiaoDichNopTienTest.chayCungLuc(20, () -> tongQuanCache.lay());
         assertThat(kq).hasSize(20);

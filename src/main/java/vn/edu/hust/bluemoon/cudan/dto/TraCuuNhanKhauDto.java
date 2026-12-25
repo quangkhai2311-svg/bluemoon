@@ -23,7 +23,7 @@ public record TraCuuNhanKhauDto(
             Long id, String maNhanKhau, String hoTen, LocalDate ngaySinh, GioiTinh gioiTinh,
             String quanHeChuHo, Long hoId, String maHo, String maCanHo,
             TrangThaiCuTru trangThai, LoaiTamTru loaiTamTru, LocalDate tuNgay, LocalDate denNgay,
-            String diaDiem, String soCccd) {
+            String diaDiem, String soCccd, String noiChuyenDen) {
         this(
                 id, maNhanKhau, hoTen, ngaySinh,
                 gioiTinh == null ? null : gioiTinh.getTen(),
@@ -32,7 +32,7 @@ public record TraCuuNhanKhauDto(
                 xacDinhLoai(trangThai, loaiTamTru).getTen(),
                 (tuNgay == null || denNgay == null) ? null
                         : tuNgay.format(NgayThang.HIEN_THI) + " – " + denNgay.format(NgayThang.HIEN_THI),
-                loaiTamTru == null ? null : diaDiem, soCccd
+                trangThai == TrangThaiCuTru.DA_CHUYEN_DI ? noiChuyenDen : loaiTamTru == null ? null : diaDiem, soCccd
         );
     }
 

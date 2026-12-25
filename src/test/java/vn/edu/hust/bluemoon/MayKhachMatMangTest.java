@@ -8,6 +8,7 @@ import java.net.InetSocketAddress;
 import java.net.Socket;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Random;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -109,7 +110,18 @@ class MayKhachMatMangTest {
             }
             byte[] tep = nhan.toByteArray();
             assertThat((System.nanoTime() - batDau) / 1_000_000).isGreaterThan(3000);
-            assertThat(tep[tep.length - 22]).as("tệp của người mạng chậm phải còn phần kết thúc").isEqualTo((byte) 'P');
+            // ExcelHttp gửi Content-Length. Đo riêng phần thân để biết tệp bị cắt hay ZIP bị lỗi.
+            String dau = new String(tep, 0, Math.min(tep.length, 16384), StandardCharsets.ISO_8859_1);
+            int hetDau = dau.indexOf("\r\n\r\n");
+            assertThat(hetDau).as("thiếu header HTTP").isPositive();
+            String header = dau.substring(0, hetDau);
+            assertThat(header).startsWith("HTTP/1.1 200");
+            long kichThuoc = header.lines().filter(l -> l.regionMatches(true, 0, "Content-Length:", 0, 15))
+                    .mapToLong(l -> Long.parseLong(l.substring(15).trim())).findFirst().orElseThrow();
+            assertThat(tep.length - hetDau - 4L).as("số byte XLSX nhận được").isEqualTo(kichThuoc);
+            assertThat(kichThuoc).isGreaterThanOrEqualTo(22L);
+            assertThat(Arrays.copyOfRange(tep, tep.length - 22, tep.length - 18))
+                    .as("thiếu bản ghi kết thúc ZIP").containsExactly(80, 75, 5, 6);
             assertThat(cho(10, () -> DANG_GUI.get() == 0)).as("còn kẹt: %s", DANG_GUI).isTrue();
         }
     }

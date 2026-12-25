@@ -2,7 +2,7 @@
 
 Bài tập lớn môn IT3180 – Nhập môn Công nghệ phần mềm, ĐHBK Hà Nội.
 
-Phiên bản hiện tại: **Sprint 3 (14/12 – 25/12/2026)**, bản bàn giao UAT lần 2 (28/12/2026):
+Phiên bản hiện tại: **Sprint 3 (14/12 – 25/12/2026)**:
 - Sprint 1: đăng nhập, tài khoản và phân quyền, căn hộ, hộ, nhân khẩu, chuyển đến, chuyển đi.
 - Sprint 2: tìm và sửa hộ, tạm trú, tạm vắng; khoản thu bắt buộc và đợt đóng góp tự nguyện; lập kỳ, tính số phải thu; ghi nộp tiền, chống ghi trùng.
 - Sprint 3: tra cứu và xuất danh sách cư dân; ghi đóng góp tự nguyện; giấy xác nhận giao dịch; lọc hộ còn thiếu theo kỳ;

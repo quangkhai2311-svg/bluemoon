@@ -12,6 +12,7 @@ import vn.edu.hust.bluemoon.cauhinh.db.Lenh;
 import vn.edu.hust.bluemoon.chung.Chuoi;
 import vn.edu.hust.bluemoon.cudan.dto.CanHoDto;
 import vn.edu.hust.bluemoon.cudan.dto.HoDto;
+import vn.edu.hust.bluemoon.cudan.dto.HoLapKy;
 import vn.edu.hust.bluemoon.cudan.dto.HoXuatDto;
 import vn.edu.hust.bluemoon.cudan.dto.SoHoTheoDienTich;
 import vn.edu.hust.bluemoon.cudan.dto.TraCuuNhanKhauDto;
@@ -87,8 +88,8 @@ public final class HoiCuDan {
         }
     }
 
-    /** Lô hộ đang ở kèm căn hộ, theo id. Dùng khi lập kỳ. */
-    public record LoHoDangO(Long sauId, Pageable trang) implements CauHoi<List<Ho>> {}
+    /** Lô hộ đang ở, theo id. Dùng khi lập kỳ. */
+    public record LoHoDangO(Long sauId, Pageable trang) implements CauHoi<List<HoLapKy>> {}
 
     // ---- Nhân khẩu ----
     public record MaNhanKhauDaCo(String ma) implements CauHoi<Boolean> {}

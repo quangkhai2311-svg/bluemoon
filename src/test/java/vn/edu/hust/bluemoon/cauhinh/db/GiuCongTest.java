@@ -13,12 +13,14 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.transaction.support.TransactionTemplate;
+import vn.edu.hust.bluemoon.DonCsdl;
 import vn.edu.hust.bluemoon.VoiQuyenQuanTri;
 import vn.edu.hust.bluemoon.cudan.entity.CanHo;
 import vn.edu.hust.bluemoon.thuphi.entity.CachTinh;
@@ -40,10 +42,10 @@ class GiuCongTest {
 
     private final AtomicInteger so = new AtomicInteger();
 
+    @BeforeEach
     @AfterEach
     void don() {
-        jdbc.update("delete from khoan_thu");
-        jdbc.update("delete from can_ho");
+        DonCsdl.nghiepVu(jdbc);
     }
 
     /** Trong hàm service: lần đầu hỏi giữa hai lần ghi thì phát hiện lúc cuối và rollback, lần sau thì giữ ngay từ đầu. */

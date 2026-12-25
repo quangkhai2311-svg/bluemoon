@@ -1,6 +1,18 @@
 import { useCallback, useRef, useState } from 'react';
 import { apiFetch } from './api.js';
 
+// Chỉ bỏ mã khi nhận đúng chứng từ của yêu cầu, kể cả sau khi tải lại trang.
+function dungPhieu(path, body, kq) {
+  if (typeof kq?.ghiTrung !== 'boolean') return false;
+  const nop = path === '/api/nop-tien';
+  const p = nop ? kq.lanNop : kq.dongGop;
+  if (!Number.isSafeInteger(p?.id) || p.id <= 0) return false;
+  const tien = Number(String(body.soTien).replace(/[.,\sđĐ]/g, ''));
+  if (!Number.isSafeInteger(tien) || tien <= 0 || p.soTien !== tien) return false;
+  return nop ? p.khoanPhaiThuId === body.khoanPhaiThuId
+    : path === '/api/dong-gop' && p.dotId === body.dotId && p.hoId === body.hoId;
+}
+
 /**
  * Gửi giao dịch tiền mà không sợ mất kết quả giữa đường. Mỗi lần gửi được ghi lại trước (kèm mã phiên) và chỉ xóa khi máy
  * chủ đã trả lời rõ là lưu hay không. Còn sót lại nghĩa là chưa biết: gửi lại đúng nguyên lần đó thì máy chủ không ghi trùng,
@@ -30,6 +42,7 @@ export function useGuiChacChan(nguoiDung) {
     doi(body.maPhien, { path, body, moTa });
     try {
       const kq = await apiFetch(path, { method: 'POST', body: JSON.stringify(body) });
+      if (!dungPhieu(path, body, kq)) throw new Error('Chưa nhận được phiếu khớp với lần gửi.');
       doi(body.maPhien, null);
       return kq;
     } catch (e) {

@@ -40,7 +40,10 @@ public interface NhanKhauRepository extends JpaRepository<NhanKhau, Long> {
     String TRA_CUU = """
             select new vn.edu.hust.bluemoon.cudan.dto.TraCuuNhanKhauDto(
                 n.id, n.maNhanKhau, n.hoTen, n.ngaySinh, n.gioiTinh, n.quanHeChuHo,
-                h.id, h.maHo, c.maCanHo, n.trangThai, t.loai, t.tuNgay, t.denNgay, t.diaDiem, n.soCccd)
+                h.id, h.maHo, c.maCanHo, n.trangThai, t.loai, t.tuNgay, t.denNgay, t.diaDiem, n.soCccd,
+                (select b.diaDiem from BienDong b where b.id = (select max(x.id) from BienDong x
+                    where x.nhanKhau.id = n.id and x.loai = vn.edu.hust.bluemoon.cudan.entity.LoaiBienDong.CHUYEN_DI
+                      and n.trangThai = vn.edu.hust.bluemoon.cudan.entity.TrangThaiCuTru.DA_CHUYEN_DI)))
             from NhanKhau n join n.ho h join h.canHo c
             left join TamTruTamVang t on t.nhanKhau.id = n.id and t.ho.id = h.id
                 and t.ngayDung is null

@@ -113,6 +113,8 @@ class TraCuuCuDanTest {
             assertThat(ma(tieuChi(null, null, null, LoaiCuTru.TAM_TRU))).containsExactly("NK003");
             assertThat(ma(tieuChi(null, null, null, LoaiCuTru.THUONG_TRU))).containsExactly("NK001");
             assertThat(ma(tieuChi(null, null, null, LoaiCuTru.DA_CHUYEN_DI))).containsExactly("NK004");
+            assertThat(traCuuService.traCuu(null, null, null, LoaiCuTru.DA_CHUYEN_DI, 0, 10))
+                    .extracting(TraCuuNhanKhauDto::diaDiem).containsExactly("Quận Cầu Giấy");
             assertThat(ma(tieuChi("H002", null, "nguyễn", null))).isEmpty();
         }
 

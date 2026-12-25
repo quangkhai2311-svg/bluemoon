@@ -6,6 +6,7 @@ import jakarta.persistence.LockModeType;
 import java.sql.Connection;
 import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -171,6 +172,9 @@ public class DbGateway {
         final TreeMap<Long, Boolean> dong = new TreeMap<>();
         final List<CanDong<?>> tinhSau = new ArrayList<>();
 
+        /** Hai yêu cầu cùng bảng có thể cần đối chiếu hai tập ID khác nhau. */
+        final Map<CanDong<?>, List<Long>> idTheoYeuCau = new IdentityHashMap<>();
+
         /** Chỉ khóa cho đúng thứ tự, thao tác không xin nên không trả về. */
         final Set<Long> chiGiu = new HashSet<>();
 
@@ -202,14 +206,14 @@ public class DbGateway {
 
         DaLay kq = new DaLay();
         nhom.forEach((loai, n) -> khoaMotBang(kq, loai, n, giuCha));
-        for (CanDong<?> c : can) if (c.phienBanDangXem() != null) kiemTraPhienBan(kq, c);
+        for (CanDong<?> c : can) if (c.phienBanDangXem() != null) kiemTraPhienBan(kq, c, nhom.get(c.loai()));
         if (cuoi != null) cuoi.layXong(moc);
         ChayLuatAspect.daGiuDong(kq);
         return kq;
     }
 
-    private static void kiemTraPhienBan(DaLay kq, CanDong<?> c) {
-        for (Long id : c.ids()) {
+    private static void kiemTraPhienBan(DaLay kq, CanDong<?> c, Nhom nhom) {
+        for (Long id : c.tinhSau() == null ? c.ids() : nhom.idTheoYeuCau.get(c)) {
             if (kq.mot(c.loai(), id) instanceof CoPhienBan d && !c.phienBanDangXem().equals(d.getPhienBan())) {
                 throw new NghiepVuException("chung", "Dữ liệu " + tenGoi(c.loai())
                         + " đã được người khác cập nhật, hãy tải lại trang trước khi lưu");
@@ -281,7 +285,13 @@ public class DbGateway {
             // Các bảng đứng trước đã khóa xong, nên danh sách đọc lúc này là danh sách cuối cùng.
             var tl = danhBa.cua(c.tinhSau());
             if (!tl.bang().equals(loai)) throw new IllegalStateException(c.tinhSau() + " không hỏi về bảng " + bang);
-            ((List<?>) trongPhamVi(bang + ":" + HanhDongDb.R.ma(), () -> traLoi(tl, c.tinhSau()))).forEach(id -> n.them((Long) id, c.ghi()));
+            if (c.kieu() == CanDong.Kieu.KHOA_HET && c.phienBanDangXem() != null) {
+                throw new IllegalArgumentException("khoaHet không nạp dòng để so phiên bản");
+            }
+            @SuppressWarnings("unchecked")
+            List<Long> ids = (List<Long>) trongPhamVi(bang + ":" + HanhDongDb.R.ma(), () -> traLoi(tl, c.tinhSau()));
+            n.idTheoYeuCau.put(c, ids);
+            ids.forEach(id -> n.them(id, c.ghi()));
             khoaHet |= c.kieu() == CanDong.Kieu.KHOA_HET;
         }
         thuTuKhoa.xinKhoa(bang, n.dong);

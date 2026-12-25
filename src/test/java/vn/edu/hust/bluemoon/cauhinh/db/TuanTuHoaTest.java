@@ -27,6 +27,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.transaction.support.TransactionTemplate;
+import vn.edu.hust.bluemoon.DonCsdl;
 import vn.edu.hust.bluemoon.VoiQuyenQuanTri;
 import vn.edu.hust.bluemoon.cudan.entity.CanHo;
 import vn.edu.hust.bluemoon.cudan.truyvan.HoiCuDan.MoiCanHo;
@@ -63,8 +64,7 @@ class TuanTuHoaTest {
 
     @AfterEach
     void don() {
-        jdbc.update("delete from khoan_thu");
-        jdbc.update("delete from can_ho");
+        DonCsdl.nghiepVu(jdbc);
         id.clear();
     }
 

@@ -10,6 +10,7 @@ import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import vn.edu.hust.bluemoon.cudan.dto.HoDto;
+import vn.edu.hust.bluemoon.cudan.dto.HoLapKy;
 import vn.edu.hust.bluemoon.cudan.dto.HoXuatDto;
 import vn.edu.hust.bluemoon.cudan.dto.SoHoTheoDienTich;
 import vn.edu.hust.bluemoon.cudan.entity.Ho;
@@ -61,9 +62,11 @@ public interface HoRepository extends JpaRepository<Ho, Long> {
     @TraLoi(MoiHo.class)
     List<Ho> findAllByOrderByMaHoAsc();
 
-    @Query("select h from Ho h join fetch h.canHo where h.id > :sauId and h.ngayDong is null order by h.id")
+    @Query("""
+            select new vn.edu.hust.bluemoon.cudan.dto.HoLapKy(h.id, c.maCanHo, c.dienTich)
+            from Ho h join h.canHo c where h.id > :sauId and h.ngayDong is null order by h.id""")
     @TraLoi(LoHoDangO.class)
-    List<Ho> loDangO(Long sauId, Pageable pageable);
+    List<HoLapKy> loDangO(Long sauId, Pageable pageable);
 
     @Query("""
             select new vn.edu.hust.bluemoon.cudan.dto.HoDto(h.id, h.maHo, c.id, c.maCanHo, c.dienTich, h.nguoiDaiDien, h.soDienThoai, h.ngayLap, h.phienBan, h.chuHo.id, h.ngayDong)

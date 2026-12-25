@@ -1,0 +1,22 @@
+ĐẠT        1. Tra cứu H001 → 3 người, NK003 Tạm vắng (Ký túc xá, TP Hồ Chí Minh)
+ĐẠT        2. Lọc đã chuyển đi → [('Ngô Văn Khoa', 'Phường Dịch Vọng, Cầu Giấy')]
+ĐẠT        3. Xuất Excel H001 → 11 cột, 3 dòng
+ĐẠT        4. Tìm tên không có → danh sách rỗng (câu báo do giao diện hiện)
+ĐẠT        5. Xem, Thủ quỹ gọi địa chỉ xuất → [403, 403]
+ĐẠT        6. H005 đóng góp 150.000 → HTTP 201, đợt tăng 150000
+ĐẠT        7. Đóng góp 0 và -50.000 → ['Số tiền phải lớn hơn 0', 'Số tiền phải lớn hơn 0']
+ĐẠT        9. H006 không đóng góp → khoản còn thiếu của H006: ['PDV', 'PVS']
+ĐẠT       10. Giấy xác nhận NT-000002 → đủ mã, hộ, khoản, số tiền bằng chữ, người thu
+ĐẠT       11. Mở lại giấy xác nhận 2 lần → nội dung không đổi, lịch sử vẫn 3 dòng
+ĐẠT       12. Cán bộ thu phí, Xem in giấy xác nhận → [403, 403]
+ĐẠT       13. Còn thiếu của H002 → [(476000, 300000, 176000)]
+ĐẠT       14. H001 đã nộp đủ phí dịch vụ → ['PVS']
+ĐẠT       15. Tháng 11 chưa lập kỳ → {"thang": 11, "nam": 2026, "ds": [], "tongConThieu": 0, "soHo": 0, "coKy": false, "soChuaLapDuoc": 0, "coTrangSau": fals
+ĐẠT       17. Thống kê từ 01/12 → bắt buộc 977500, tự nguyện 450000
+ĐẠT       18. Tháng 11; khoảng ngày ngược → tổng 0; {'denNgay': 'Đến ngày phải từ ngày bắt đầu trở đi'}
+ĐẠT       19. Xuất Excel thống kê (Thủ quỹ; Xem bị chặn theo NFR-003) → dòng tổng ['Tổng thực thu', '', '', '6', '1427500']; vai Xem HTTP 403
+ĐẠT       20. Sửa thông tin cá nhân → lần 2: Chưa nhập họ tên; vẫn giữ Hoàng Thị Em
+ĐẠT       21. Đổi mật khẩu sai ba kiểu → [{'matKhauCu': 'Mật khẩu hiện tại không đúng'}, {'matKhauMoi': 'Mật khẩu từ 8 đến 64 ký tự'}, {'nhapLai': 'Nhập lại không khớp với mật khẩu mới'}]
+ĐẠT       22. Đổi mật khẩu đúng → mật khẩu cũ HTTP 401, mới HTTP 200
+
+20/20 bước đạt ngày 25/12/2026

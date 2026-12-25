@@ -45,7 +45,7 @@ don(ws, 3)
 ws.cell(1, 7, "Màn hình UI .jsx (tạo mới)")
 ws.cell(1, 10, "Báo cáo kiểm thử")
 MOT = [KHAI, "quangkhai2311-svg (tên commit: tqk)", RIENG.get("email") or "[Email]", "Thành viên duy nhất: PO, Scrum Master, BA, Dev backend, Dev giao diện, Tester",
-       28, 77, 13, 16, 93, 1,
+       29, 77, 13, 16, 93, 1,
        "Làm toàn bộ dự án: 20 yêu cầu thô, 18 user story, 60 AC; 244 tệp Java, 13 trang React; 592 test máy chủ, 114 test giao diện; "
        "Docker, CI, tài liệu. Phần có AI hỗ trợ khai ở Phụ lục A của báo cáo (AI-001 … AI-016)"]
 for c, x in enumerate(MOT, start=1):
@@ -76,7 +76,7 @@ PR = [
      "76e35ed, f27431e, 47688d2, 805ff81, 8807610", "NFR-004; BUG-020 … BUG-028"),
     ("Không qua PR", "2026-12-25", "907b8d8", "Kiểm tra lần đọc trước commit, chốt cache, hoàn thiện giao diện, quyền; tài liệu", 2,
      "65d976f, 94d72fd", "BUG-029, BUG-032 … BUG-035"),
-    ("Không qua PR", "2026-12-25", "–", "Sửa hai lỗi chỉ có trên CI Linux, một lỗi UAT, năm lỗi do Codex rà soát; báo cáo, slide, checklist bản cuối", 1, "Commit cuối trên main", "BUG-036 … BUG-043"),
+    ("Không qua PR", "2026-12-25", "–", "Sửa hai lỗi chỉ có trên CI Linux, một lỗi UAT, năm lỗi do Codex rà soát; báo cáo, slide, checklist bản cuối; video demo", 2, "eb774d7 và commit cuối trên main", "BUG-036 … BUG-043"),
 ]
 don(ws, len(PR) + 1)
 for i, d in enumerate(PR, start=2):
@@ -153,7 +153,7 @@ D = {
     "Viết tài liệu": (13, 13, "Báo cáo, slide, README, hướng dẫn cài đặt, CLAUDE.md, quy tắc thiết kế, 3 tệp docs/ham, 3 Sprint Backlog, ma trận AC – test", "docs/; README.md"),
     "Kiểm thử": (91, 91, "80 tệp test Java, 11 tệp Vitest", "src/test/java; frontend/src/__tests__"),
     "Slide trình bày": (1, 1, "21 slide (15 trình bày, 6 phụ lục) kèm lời nói gợi ý", "docs/bao-cao/BlueMoon_Slide_Nhom31_v3.pptx"),
-    "Video demo": (1, 0, "Kịch bản 5 bước ở slide 10", RIENG.get("video") or "[Link]"),
+    "Video demo": (1, 1, "2 phút 30 giây, đủ kịch bản 5 bước ở slide 10 và các trang khác; quay bằng script trên bản demo, giọng đọc máy", "https://github.com/quangkhai2311-svg/bluemoon/blob/main/docs/demo/BlueMoon_demo.mp4"),
 }
 for r in sorted(dau):
     stt, ten = dau[r]

@@ -92,7 +92,7 @@ fill_table(T[4], [
     ["2", "Phiên bản nộp", "Nhánh main, bản 0.3.0-sprint3", "Ngày chốt: 25/12/2026. Mọi số liệu trong báo cáo đếm trên bản này; "
      "chưa gắn tag v0.3.0"],
     ["3", "Bản demo", "Chạy cục bộ theo Bảng 9.3 (hồ sơ demo) hoặc Docker Compose", "Chưa có bản chạy công khai trên mạng"],
-    ["4", "Video demo", R("video", "Link hoặc \"Không có\""), ""],
+    ["4", "Video demo", R("video", "Link hoặc \"Không có\""), "2 phút 30 giây, có thuyết minh và phụ đề"],
     ["5", "Slide trình bày", "BlueMoon_Slide_Nhom31_v3.pptx", ""],
     ["6", "Checklist sản phẩm", "20261_IT3180_Nhom_31_Checklist.xlsx", "Bản tổng hợp ở Phụ lục F"],
     ["7", "Bảng quản lý công việc", "Sprint Backlog: BlueMoon_Sprint1_Backlog.xlsx, BlueMoon_Sprint2_Backlog.xlsx, "
@@ -1756,7 +1756,7 @@ fill_table(T[107], [
      "duyệt. Đã phát hiện 43 lỗi đáng kể (Bảng 8.7)"],
     ["Khó khăn đã giải quyết", R("kho_khan", "Một đến hai vấn đề, cách giải quyết")],
     ["Đóng góp cho người khác", "Không áp dụng (nhóm một thành viên)"],
-    ["Minh chứng", "28 commit không tính commit gộp; PR quangkhai2311-svg/bluemoon#1; nhật ký AI ở Phụ lục A"],
+    ["Minh chứng", "29 commit không tính commit gộp; PR quangkhai2311-svg/bluemoon#1; nhật ký AI ở Phụ lục A"],
     ["Điểm chưa làm tốt", R("chua_tot", "Tự đánh giá")],
     ["Phần sẵn sàng trình bày khi vấn đáp", R("van_dap", "Ba đến năm nội dung có thể giải thích chi tiết")],
 ])
@@ -1770,7 +1770,7 @@ fill_table(T[108], [
     ["Kiểm thử", "592 test máy chủ, 114 test giao diện"],
     ["Quản lý, tài liệu, triển khai", "3 Sprint Backlog, báo cáo, slide, checklist, hướng dẫn cài đặt, Docker, CI"],
     ["Số lần dùng AI theo mức 1 / 2 / 3", "0 / 2 / 14"],
-    ["Số commit (không tính commit hợp nhất)", "28 (tài khoản git \"tqk\")"],
+    ["Số commit (không tính commit hợp nhất)", "29 (tài khoản git \"tqk\")"],
     ["Số PR tạo / rà soát", "1 / 0"],
 ])
 fill_grey(P("[Nhận xét về sự phân bổ"), "Mọi commit đều từ một tài khoản. Số commit ít so với khối lượng vì việc thường dồn vào một ngày rồi "
@@ -2027,7 +2027,7 @@ CK = [
     ("Tổng hợp nhiệm vụ kỹ thuật", "7.4, 11.4", "Hoàn thành", KHAI, "Bảng 7.3; mục 11.3", ""),
     ("Slide trình bày", "Thông tin sản phẩm nộp", "Hoàn thành", "Claude Code", "BlueMoon_Slide_Nhom31_v3.pptx",
      "AI-007, AI-016"),
-    ("Video demo", "9.5", "Chưa có", KHAI, R("video", "Link hoặc \"Không có\""), ""),
+    ("Video demo", "9.5", "Hoàn thành", "Claude Code", R("video", "Link hoặc \"Không có\""), "2 phút 30 giây; script điều khiển trình duyệt trên bản demo, giọng đọc máy"),
     ("Nhật ký sử dụng AI", "Chương 10, Phụ lục A", "Hoàn thành", KHAI, "Bảng A.1", "Có đầy đủ từ 18/12"),
     ("Phiếu đóng góp cá nhân", "11.3", "Hoàn thành", KHAI, "Bảng 11.4", ""),
 ]

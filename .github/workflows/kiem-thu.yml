@@ -5,6 +5,10 @@ on:
     branches: [main]
   pull_request:
 
+# Test lấy "hôm nay" theo giờ máy. Runner chạy UTC nên từ 0h đến 7h sáng giờ Việt Nam sẽ lệch một ngày so với ứng dụng.
+env:
+  TZ: Asia/Ho_Chi_Minh
+
 jobs:
   backend-h2:
     name: Backend (H2 - Full Suite)

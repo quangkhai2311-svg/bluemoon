@@ -42,10 +42,13 @@ class NangCapCsdlTest {
         } else {
             String url = System.getProperty("spring.datasource.url", "");
             assumeTrue(url.contains("mysql"));
-            ds = new DriverManagerDataSource(url.replaceFirst("(//[^/]+/)(\\w+)", "$1$2_nangcap"), System.getProperty("spring.datasource.username"),
-                    System.getProperty("spring.datasource.password", ""));
-            String ten = new JdbcTemplate(ds).queryForObject("select database()", String.class);
-            new JdbcTemplate(ds).execute("drop database " + ten);
+            String ten = System.getProperty("spring.datasource.username"), mk = System.getProperty("spring.datasource.password", "");
+            // Tự tạo CSDL riêng, không trông vào createDatabaseIfNotExist trong địa chỉ.
+            var chinh = new JdbcTemplate(new DriverManagerDataSource(url, ten, mk));
+            String rieng = chinh.queryForObject("select database()", String.class) + "_nangcap";
+            chinh.execute("drop database if exists " + rieng);
+            chinh.execute("create database " + rieng);
+            ds = new DriverManagerDataSource(url.replaceFirst("(//[^/]+/)\\w+", "$1" + rieng), ten, mk);
         }
         jdbc = new JdbcTemplate(ds);
     }

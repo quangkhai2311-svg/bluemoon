@@ -13,5 +13,8 @@ frontend/dist/
 sao-luu/
 __pycache__/
 docs/bao-cao/rieng.json
-# Bản nộp có MSSV, email
-docs/bao-cao/*_v3.*
+# Báo cáo, slide nộp ở nơi khác, không để trên GitHub
+docs/bao-cao/*.docx
+docs/bao-cao/*.pdf
+docs/bao-cao/*.pptx
+docs/bao-cao/*.py

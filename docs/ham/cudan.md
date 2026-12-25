@@ -62,7 +62,7 @@ Một con số (`Long`):
 Entity để xem:
 - `MoiCanHo()`, `MoiHo()`: `List<CanHo>`, `List<Ho>`; không phân trang.
 - `HoSoNhanKhauCuaHo(Long hoId, TrangThaiCuTru trangThai)`: `List<NhanKhau>`, xếp theo mã.
-- `LoHoDangO(Long sauId, Pageable trang)`: `List<HoLapKy>` gồm ID hộ, mã căn, diện tích, theo id. Đọc hết các lô rồi mới ghi; không cần khóa hộ.
+- `LoHoDangO(Long sauId, Pageable trang)`: `List<HoLapKy>` gồm ID hộ, mã căn, diện tích, theo id. Đọc hết các lô rồi mới ghi; máy tự khóa đọc các hộ này (`@SeTroToi`), không phải gọi `lay`.
 - `LichSuBienDong(Long hoId)`: `List<BienDong>`.
 - `BienDongGanNhat(Long nhanKhauId)`, `BienDongDauTien(Long nhanKhauId)`: `Optional<BienDong>`.
 - `TamTruCuaHo(Long hoId)`, `TamTruSapHetHan(LocalDate tuNgay, LocalDate denNgay)`: `List<TamTruTamVang>`.

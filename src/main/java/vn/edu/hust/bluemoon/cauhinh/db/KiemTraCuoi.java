@@ -29,6 +29,7 @@ import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.util.ReflectionUtils;
 import vn.edu.hust.bluemoon.chung.BangEntity;
+import vn.edu.hust.bluemoon.chung.CoId;
 import vn.edu.hust.bluemoon.chung.ThucThe;
 
 /**
@@ -104,8 +105,13 @@ final class KiemTraCuoi implements TransactionSynchronization {
     <T> T hoi(CauHoi<T> cauHoi, Supplier<T> chay) {
         truocKhiDoc();
         // Lần trước đã bị chen ngang ở những bảng này: giữ cổng rồi mới đọc, để lần này không ai ghi vào giữa lúc đọc và lúc ghi nữa.
-        if (!trongLay && !daXacNhan) giuCong(rieng(ThuTuKhoa.bangTungXungDot()));
         Class<?> loai = cauHoi.getClass();
+        SeTroToi troToi = loai.isAnnotationPresent(SeTroToi.class) && !laH2() ? loai.getAnnotation(SeTroToi.class) : null; // H2 không khóa dòng cha khi chèn
+        if (!trongLay && !daXacNhan) {
+            Set<String> giuTruoc = new TreeSet<>(ThuTuKhoa.bangTungXungDot());
+            if (troToi != null) giuTruoc.remove(BangEntity.tenBang(troToi.value())); // còn phải khóa dòng của bảng này
+            giuCong(rieng(giuTruoc));
+        }
         if (loai.isAnnotationPresent(KhongCanHoiLai.class)) {
             // Chỉ miễn hỏi lại. Dòng nạp lên mà chưa khóa thật vẫn bị so: MySQL khóa "of ho" thì dòng can_ho nối kèm không được khóa.
             int moc = soDaNap;
@@ -120,6 +126,12 @@ final class KiemTraCuoi implements TransactionSynchronization {
         Set<String> bang = new TreeSet<>();
         int truocKhiHoi = soDaNap;
         T kq = nghe(bang, chay);
+        if (troToi != null) {
+            // Có khi phải chờ người khác sửa xong mới khóa được, nên hỏi lại: câu trả lời đầu chỉ để biết khóa dòng nào.
+            Set<Long> daKhoa = khoaDongCha(troToi.value(), (Collection<?>) kq, Set.of());
+            kq = nghe(bang, chay);
+            khoaDongCha(troToi.value(), (Collection<?>) kq, daKhoa);
+        }
         if (!trongLay) vuaGiu(truocKhiHoi);
         BANG_CUA_CAU_HOI.merge(loai, Set.copyOf(bang), (a, b) -> Stream.concat(a.stream(), b.stream()).collect(Collectors.toUnmodifiableSet()));
         if (!daXacNhan) {
@@ -131,6 +143,20 @@ final class KiemTraCuoi implements TransactionSynchronization {
         bang.removeIf(b -> cong.getOrDefault(b, false));
         if (!bang.isEmpty()) hoiSauGhi.add(new HoiSauGhi(bang, soLenhGhi));
         return kq;
+    }
+
+    /** Chỉ lấy ID, không nạp entity. Trả về các ID vừa khóa. */
+    private Set<Long> khoaDongCha(Class<? extends ThucThe> loai, Collection<?> dong, Set<Long> daKhoa) {
+        String bang = BangEntity.tenBang(loai);
+        Set<Long> can = dong.stream().map(d -> ((CoId) d).id()).collect(Collectors.toCollection(TreeSet::new));
+        can.removeAll(daKhoa);
+        List<Long> ids = List.copyOf(can);
+        if (!ids.isEmpty()) thuTu.sapKhoa(bang);
+        for (int i = 0; i < ids.size(); i += SO_DONG_TOI_DA) {
+            em.createNativeQuery("select id from " + bang + " where id in (:ids) order by id for share")
+                    .setParameter("ids", ids.subList(i, Math.min(ids.size(), i + SO_DONG_TOI_DA))).setFlushMode(FlushModeType.COMMIT).getResultList();
+        }
+        return can;
     }
 
     /** Ghi xong mới hỏi, thường là để trả kết quả cho màn hình. Chỉ đáng lo khi sau đó còn ghi tiếp dựa vào câu trả lời. */
@@ -346,8 +372,11 @@ final class KiemTraCuoi implements TransactionSynchronization {
 
     /** H2 không có khóa đọc nên mọi khóa đều là khóa ghi. */
     private String kieuKhoa(boolean ghi) {
-        boolean h2 = em.unwrap(Session.class).<Boolean>doReturningWork(c -> "H2".equals(c.getMetaData().getDatabaseProductName()));
-        return ghi || h2 ? " for update" : " for share";
+        return ghi || laH2() ? " for update" : " for share";
+    }
+
+    private boolean laH2() {
+        return em.unwrap(Session.class).<Boolean>doReturningWork(c -> "H2".equals(c.getMetaData().getDatabaseProductName()));
     }
 
     // ---- Nghe SQL ----

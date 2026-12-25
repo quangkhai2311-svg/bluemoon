@@ -213,7 +213,7 @@ public class KyThuService {
 
     /**
      * Mọi hộ đang ở, đọc từng lô và chỉ lấy ba giá trị cần để tính. Đọc hết rồi mới ghi: đọc xen với ghi thì ai sửa diện tích
-     * hay đóng hộ trong lúc đó cũng làm cả kỳ phải lập lại từ đầu. Không khóa hộ nào, máy hỏi lại trước khi commit.
+     * hay đóng hộ trong lúc đó cũng làm cả kỳ phải lập lại từ đầu. Máy tự khóa đọc các hộ này và hỏi lại trước khi ghi.
      */
     private List<HoLapKy> hoDangO() {
         List<HoLapKy> tatCa = new ArrayList<>();

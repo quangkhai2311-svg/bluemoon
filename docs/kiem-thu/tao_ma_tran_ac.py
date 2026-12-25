@@ -2,9 +2,9 @@
 
 Chạy từ gốc repo, sau `mvn test` và `npx vitest run --reporter=junit --outputFile=../target/vitest.xml` (trong frontend/):
     python3 docs/kiem-thu/tao_ma_tran_ac.py          (cần openpyxl để ghi tệp .xlsx)
-Lời của AC lấy từ docs/bao-cao/dien_bao_cao.py. Test không còn tồn tại, bị bỏ qua hoặc đang đỏ thì dừng và báo, không ghi tệp.
+Lời của AC lấy từ docs/kiem-thu/user_story.json. Test không còn tồn tại, bị bỏ qua hoặc đang đỏ thì dừng và báo, không ghi tệp.
 """
-import ast
+import json
 import glob
 import re
 import sys
@@ -51,10 +51,9 @@ TEST = {
 
 
 def loi_ac():
-    """[(US-001, câu chuyện, {1: 'Given …'})] đọc từ danh sách US trong báo cáo, không chạy tệp đó."""
-    cay = ast.parse((GOC / "docs/bao-cao/dien_bao_cao.py").read_text(encoding="utf-8"))
-    us = next(ast.literal_eval(n.value) for n in cay.body if isinstance(n, ast.Assign) and getattr(n.targets[0], "id", "") == "US")
-    return [(u[0], u[2], {int(m[1]): m[2] for m in re.finditer(r"AC(\d+): (.*)", u[3])}) for u in us]
+    """[(US-001, câu chuyện, {1: 'Given …'})] đọc từ user_story.json."""
+    us = json.loads((GOC / "docs/kiem-thu/user_story.json").read_text(encoding="utf-8"))
+    return [(ma, cau, {int(m[1]): m[2] for m in re.finditer(r"AC(\d+): (.*)", ac)}) for ma, cau, ac in us]
 
 
 def ket_qua():

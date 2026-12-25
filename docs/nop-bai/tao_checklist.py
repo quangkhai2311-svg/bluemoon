@@ -153,7 +153,7 @@ D = {
     "Viết tài liệu": (13, 13, "Báo cáo, slide, README, hướng dẫn cài đặt, CLAUDE.md, quy tắc thiết kế, 3 tệp docs/ham, 3 Sprint Backlog, ma trận AC – test", "docs/; README.md"),
     "Kiểm thử": (91, 91, "80 tệp test Java, 11 tệp Vitest", "src/test/java; frontend/src/__tests__"),
     "Slide trình bày": (1, 1, "21 slide (15 trình bày, 6 phụ lục) kèm lời nói gợi ý", "docs/bao-cao/BlueMoon_Slide_Nhom31_v3.pptx"),
-    "Video demo": (1, 1, "2 phút 30 giây, đủ kịch bản 5 bước ở slide 10 và các trang khác; quay bằng script trên bản demo, giọng đọc máy", "https://github.com/quangkhai2311-svg/bluemoon/blob/main/docs/demo/BlueMoon_demo.mp4"),
+    "Video demo": (1, 1, "2 phút 30 giây, đủ kịch bản 5 bước ở slide 10 và các trang khác; quay bằng script trên bản demo, có phụ đề, không tiếng", "https://github.com/quangkhai2311-svg/bluemoon/blob/main/docs/demo/BlueMoon_demo.mp4"),
 }
 for r in sorted(dau):
     stt, ten = dau[r]

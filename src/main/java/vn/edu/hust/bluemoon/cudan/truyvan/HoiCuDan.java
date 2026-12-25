@@ -7,6 +7,7 @@ import java.util.Locale;
 import java.util.Optional;
 import org.springframework.data.domain.Pageable;
 import vn.edu.hust.bluemoon.cauhinh.db.CauHoi;
+import vn.edu.hust.bluemoon.cauhinh.db.SeTroToi;
 import vn.edu.hust.bluemoon.cauhinh.db.KhongCanHoiLai;
 import vn.edu.hust.bluemoon.cauhinh.db.Lenh;
 import vn.edu.hust.bluemoon.chung.Chuoi;
@@ -89,6 +90,7 @@ public final class HoiCuDan {
     }
 
     /** Lô hộ đang ở, theo id. Dùng khi lập kỳ. */
+    @SeTroToi(Ho.class)
     public record LoHoDangO(Long sauId, Pageable trang) implements CauHoi<List<HoLapKy>> {}
 
     // ---- Nhân khẩu ----

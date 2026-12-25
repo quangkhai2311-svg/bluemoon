@@ -76,6 +76,8 @@ public class Ho implements CoPhienBan {
     public LocalDate getNgayDong() { return ngayDong; }
     public Long getChuHoId() { return chuHo == null ? null : chuHo.getId(); }
 
+    public boolean daDong() { return ngayDong != null; }
+
     /** Hộ đã đóng chỉ còn để tra cứu. Null khi hộ đang hoạt động. */
     public String lyDoDaDong() {
         return ngayDong == null ? null : "Hộ " + maHo + " đã đóng từ " + ngayDong.format(NgayThang.HIEN_THI) + ", không sửa được nữa";

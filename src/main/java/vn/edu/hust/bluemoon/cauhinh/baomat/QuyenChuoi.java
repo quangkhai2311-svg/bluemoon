@@ -28,8 +28,8 @@ public final class QuyenChuoi {
         for (String phan : chuoi.split(",")) {
             String p = phan.trim().toLowerCase();
             if (p.isEmpty()) continue;
-            String[] kv = p.split(":");
-            if (kv.length != 2 || !kv[0].matches("[a-z0-9_*]+") || kv[1].isEmpty()) {
+            String[] kv = p.split(":", -1);
+            if (kv.length != 2 || (!"*".equals(kv[0]) && !kv[0].matches("[a-z0-9_]+")) || kv[1].isEmpty()) {
                 throw new NghiepVuException("quyenChuoi", "Định dạng quyền không hợp lệ: '" + p + "' (đúng dạng <bang>:<r|w|e>)");
             }
             int mask = 0;

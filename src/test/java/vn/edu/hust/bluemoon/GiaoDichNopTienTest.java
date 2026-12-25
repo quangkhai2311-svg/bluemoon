@@ -11,6 +11,16 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.springframework.transaction.annotation.Isolation;
+import org.springframework.transaction.support.TransactionTemplate;
+import org.springframework.dao.PessimisticLockingFailureException;
+import vn.edu.hust.bluemoon.cauhinh.db.ThaoTacThu;
+import vn.edu.hust.bluemoon.chung.NghiepVuException;
+import vn.edu.hust.bluemoon.thuphi.entity.XungDotMaPhienException;
+import java.math.BigDecimal;
+import jakarta.persistence.PersistenceException;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -52,6 +62,7 @@ class GiaoDichNopTienTest {
     @Autowired LanNopRepository lanNopRepo;
     @Autowired JdbcTemplate jdbc;
     @Autowired DbGateway db;
+    @Autowired TransactionTemplate giaoDich;
 
     Long phaiThuId;
 
@@ -111,6 +122,52 @@ class GiaoDichNopTienTest {
         assertThat(kq).filteredOn(o -> o instanceof KetQuaGhiNop).hasSize(1);
         assertThat(jdbc.queryForObject("select count(*) from lan_nop", Long.class)).isEqualTo(1);
         assertThat(layPhaiThu(phaiThuId).getSoDaThu()).isEqualByComparingTo("300000");
+    }
+
+    /**
+     * Phải thu 80.000. A xem số đã thu lúc còn bằng 0, B nộp 30.000 rồi A mới nộp 60.000. B commit thì A phải bị từ chối;
+     * B rollback thì A nộp được. Trước đây sổ từng ghi 60.000 trong khi hai phiếu cộng lại là 90.000.
+     */
+    @ParameterizedTest
+    @CsvSource({"READ_COMMITTED,true", "READ_COMMITTED,false", "REPEATABLE_READ,true", "REPEATABLE_READ,false"})
+    void daXemSoCuThiKhongNopVuotVaKhongMatPhieu(Isolation mucCoLap, boolean benKiaCommit) throws Exception {
+        jdbc.update("update khoan_phai_thu set so_phai_thu = 80000 where id = ?", phaiThuId);
+        var t = new TransactionTemplate(giaoDich.getTransactionManager());
+        t.setIsolationLevel(mucCoLap.value());
+        List<Object> loi = new ArrayList<>();
+        try {
+            ThaoTacThu.chay(() -> t.executeWithoutResult(s -> {
+                assertThat(db.tim(KhoanPhaiThu.class, phaiThuId).getSoDaThu()).isEqualByComparingTo("0");
+                try {
+                    chayCungLuc(1, () -> giaoDich.execute(x -> {
+                        nopTienService.ghi(form("30.000"), "thuquy");
+                        if (!benKiaCommit) x.setRollbackOnly();
+                        return true;
+                    }));
+                } catch (Exception e) {
+                    throw new IllegalStateException(e);
+                }
+                nopTienService.ghi(form("60.000"), "thuquy");
+            }));
+        } catch (NghiepVuException | PessimisticLockingFailureException | PersistenceException e) { // H2 ở REPEATABLE_READ tự báo xung đột
+            loi.add(e);
+        }
+        assertThat(loi).hasSize(benKiaCommit ? 1 : 0);
+        BigDecimal dung = new BigDecimal(benKiaCommit ? 30000 : 60000);
+        assertThat(layPhaiThu(phaiThuId).getSoDaThu()).isEqualByComparingTo(dung);
+        assertThat(jdbc.queryForObject("select sum(so_tien) from lan_nop where trang_thai = 'HOP_LE'", BigDecimal.class)).isEqualByComparingTo(dung);
+    }
+
+    /** Mất phản hồi rồi gửi lại: cùng nội dung thì báo đã lưu, khác nội dung thì từ chối; tiền chỉ tính một lần. */
+    @Test
+    void guiLaiCungMaPhienNhungKhacSoTienThiTuChoi() {
+        NopTienForm f = form("100.000");
+        nopTienService.ghi(f, "thuquy");
+        assertThat(nopTienService.ghi(f, "thuquy").ghiTrung()).isTrue();
+        f.setSoTien("200.000");
+        assertThatThrownBy(() -> nopTienService.ghi(f, "thuquy")).isInstanceOf(XungDotMaPhienException.class);
+        assertThat(layPhaiThu(phaiThuId).getSoDaThu()).isEqualByComparingTo("100000");
+        assertThat(jdbc.queryForObject("select count(*) from lan_nop", Long.class)).isOne();
     }
 
     static <T> List<T> chayCungLuc(int soLuong, Callable<T> viec) throws Exception {

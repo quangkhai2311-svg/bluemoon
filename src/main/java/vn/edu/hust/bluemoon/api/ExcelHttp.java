@@ -3,6 +3,7 @@ package vn.edu.hust.bluemoon.api;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.BufferedOutputStream;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
@@ -27,7 +28,7 @@ public final class ExcelHttp {
             }
             response.setContentType(XuatExcel.KIEU_NOI_DUNG);
             response.setHeader(HttpHeaders.CONTENT_DISPOSITION,
-                    ContentDisposition.attachment().filename(ten).build().toString());
+                    ContentDisposition.attachment().filename(ten, StandardCharsets.UTF_8).build().toString());
             response.setContentLengthLong(Files.size(tam));
             Files.copy(tam, response.getOutputStream());
         } finally {

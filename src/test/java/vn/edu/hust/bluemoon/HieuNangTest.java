@@ -31,6 +31,7 @@ import vn.edu.hust.bluemoon.thuphi.service.CongNoService;
 import vn.edu.hust.bluemoon.thuphi.service.KhoanThuService;
 import vn.edu.hust.bluemoon.thuphi.service.ThongKeService;
 import vn.edu.hust.bluemoon.thuphi.truyvan.HoiThuPhi.LanNopCuaHo;
+import vn.edu.hust.bluemoon.thuphi.truyvan.HoiThuPhi.LichSuNop;
 import vn.edu.hust.bluemoon.thuphi.truyvan.HoiThuPhi.PhaiThuCuaHo;
 
 /**
@@ -120,6 +121,12 @@ class HieuNangTest {
             dbGateway.hoi(new LanNopCuaHo(hoId));
         });
         baoCao("Khoản phải thu, lịch sử nộp DTO của hộ", ms);
+    }
+
+    @Test
+    void NFR002_lichSuNop() {
+        long[] ms = do100Lan(i -> assertThat(dbGateway.hoi(new LichSuNop(200, i % 10 * 200L))).hasSize(200));
+        baoCao("Lịch sử nộp tiền, mỗi trang 200 phiếu", ms);
     }
 
     @Test

@@ -18,13 +18,6 @@ public interface TamTruTamVangRepository extends JpaRepository<TamTruTamVang, Lo
     @TraLoi(TamTruCuaHo.class)
     List<TamTruTamVang> findByHoIdOrderByTuNgayDescIdDesc(Long hoId);
 
-    @Query("""
-            select t from TamTruTamVang t where t.nhanKhau.id = :nhanKhauId
-            and t.ho.id = t.nhanKhau.ho.id and (t.ngayDung is null or t.ngayDung > :ngay)
-            order by t.tuNgay desc, t.id desc""")
-    @TraLoi(TamTruConHieuLuc.class)
-    List<TamTruTamVang> lichSuHieuLuc(Long nhanKhauId, LocalDate ngay);
-
     /**
      * Dừng mọi đợt còn hiệu lực của những người này tại hộ. Gọi lúc nào trong thao tác cũng được: không đặt clearAutomatically,
      * vì Hibernate sẽ quên các entity đang sửa và những thay đổi sau lệnh này mất mà không báo lỗi.
@@ -42,11 +35,11 @@ public interface TamTruTamVangRepository extends JpaRepository<TamTruTamVang, Lo
     @TraLoi(TamTruGiaoNhau.class)
     List<TamTruTamVang> giaoNhau(Long nhanKhauId, Long hoId, LocalDate tu, LocalDate den);
 
-    /** Các đợt tạm trú/tạm vắng đang hiệu lực và sắp hết hạn trong khoảng [tuNgay, denNgay]. */
+    /** Các đợt tạm trú/tạm vắng đang hiệu lực vào tuNgay (hôm nay) và hết hạn không muộn hơn denNgay. */
     @EntityGraph(attributePaths = {"nhanKhau", "ho", "ho.canHo"})
     @Query("""
             select t from TamTruTamVang t
-            where t.ngayDung is null and t.denNgay >= :tuNgay and t.denNgay <= :denNgay
+            where t.ngayDung is null and t.tuNgay <= :tuNgay and t.denNgay >= :tuNgay and t.denNgay <= :denNgay
             order by t.denNgay asc, t.id asc""")
     @TraLoi(TamTruSapHetHan.class)
     List<TamTruTamVang> sapHetHan(LocalDate tuNgay, LocalDate denNgay);

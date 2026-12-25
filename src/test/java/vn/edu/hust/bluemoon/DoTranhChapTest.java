@@ -13,6 +13,7 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
+import java.util.stream.IntStream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -28,9 +29,10 @@ import vn.edu.hust.bluemoon.thuphi.entity.LanNop;
 import vn.edu.hust.bluemoon.thuphi.service.KyThuService;
 import vn.edu.hust.bluemoon.thuphi.service.NopTienService;
 
-/** Chạy riêng với -Dtest=DoTranhChapTest -Ddo.tranhchap=true. Chỉ dùng H2 riêng, không dùng dữ liệu ứng dụng. */
+/** Chạy riêng với -Dtest=DoTranhChapTest -Ddo.tranhchap=true. Dùng H2 riêng, không dùng dữ liệu ứng dụng.
+ * Đo trên MySQL: thêm -Ddo.tranhchap.url=jdbc:mysql://... trỏ tới một CSDL trống. */
 @SpringBootTest(properties = {
-        "spring.datasource.url=jdbc:h2:mem:do-tranh-chap;MODE=MySQL;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1",
+        "spring.datasource.url=${do.tranhchap.url:jdbc:h2:mem:do-tranh-chap;MODE=MySQL;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1}",
         "bluemoon.redis.enabled=false"
 })
 @EnabledIfSystemProperty(named = "do.tranhchap", matches = "true")
@@ -71,14 +73,14 @@ class DoTranhChapTest {
                 """);
         int truoc = 0;
         for (int n : new int[]{1, 100, 500, 2000, 10000}) {
-            String lo = " from system_range(?,?) as s(x)";
-            sql.update("insert into can_ho(id,ma_can_ho,tang,dien_tich) select x,concat('T',x),1,70" + lo, truoc+1, n);
-            sql.update("""
+            var lo = IntStream.rangeClosed(truoc + 1, n).mapToObj(x -> new Object[]{x}).toList();
+            sql.batchUpdate("insert into can_ho(id,ma_can_ho,tang,dien_tich) select x,concat('T',x),1,70 from (select ? x) s", lo);
+            sql.batchUpdate("""
                     insert into ho(id,ma_ho,can_ho_id,can_ho_dang_o_id,nguoi_dai_dien,ngay_lap)
-                    select x,concat('H',x),x,x,'Test',CURRENT_DATE""" + lo, truoc+1, n);
-            sql.update("""
+                    select x,concat('H',x),x,x,'Test',CURRENT_DATE from (select ? x) s""", lo);
+            sql.batchUpdate("""
                     insert into khoan_phai_thu(id,ky_thu_id,ho_id,dien_tich,so_phai_thu,so_da_thu,trang_thai)
-                    select x,1,x,70,1000000000,0,'DA_LAP'""" + lo, truoc+1, n);
+                    select x,1,x,70,1000000000,0,'DA_LAP' from (select ? x) s""", lo);
             truoc = n;
             doChot(n);
         }
@@ -163,8 +165,8 @@ class DoTranhChapTest {
             for (var f : ds) f.get(60, TimeUnit.SECONDS);
             long dt = System.nanoTime() - t;
             Arrays.sort(tg);
-            if (vong >= 0) System.out.printf(Locale.ROOT, "NOP v=%d hot=%d loi=%d ops=%.0f p95=%.3f%n",
-                    vong, nong, loi.daNem, tg.length * 1e9 / dt, tg[tg.length * 95 / 100 - 1] / 1e6);
+            if (vong >= 0) System.out.printf(Locale.ROOT, "NOP v=%d hot=%d loi=%d ops=%.0f p50=%.3f p95=%.3f p99=%.3f%n",
+                    vong, nong, loi.daNem, tg.length * 1e9 / dt, tg[tg.length / 2] / 1e6, tg[tg.length * 95 / 100 - 1] / 1e6, tg[tg.length * 99 / 100 - 1] / 1e6);
             return tg.length;
         }
     }

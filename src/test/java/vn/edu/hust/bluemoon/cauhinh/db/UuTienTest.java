@@ -65,7 +65,7 @@ class UuTienTest {
         verify(dieuTiet, times(nong ? 2 : 1)).xepTheoId(eq(nhom), eq(uuTien), tuLuc.capture());
         assertThat(tuLuc.getAllValues()).containsOnly(tuLuc.getValue());
         verify(dieuTiet, never()).xepHang(any(), anyInt(), anyLong());
-        verify(dieuTiet).biHuy(nhom, List.of("khoan_phai_thu", "lan_nop"));
+        verify(dieuTiet).biHuy(nhom, List.of("khoan_phai_thu", "lan_nop"), false);
     }
 
     @Test

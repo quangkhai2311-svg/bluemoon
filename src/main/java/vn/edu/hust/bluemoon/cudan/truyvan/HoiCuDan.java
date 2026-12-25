@@ -7,6 +7,7 @@ import java.util.Locale;
 import java.util.Optional;
 import org.springframework.data.domain.Pageable;
 import vn.edu.hust.bluemoon.cauhinh.db.CauHoi;
+import vn.edu.hust.bluemoon.cauhinh.db.KhongCanHoiLai;
 import vn.edu.hust.bluemoon.cauhinh.db.Lenh;
 import vn.edu.hust.bluemoon.chung.Chuoi;
 import vn.edu.hust.bluemoon.cudan.dto.CanHoDto;
@@ -67,13 +68,6 @@ public final class HoiCuDan {
         }
     }
 
-    /** Như {@link HoChua}, trả về cả entity. */
-    public record HoKhopTuKhoa(String tuKhoa) implements CauHoi<List<Ho>> {
-        public HoKhopTuKhoa {
-            tuKhoa = Chuoi.mauChua(tuKhoa);
-        }
-    }
-
     /** Lô kế tiếp sau {@code sauId}, theo đúng điều kiện lọc của danh sách hộ. */
     public record LoHoDeXuat(Long sauId, String mau, boolean chiMaHo, Pageable trang) implements CauHoi<List<HoXuatDto>> {
         public static LoHoDeXuat dungMa(Long sauId, String ma, Pageable trang) {
@@ -93,8 +87,8 @@ public final class HoiCuDan {
         }
     }
 
-    /** Lô hộ đang hoạt động, giữ nguyên tới khi commit để không hộ nào bị đóng giữa chừng. Chỉ dùng khi lập kỳ. */
-    public record LoHoDangOGiuLai(Long sauId, Pageable trang) implements CauHoi<List<Ho>> {}
+    /** Lô hộ đang ở kèm căn hộ, theo id. Dùng khi lập kỳ. */
+    public record LoHoDangO(Long sauId, Pageable trang) implements CauHoi<List<Ho>> {}
 
     // ---- Nhân khẩu ----
     public record MaNhanKhauDaCo(String ma) implements CauHoi<Boolean> {}
@@ -111,6 +105,7 @@ public final class HoiCuDan {
     public record HoSoNhanKhauCuaHo(Long hoId, TrangThaiCuTru trangThai) implements CauHoi<List<NhanKhau>> {}
     public record SoNhanKhau(TrangThaiCuTru trangThai) implements CauHoi<Long> {}
     /** Mã những người đang mang số CCCD này, trừ người có ID {@code tru} (có thể null). */
+    @KhongCanHoiLai("UNIQUE uk_nhan_khau_cccd chặn hai người cùng số; hỏi trước chỉ để nêu tên người đang giữ số")
     public record MaTheoCccd(String soCccd, Long tru) implements CauHoi<List<String>> {}
 
     /** Tiêu chí trống thì bỏ qua. {@code loaiLoc} null nghĩa là mọi loại cư trú. */
@@ -136,10 +131,10 @@ public final class HoiCuDan {
     // ---- Biến động ----
     public record LichSuBienDong(Long hoId) implements CauHoi<List<BienDong>> {}
     public record BienDongGanNhat(Long nhanKhauId) implements CauHoi<Optional<BienDong>> {}
+    public record BienDongDauTien(Long nhanKhauId) implements CauHoi<Optional<BienDong>> {}
 
     // ---- Tạm trú, tạm vắng ----
     public record TamTruCuaHo(Long hoId) implements CauHoi<List<TamTruTamVang>> {}
-    public record TamTruConHieuLuc(Long nhanKhauId, LocalDate ngay) implements CauHoi<List<TamTruTamVang>> {}
     /** Các đợt của người này tại hộ giao với khoảng [tu, den]. */
     public record TamTruGiaoNhau(Long nhanKhauId, Long hoId, LocalDate tu, LocalDate den) implements CauHoi<List<TamTruTamVang>> {}
     public record TamTruSapHetHan(LocalDate tuNgay, LocalDate denNgay) implements CauHoi<List<TamTruTamVang>> {}

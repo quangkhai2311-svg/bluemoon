@@ -6,7 +6,7 @@ import vn.edu.hust.bluemoon.chung.KhoaCung;
 import vn.edu.hust.bluemoon.chung.NghiepVuException;
 import vn.edu.hust.bluemoon.chung.SoTien;
 import vn.edu.hust.bluemoon.chung.TenGoi;
-import vn.edu.hust.bluemoon.chung.ThucThe;
+import vn.edu.hust.bluemoon.chung.CoPhienBan;
 import vn.edu.hust.bluemoon.cudan.entity.Ho;
 
 /**
@@ -21,7 +21,7 @@ import vn.edu.hust.bluemoon.cudan.entity.Ho;
                 @Index(name = "ix_phai_thu_ho", columnList = "ho_id"),
                 @Index(name = "ix_phai_thu_ky_tt", columnList = "ky_thu_id, trang_thai, so_da_thu, so_phai_thu")
         })
-public class KhoanPhaiThu implements ThucThe {
+public class KhoanPhaiThu implements CoPhienBan {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -34,7 +34,7 @@ public class KhoanPhaiThu implements ThucThe {
     private KyThu kyThu;
 
     @ManyToOne(optional = false, fetch = FetchType.LAZY)
-    @JoinColumn(name = "ho_id", nullable = false)
+    @JoinColumn(name = "ho_id", nullable = false, updatable = false)
     private Ho ho;
 
     @Column(name = "dien_tich", precision = 8, scale = 2)
@@ -60,6 +60,10 @@ public class KhoanPhaiThu implements ThucThe {
 
     @Column(name = "ly_do_dieu_chinh", length = 255)
     private String lyDoDieuChinh;
+
+    @Version
+    @Column(name = "phien_ban", nullable = false, columnDefinition = "bigint default 0")
+    private Long phienBan = 0L;
 
     protected KhoanPhaiThu() {
     }
@@ -162,4 +166,7 @@ public class KhoanPhaiThu implements ThucThe {
         }
         this.soDaThu = moi;
     }
+
+    @Override
+    public Long getPhienBan() { return phienBan; }
 }

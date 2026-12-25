@@ -33,7 +33,7 @@ export default function LoginPage({ onSuccess }) {
       <div className="card login-box">
         <h1 style={{ marginTop: 0, fontSize: 22 }}>Đăng nhập BlueMoon</h1>
         <p style={{ color: '#64748b', fontSize: 13, marginTop: -6 }}>
-          Phần mềm quản lý và thu phí chung cư (Sprint 1 — REST API + React)
+          Phần mềm quản lý và thu phí chung cư
         </p>
         {error && <div className="alert error">{error}</div>}
         <form onSubmit={submit}>

@@ -10,7 +10,6 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.cache.Cache;
 import org.springframework.cache.CacheManager;
-import org.springframework.cache.caffeine.CaffeineCache;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.support.TransactionTemplate;
 import vn.edu.hust.bluemoon.cudan.service.CanHoService;
@@ -72,7 +71,8 @@ class CacheCaffeineTest {
         // Nếu giao dịch bị ROLLBACK giữa chừng -> AOP KHÔNG xóa cache trước commit!
         assertThatThrownBy(() -> txTemplate.executeWithoutResult(status -> {
             taiKhoanService.khoa(tk.id(), "admin");
-            assertThat(authCache.get("cache_user")).isNotNull();
+            assertThat(nativeL1(authCache).asMap()).as("chưa xóa trước commit").containsKey("cache_user");
+            assertThat(authCache.get("cache_user")).as("nhưng không ai lấy được, kể từ lúc bắt đầu ghi").isNull();
             throw new IllegalStateException("Giả lập lỗi gây rollback");
         })).isInstanceOf(IllegalStateException.class);
         assertThat(authCache.get("cache_user")).isNotNull();
@@ -99,7 +99,8 @@ class CacheCaffeineTest {
         // Rollback trong transaction -> AOP không xóa cache tổng quan
         assertThatThrownBy(() -> txTemplate.executeWithoutResult(status -> {
             canHoService.tao(CuDanTest.canHo("CH_RB", "70"));
-            assertThat(tqCache.get("mac-dinh")).isNotNull();
+            assertThat(nativeL1(tqCache).asMap()).as("chưa xóa trước commit").containsKey("mac-dinh");
+            assertThat(tqCache.get("mac-dinh")).as("nhưng không ai lấy được, kể từ lúc bắt đầu ghi").isNull();
             throw new IllegalStateException("Rollback");
         })).isInstanceOf(IllegalStateException.class);
         assertThat(tqCache.get("mac-dinh")).isNotNull();
@@ -118,17 +119,12 @@ class CacheCaffeineTest {
     void chongBaoCacheSingleFlightKhiNhieuLuongMissCungLuc() throws Exception {
         Cache tqCache = cacheManager.getCache(CacheTongQuan.TEN);
         tqCache.clear();
-        long missTruoc = nativeL1(tqCache).stats().missCount();
-        long hitTruoc = nativeL1(tqCache).stats().hitCount();
 
         var kq = GiaoDichNopTienTest.chayCungLuc(20, () -> tongQuanCache.lay());
         assertThat(kq).hasSize(20);
-        // Nhờ @Cacheable(sync = true), 20 luồng cùng miss chỉ có đúng 1 luồng xuống DB tải dữ liệu
-        if (tqCache instanceof CaffeineCache) {
-            assertThat(nativeL1(tqCache).stats().missCount() - missTruoc).isEqualTo(1L);
-        } else {
-            // Chế độ 2 tầng L1+L2: các luồng đến sau hit L1 bên trong khóa single-flight
-            assertThat(nativeL1(tqCache).stats().hitCount() - hitTruoc).isGreaterThanOrEqualTo(19L);
-        }
+        // Mỗi lượt xuống CSDL tạo ra một đối tượng mới, nên cùng một đối tượng nghĩa là đúng một luồng đã đi nạp.
+        var khac = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<Object, Boolean>());
+        khac.addAll(kq);
+        assertThat(khac).hasSize(1);
     }
 }

@@ -9,7 +9,7 @@ public record SuaKhoanThuForm(
         @NotBlank(message = "Chưa nhập tên khoản thu")
         @ToiDaTrim(entity = KhoanThu.class, field = "tenKhoanThu", tenHienThi = "Tên khoản thu") String tenKhoanThu,
         @ToiDaTrim(entity = KhoanThu.class, field = "ghiChu", tenHienThi = "Ghi chú") String ghiChu,
-        boolean ngungApDung) {
+        boolean ngungApDung, Long phienBan) {
     public SuaKhoanThuForm {
         tenKhoanThu = Chuoi.chuanHoa(tenKhoanThu);
         ghiChu = Chuoi.chuanHoa(ghiChu);

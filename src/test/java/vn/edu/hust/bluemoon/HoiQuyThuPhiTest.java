@@ -31,6 +31,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.MockMvc;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
+import vn.edu.hust.bluemoon.cauhinh.baomat.PhienHeThong;
 import vn.edu.hust.bluemoon.cauhinh.db.DbGateway;
 import vn.edu.hust.bluemoon.cauhinh.db.MoCong;
 import vn.edu.hust.bluemoon.chung.MaGiaoDich;
@@ -152,6 +153,31 @@ class HoiQuyThuPhiTest {
         assertThat(xn.get("maGiaoDich").asText()).isEqualTo(MaGiaoDich.nopTien(phieu));
     }
 
+    /** US-013 AC1: giấy xác nhận phải khớp với giao dịch đã lưu trong CSDL, đủ sáu mục cư dân cần đối chiếu. */
+    @Test
+    void US013_AC1_giayXacNhanDuMaHoKhoanTienNgayNguoiThu() throws Exception {
+        taoHo(2);
+        long ky = gui(taoPhi("7000"), ThuPhiTest.thang(12, 2026), 201).get("kyThu").get("id").asLong();
+        var f = new NopTienForm();
+        f.setKhoanPhaiThuId(gui("/ky-thu/" + ky, null, 200).get("dsPhaiThu").get(1).get("id").asLong());
+        f.setMaPhien("phien-us013");
+        f.setSoTien("123.000");
+        long phieu = gui("/nop-tien", f, 201).get("lanNop").get("id").asLong();
+        var luu = jdbc.queryForMap("select so_tien, nguoi_thu, thoi_diem from lan_nop where id = ?", phieu);
+        var xn = gui("/xac-nhan/nop-tien/" + phieu, null, 200);
+        assertThat(xn.get("maGiaoDich").asText()).isEqualTo(MaGiaoDich.nopTien(phieu));
+        assertThat(xn.get("maHo").asText()).isEqualTo("H0002");
+        assertThat(xn.get("noiDung").asText()).contains(
+                jdbc.queryForObject("select ten_khoan_thu from khoan_thu", String.class), "12/2026");
+        assertThat(xn.get("soTien").decimalValue()).isEqualByComparingTo("123000")
+                .isEqualByComparingTo((java.math.BigDecimal) luu.get("so_tien"));
+        var luc = java.time.LocalDateTime.parse(xn.get("thoiDiem").asText());
+        assertThat(luc.toLocalDate()).isEqualTo(LocalDate.now());
+        assertThat(luc).isEqualTo(((java.sql.Timestamp) luu.get("thoi_diem")).toLocalDateTime());
+        assertThat(xn.get("nguoiThu").asText()).isNotBlank().isEqualTo(jdbc.queryForObject(
+                "select ho_ten from tai_khoan where ten_dang_nhap = ?", String.class, luu.get("nguoi_thu")));
+    }
+
     @Test
     void thongBaoPhiDocDuocTongVuotTranTungKhoan() throws Exception {
         taoHo(1);
@@ -164,7 +190,7 @@ class HoiQuyThuPhiTest {
         var tb = gui("/thong-bao-phi/ho/1?thang=12&nam=2026", null, 200);
         assertThat(tb.get("tongConThieu").asLong()).isEqualTo(1_199_998_800_000_000L);
         assertThat(tb.get("tongConThieuBangChu").asText()).isEqualTo(
-                "Một triệu tỷ một trăm chín mươi chín nghìn tỷ chín trăm chín mươi tám tỷ tám trăm triệu đồng");
+                "Một triệu một trăm chín mươi chín nghìn chín trăm chín mươi tám tỷ tám trăm triệu đồng");
     }
 
     @Test
@@ -240,12 +266,12 @@ class HoiQuyThuPhiTest {
         taoCongNoNhieuLo();
         var soLan = new AtomicInteger();
         // Repo chỉ nhận lời gọi trong phạm vi DbGateway, kể cả lời gọi để đặt giả lập.
-        MoCong.doc(dbGateway, KhoanPhaiThu.class, () -> doAnswer(inv -> {
+        PhienHeThong.chay("khoan_phai_thu:r", () -> MoCong.doc(dbGateway, KhoanPhaiThu.class, () -> doAnswer(inv -> {
             if (soLan.incrementAndGet() == 2) {
                 throw new CannotAcquireLockException("giả lập", new SQLException("deadlock", "40001", 1213));
             }
             return mockingDetails(inv.getMock()).getMockCreationSettings().getDefaultAnswer().answer(inv);
-        }).when(phaiThu).loConThieu(anyInt(), anyInt(), any(), any(), any(), any(), any()));
+        }).when(phaiThu).loConThieu(anyInt(), anyInt(), any(), any(), any(), any(), any())));
 
         var loi = gui("/cong-no/xuat?thang=12&nam=2026", null, 409);
         assertThat(loi.get("thongBao").asText()).isNotBlank();

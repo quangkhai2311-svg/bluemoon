@@ -155,7 +155,7 @@ class CongNoThongKeTest {
             df.setNgayBatDau(HOM_NAY.minusDays(1).toString());
             df.setNgayKetThuc(HOM_NAY.plusDays(10).toString());
             DotDongGop dot = khoanThuService.moDot(qkh.getId(), df, "canbothu");
-            Ho h003 = hoService.timKiem("H003").getFirst();
+            Ho h003 = hoService.danhSach().stream().filter(x -> x.getMaHo().equals("H003")).findFirst().orElseThrow();
             dongGopService.ghi(DongGopTest.dongGop(dot, h003, "150.000"), "thuquy");
 
             ThongKeService.KetQuaThongKe kq = thongKeService.thongKe(HN, HN);

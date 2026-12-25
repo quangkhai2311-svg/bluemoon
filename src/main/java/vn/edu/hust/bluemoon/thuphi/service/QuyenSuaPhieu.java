@@ -18,6 +18,8 @@ import vn.edu.hust.bluemoon.thuphi.entity.TrangThaiGiaoDich;
 /** Ai được hủy, điều chỉnh phiếu nào, dùng chung cho luật khi bấm và cho nút trên màn hình. */
 @Component
 class QuyenSuaPhieu {
+    private static final String KY_DA_CHOT = "Kỳ thu này đã chốt sổ, không thể hủy/điều chỉnh phiếu thu";
+
     private final BoKiemTraQuyen quyen;
     private final Clock clock;
     private final TaiKhoanCacheService taiKhoanCache;
@@ -33,10 +35,16 @@ class QuyenSuaPhieu {
                 .map(TaiKhoanCacheService.ThongTinXacThuc::hoTen).orElse(tenDangNhap);
     }
 
-    private String lyDoChan(boolean kyDaChot, boolean daHuy, String nguoiLap, LocalDateTime lucLap, String nguoiSua) {
-        if (kyDaChot) return "Kỳ thu này đã chốt sổ, không thể hủy/điều chỉnh phiếu thu";
+    /** Hộ đã đóng nghĩa là đã hết nợ; sửa số tiền có thể làm hộ nợ lại, nên chỉ Quản trị viên được làm. Null khi được phép. */
+    String lyDoHoDaDong(boolean hoDaDong) {
+        return hoDaDong && !quyen.laQuanTri() ? "Hộ này đã đóng, chỉ Quản trị viên mới được sửa số tiền của hộ" : null;
+    }
+
+    /** Xét sau khi biết kỳ chưa chốt; đóng góp tự nguyện không thuộc kỳ nào. */
+    private String lyDoChan(boolean hoDaDong, boolean daHuy, String nguoiLap, LocalDateTime lucLap, String nguoiSua) {
         if (daHuy) return "Phiếu này đã được hủy trước đó, không thể hủy/điều chỉnh";
         if (quyen.laQuanTri()) return null;
+        if (hoDaDong) return lyDoHoDaDong(true);
         if (!Objects.equals(nguoiLap, nguoiSua))
             return "Chỉ người lập phiếu hoặc Quản trị viên mới được hủy/điều chỉnh phiếu này";
         if (lucLap != null && !lucLap.toLocalDate().equals(LocalDate.now(clock)))
@@ -46,7 +54,9 @@ class QuyenSuaPhieu {
 
     /** Null khi được sửa. */
     String lyDoChan(LanNop lan, String nguoiSua) {
-        return lyDoChan(lan.getKhoanPhaiThu().getKyThu().isDaChot(), lan.isDaHuy(), lan.getNguoiThu(), lan.getThoiDiem(), nguoiSua);
+        KhoanPhaiThu p = lan.getKhoanPhaiThu();
+        return p.getKyThu().isDaChot() ? KY_DA_CHOT
+                : lyDoChan(p.getHo().daDong(), lan.isDaHuy(), lan.getNguoiThu(), lan.getThoiDiem(), nguoiSua);
     }
 
     String lyDoChan(DongGop d, String nguoiSua) {
@@ -56,8 +66,9 @@ class QuyenSuaPhieu {
     LanNopDto voiQuyen(LanNopDto d) {
         boolean duQuyen = quyen.choPhep(BangEntity.tenBang(LanNop.class) + ":w",
                 BangEntity.tenBang(KhoanPhaiThu.class) + ":w");
-        return d.voiQuyenSuaHuy(duQuyen ? lyDoChan(d.kyDaChot(), TrangThaiGiaoDich.DA_HUY.name().equals(d.trangThai()),
-                d.nguoiThu(), d.thoiDiem(), quyen.tenNguoiDungHienTai()) : "Không có quyền sửa phiếu thu");
+        if (!duQuyen) return d.voiQuyenSuaHuy("Không có quyền sửa phiếu thu");
+        return d.voiQuyenSuaHuy(d.kyDaChot() ? KY_DA_CHOT : lyDoChan(d.hoDaDong(),
+                TrangThaiGiaoDich.DA_HUY.name().equals(d.trangThai()), d.nguoiThu(), d.thoiDiem(), quyen.tenNguoiDungHienTai()));
     }
 
     DongGopDto voiQuyen(DongGopDto d) {

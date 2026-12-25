@@ -18,6 +18,8 @@ import org.springframework.core.annotation.AnnotatedElementUtils;
 import org.springframework.core.type.filter.RegexPatternTypeFilter;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.Repository;
 import org.springframework.stereotype.Component;
 import org.springframework.util.ClassUtils;
@@ -64,13 +66,28 @@ class DanhBaTruyVan {
         phaiCoNguoiTraLoi(theoCauHoi.keySet(), moiCauHoi());
     }
 
+    private static final Pattern NAP_KEM = Pattern.compile("(?i)\\bfetch\\b");
+
     static void them(Map<Class<?>, CachTraLoi> so, Object kho, Class<?> loaiKho, Class<? extends ThucThe> bang, boolean jdbc) {
         for (Method ham : loaiKho.getMethods()) {
             TraLoi traLoi = ham.getAnnotation(TraLoi.class);
             if (traLoi == null || ham.isBridge()) continue;
+            chiKhoaBangChinh(traLoi.value(), ham);
             boolean ghi = jdbc || BaoVeTruyCapDbAspect.phanTichLaGhi(ham);
             CachTraLoi cu = so.put(traLoi.value(), new CachTraLoi(kho, ham, bang, ghi, khop(traLoi.value(), ham, ghi)));
             if (cu != null) throw loi(traLoi.value(), "có hai nơi trả lời: " + cu.ham() + " và " + ham);
+        }
+    }
+
+    /**
+     * Câu khóa mà nạp kèm bảng khác thì trên MySQL chỉ bảng chính bị khóa ("for share of h1_0"), nhưng Hibernate vẫn ghi nhận dòng nạp kèm
+     * là đã khóa, nên không gì phía sau phát hiện được. H2 khóa cả hai nên test trên H2 cũng không thấy.
+     */
+    private static void chiKhoaBangChinh(Class<?> cauHoi, Method ham) {
+        if (!ham.isAnnotationPresent(Lock.class)) return;
+        Query q = ham.getAnnotation(Query.class);
+        if (ham.isAnnotationPresent(EntityGraph.class) || q != null && NAP_KEM.matcher(q.value()).find()) {
+            throw loi(cauHoi, "vừa khóa vừa nạp kèm bảng khác ở " + ham + ", hãy tách thành hai câu, mỗi câu khóa một bảng");
         }
     }
 

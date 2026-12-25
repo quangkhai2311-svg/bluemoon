@@ -1,6 +1,6 @@
 # Hàm của module cudan: căn hộ, hộ, nhân khẩu, tạm trú
 
-Luật chung: mỗi căn hộ một hộ đang hoạt động. Hộ có nhân khẩu thì chủ hộ là một người đang ở trong hộ. Hộ đã đóng thì không ai còn ở, không nợ, không sửa được nữa.
+Luật chung: mỗi căn hộ một hộ đang hoạt động. Hộ có nhân khẩu thì chủ hộ là một người đang ở trong hộ. Trong hộ, đúng một mình chủ hộ có quan hệ là "Chủ hộ": hộ chưa có chủ hộ mà có người khai như vậy thì người đó thành chủ hộ, hộ đã có thì từ chối. Hộ đã đóng thì không ai còn ở, không nợ, không sửa được nữa.
 Việc nào dựa vào hộ (thêm người, ghi tạm trú) thì `canDua` hộ. Việc nào đổi hộ hoặc chủ hộ thì `canSua` hộ ngay từ đầu, cùng mọi người đang ở.
 
 ## Entity
@@ -15,7 +15,7 @@ Việc nào dựa vào hộ (thêm người, ghi tạm trú) thì `canDua` hộ.
 - `void doiChuHo(NhanKhau chuHoMoi)`: đổi cả tên người đại diện. Quan hệ của từng người phải tự đặt lại.
 - `void boChuHo()`: chỉ khi người cuối cùng rời đi.
 - `void dong(LocalDate ngay)`: đóng hộ, bỏ chủ hộ, trả căn hộ. Chỉ sửa dòng hộ. Phải tự chuyển hết người đi trước.
-- `String lyDoDaDong()`: null khi đang hoạt động; dùng trong `@Luat`.
+- `boolean daDong()`, `String lyDoDaDong()`: hộ đã đóng; câu báo là null khi đang hoạt động, dùng trong `@Luat`.
 - `void capNhat(String nguoiDaiDien, String soDienThoai)`: sửa thông tin liên hệ; 400 nếu hộ đã đóng, hoặc đổi tên người đại diện khi hộ có chủ hộ.
 
 ### `cudan.entity.NhanKhau`
@@ -60,12 +60,12 @@ Một con số (`Long`):
 - `SoCanHo()`, `SoHoDangO()`, `SoNhanKhau(TrangThaiCuTru trangThai)`: đếm toàn khu.
 
 Entity để xem:
-- `MoiCanHo()`, `MoiHo()`, `HoKhopTuKhoa(String tuKhoa)`: `List<CanHo>`, `List<Ho>`; không phân trang.
+- `MoiCanHo()`, `MoiHo()`: `List<CanHo>`, `List<Ho>`; không phân trang.
 - `HoSoNhanKhauCuaHo(Long hoId, TrangThaiCuTru trangThai)`: `List<NhanKhau>`, xếp theo mã.
-- `LoHoDangOGiuLai(Long sauId, Pageable trang)`: `List<Ho>`, giữ các hộ tới khi commit. Chỉ dùng khi lập kỳ.
+- `LoHoDangO(Long sauId, Pageable trang)`: `List<Ho>` kèm căn hộ, theo id. Đọc hết các lô rồi mới ghi.
 - `LichSuBienDong(Long hoId)`: `List<BienDong>`.
-- `BienDongGanNhat(Long nhanKhauId)`: `Optional<BienDong>`.
-- `TamTruCuaHo(Long hoId)`, `TamTruConHieuLuc(Long nhanKhauId, LocalDate ngay)`, `TamTruSapHetHan(LocalDate tuNgay, LocalDate denNgay)`: `List<TamTruTamVang>`.
+- `BienDongGanNhat(Long nhanKhauId)`, `BienDongDauTien(Long nhanKhauId)`: `Optional<BienDong>`.
+- `TamTruCuaHo(Long hoId)`, `TamTruSapHetHan(LocalDate tuNgay, LocalDate denNgay)`: `List<TamTruTamVang>`.
 - `TamTruGiaoNhau(Long nhanKhauId, Long hoId, LocalDate tu, LocalDate den)`: các đợt trùng khoảng ngày này.
 
 DTO để hiển thị, có phân trang:
@@ -75,7 +75,7 @@ DTO để hiển thị, có phân trang:
 - `TraCuuNhanKhau(TrangThaiCuTru trangThai, String maHo, String maCanHo, String hoTen, LocalDate homNay, String loaiLoc, Pageable trang)`, `TraCuuNhanKhauSauId(TrangThaiCuTru trangThai, String maHo, String maCanHo, String hoTen, LocalDate homNay, String loaiLoc, Long sauId, Pageable trang)`: `List<TraCuuNhanKhauDto>`; tiêu chí trống thì bỏ qua.
 - `SoHoTheoTungDienTich()`: `List<SoHoTheoDienTich>`, để tính thử tiền kỳ thu.
 - `CanThieuDienTich(Pageable trang)`: `List<String>`, mã căn đang có người ở mà chưa có diện tích.
-- `MaTheoCccd(String soCccd, Long tru)`: `List<String>`, mã những người mang số này, trừ người có ID `tru`.
+- `MaTheoCccd(String soCccd, Long tru)`: `List<String>`, mã những người mang số này, trừ người có ID `tru`. CSDL cũng có UNIQUE.
 
 Lệnh hàng loạt:
 - `DungTamTru(Collection<Long> nhanKhauIds, Long hoId, LocalDate ngay)`: dừng mọi đợt còn hiệu lực của những người này tại hộ, trả số đợt. Danh sách rỗng thì không làm gì. Phải đang giữ những người đó.
@@ -94,8 +94,8 @@ Lệnh hàng loạt:
 - `Ho nhap(Long hoId, NhapHoForm f, String nguoiGhi)`: mọi người của hộ này sang hộ `hoDichId` rồi đóng hộ này; trả hộ nhận.
 
 ### `cudan.service.NhanKhauService`
-- `NhanKhau them(Long hoId, NhanKhauForm f, String nguoiGhi)`, `NhanKhau sua(Long hoId, Long nhanKhauId, NhanKhauForm f)`: thêm, sửa người trong hộ.
-- `NhanKhau chuyenDen(Long hoId, NhanKhauForm f, String nguoiGhi)`: người mới, hoặc người đã chuyển đi quay lại (cùng mã).
+- `NhanKhau them(Long hoId, NhanKhauForm f, String nguoiGhi)`, `NhanKhau sua(Long hoId, Long nhanKhauId, NhanKhauForm f)`: thêm, sửa người trong hộ. Ngày sinh không được sau biến động đầu tiên đã ghi.
+- `NhanKhau chuyenDen(Long hoId, NhanKhauForm f, String nguoiGhi)`: người mới, hoặc người đã chuyển đi quay lại (cùng mã). Ngày chuyển đến phải từ ngày lập hộ.
 - `NhanKhau chuyenDi(Long hoId, Long nhanKhauId, ChuyenDiForm f, String nguoiGhi)`: chủ hộ chỉ đi được khi là người cuối cùng.
 
 ### `cudan.service.CanHoService`
@@ -104,14 +104,14 @@ Lệnh hàng loạt:
 ### `cudan.service.TamTruService`
 - `TamTruTamVang ghi(Long hoId, TamTruForm f, String nguoiGhi)`: từ chối nếu trùng thời gian.
 - `TamTruTamVang ketThuc(Long hoId, Long id, DungTamTruForm f)`: dừng sớm một đợt.
-- `String trangThai(Long nhanKhauId, LocalDate ngay)`: chữ để hiển thị, ví dụ "Thường trú".
+- `Map<Long, String> cuTruHomNay(Long hoId)`, `Map<Long, String> cuTru(Long hoId, LocalDate ngay)`: chữ để hiển thị theo id nhân khẩu, ví dụ "Tạm trú đến 31/05/2027". Không có mặt là thường trú.
 
 ### `cudan.service.SoBienDong`
-- `void ghi(NhanKhau nk, Ho ho, LoaiBienDong loai, LocalDate ngay, String diaDiem, String nguoiGhi)`: thêm một dòng lịch sử. `diaDiem` là nơi đi hoặc nơi đến, tối đa 255 ký tự. Phải đang giữ cả người và hộ.
-- `void chuyenHo(NhanKhau nk, Ho moi, String quanHe, LocalDate ngay, String noiDen, String noiTu, String nguoiGhi)`: đổi hộ cho một người và ghi cả hai dòng lịch sử. Phải đang giữ người và hai hộ.
+- `void ghi(NhanKhau nk, LoaiBienDong loai, LocalDate ngay, String diaDiem, String nguoiGhi)`: thêm một dòng lịch sử vào hộ mà người đó đang thuộc về, nên đổi hộ trước rồi mới ghi dòng đến. `diaDiem` là nơi đi hoặc nơi đến, tối đa 255 ký tự. Phải đang giữ cả người và hộ.
+- `void tachSang(NhanKhau nk, Ho moi, String quanHe, LocalDate ngay, String nguoiGhi)`, `void nhapVao(NhanKhau nk, Ho moi, String quanHe, LocalDate ngay, String nguoiGhi)`: đổi hộ cho một người và ghi cả hai dòng lịch sử. Phải đang giữ người và hai hộ.
 
 ### `cudan.service.LuatCuDan`
-Mỗi thao tác một record luật, gắn bằng `@TheoLuat`. Thao tác mới thì thêm một record vào đây. Thao tác trên một hộ thì cài `TrenHo` (cần `DaLay d`, `Long hoId`): có sẵn luật "hộ đang hoạt động", `ho()` và `nguoi()`.
+Mỗi thao tác một record luật, gắn bằng `@TheoLuat`. Thao tác mới thì thêm một record vào đây. Thao tác trên một hộ thì cài `TrenHo` (cần `DaLay d`, `Long hoId`): có sẵn luật "hộ đang hoạt động", `ho()` và `nguoi()`. Thao tác ghi hồ sơ một người thì cài `GhiMotNguoi`, thao tác nhận danh sách `QuanHeForm` thì cài `KhaiQuanHe`: có sẵn luật một hộ một chủ hộ và không khai trùng người.
 - `static String truocBienDongGanNhat(DbGateway db, String ngayNhap, Stream<NhanKhau> nguoi)`: câu báo nếu ngày này trước biến động gần nhất của ai đó. Mọi thao tác ghi `BienDong` đều cần luật này.
 - `static String cccdDaCo(DbGateway db, String soCccd, Long tru)`: câu báo nếu người khác đã mang số này.
 

@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { apiDownload, apiFetch, formatTien } from '../api.js';
 import TinhHinhThu from './TinhHinhThu.jsx';
 
@@ -9,7 +9,7 @@ function formatLocalDate(d) {
   return `${y}-${m}-${day}`;
 }
 
-export default function ThongKePage({ coQuyenTinhHinh, liveTick }) {
+export default function ThongKePage({ coQuyenXuat, coQuyenTinhHinh, liveTick }) {
   const now = new Date();
   const dauThang = formatLocalDate(new Date(now.getFullYear(), now.getMonth(), 1));
   const homNay = formatLocalDate(now);
@@ -20,10 +20,14 @@ export default function ThongKePage({ coQuyenTinhHinh, liveTick }) {
   const [err, setErr] = useState('');
   const [range, setRange] = useState({ tu, den });
   const query = new URLSearchParams(range).toString();
+  const lastRange = useRef(null);
 
   useEffect(() => {
     const ctrl = new AbortController();
-    setErr('');
+    if (lastRange.current !== range) {
+      lastRange.current = range;
+      setErr('');
+    }
     apiFetch(`/api/thong-ke?${query}`, { signal: ctrl.signal })
       .then(kq => { if (!ctrl.signal.aborted) setData(kq); })
       .catch(e => { if (!ctrl.signal.aborted) setErr(e.message); });
@@ -43,7 +47,7 @@ export default function ThongKePage({ coQuyenTinhHinh, liveTick }) {
     <div>
       <div className="page-header">
         <h1>Thống kê thực thu (US-015)</h1>
-        <button onClick={xuat}>Xuất Excel (.xlsx)</button>
+        {coQuyenXuat && <button onClick={xuat}>Xuất Excel (.xlsx)</button>}
       </div>
 
       {err && <div className="alert error">{err}</div>}

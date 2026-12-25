@@ -50,7 +50,12 @@ public class AuthApiController {
                 "tongQuan", tongQuanCache.lay()));
     }
 
-    public record DangNhapRequest(String tenDangNhap, String matKhau) {}
+    public record DangNhapRequest(String tenDangNhap, String matKhau) {
+        @Override
+        public String toString() {
+            return "DangNhapRequest[" + tenDangNhap + "]";
+        }
+    }
 
     public record DangNhapResponse(String token, NguoiDungDto nguoiDung) {}
 

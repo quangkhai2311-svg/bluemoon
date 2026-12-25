@@ -7,8 +7,9 @@ RUN mvn package -DskipTests -B
 
 FROM eclipse-temurin:21-jre-alpine
 WORKDIR /app
+RUN apk add --no-cache tzdata && addgroup -S bluemoon && adduser -S bluemoon -G bluemoon
+ENV TZ=Asia/Ho_Chi_Minh
 COPY --from=build /app/target/bluemoon-*.jar app.jar
-RUN addgroup -S bluemoon && adduser -S bluemoon -G bluemoon
 USER bluemoon
 EXPOSE 8080
-ENTRYPOINT ["java", "-XX:MaxRAMPercentage=75.0", "-jar", "app.jar"]
+ENTRYPOINT ["java", "-Duser.timezone=Asia/Ho_Chi_Minh", "-XX:MaxRAMPercentage=75.0", "-jar", "app.jar"]

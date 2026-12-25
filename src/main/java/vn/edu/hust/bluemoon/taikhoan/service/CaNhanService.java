@@ -24,10 +24,12 @@ public class CaNhanService {
 
     private final DbGateway db;
     private final PasswordEncoder encoder;
+    private final NhatKyKiemToanService nhatKy;
 
-    CaNhanService(DbGateway db, PasswordEncoder encoder) {
+    CaNhanService(DbGateway db, PasswordEncoder encoder, NhatKyKiemToanService nhatKy) {
         this.db = db;
         this.encoder = encoder;
+        this.nhatKy = nhatKy;
     }
 
     @Transactional(readOnly = true)
@@ -43,7 +45,9 @@ public class CaNhanService {
     @BangGhiBoSung(TaiKhoan.class)
     @TheoLuat(LuatTaiKhoan.DoiMatKhau.class)
     public void doiMatKhau(String tenDangNhap, @Valid DoiMatKhauForm f) {
-        layCuaMinh(tenDangNhap).doiMatKhau(encoder.encode(f.getMatKhauMoi()));
+        TaiKhoan tk = layCuaMinh(tenDangNhap);
+        tk.doiMatKhau(encoder.encode(f.getMatKhauMoi()));
+        nhatKy.ghi("DOI_MAT_KHAU", tk.getTenDangNhap(), "Người dùng tự đổi mật khẩu");
     }
 
     /** AC3: sửa họ tên, số điện thoại của chính mình. */

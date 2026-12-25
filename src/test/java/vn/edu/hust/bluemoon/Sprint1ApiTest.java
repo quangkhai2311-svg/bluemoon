@@ -115,6 +115,15 @@ class Sprint1ApiTest {
                 .andExpect(status().isOk());
         mvc.perform(get("/api/can-ho").header("Authorization", "Bearer " + xemToken))
                 .andExpect(status().isUnauthorized());
+
+        // US-017 AC4: đúng mật khẩu cũng không đăng nhập được nữa; mở khóa thì vào lại được
+        String dung = "{\"tenDangNhap\":\"xem_api\",\"matKhau\":\"matkhau123\"}";
+        mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON).content(dung))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.token").doesNotExist());
+        mvc.perform(post("/api/tai-khoan/{id}/mo-khoa", xemId).header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isOk());
+        login("xem_api", "matkhau123");
     }
 
     @Test

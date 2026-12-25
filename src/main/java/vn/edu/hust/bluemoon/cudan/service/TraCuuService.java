@@ -39,37 +39,36 @@ public class TraCuuService {
 
     /** AC1: hiện đúng các nhân khẩu khớp mọi tiêu chí đã nhập (có phân trang). AC3: không ai khớp thì rỗng. */
     public List<TraCuuNhanKhauDto> traCuu(String maHo, String maCanHo, String hoTen, LoaiCuTru loai, int page, int size) {
-        return tim(maHo, maCanHo, hoTen, loai, page, size, false, null);
-    }
-
-    public List<TraCuuNhanKhauDto> traCuuKeyset(String maHo, String maCanHo, String hoTen, LoaiCuTru loai,
-                                                Long sauId, int size) {
-        return tim(maHo, maCanHo, hoTen, loai, 0, size, true, sauId);
+        return theoQuyen(db.hoi(new TraCuuNhanKhau(trangThai(loai), maHo, maCanHo, hoTen, LocalDate.now(clock), loaiLoc(loai),
+                PhanTrang.tao(page, size))));
     }
 
     /** Duyệt hết theo lô trong một snapshot, để tệp xuất không lẫn dữ liệu trước và sau khi có người sửa. */
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public <E extends Exception> void duyet(String maHo, String maCanHo, String hoTen, LoaiCuTru loai,
                                             NhanDong<TraCuuNhanKhauDto, E> nhanDong) throws E {
+        LocalDate homNay = LocalDate.now(clock);
         Long sauId = null;
         while (true) {
-            var lo = traCuuKeyset(maHo, maCanHo, hoTen, loai, sauId, PhanTrang.KICH_THUOC_LO);
+            var lo = theoQuyen(db.hoi(new TraCuuNhanKhauSauId(trangThai(loai), maHo, maCanHo, hoTen, homNay, loaiLoc(loai), sauId,
+                    PhanTrang.tao(0, PhanTrang.KICH_THUOC_LO))));
             for (var dong : lo) nhanDong.nhan(dong);
             if (lo.size() < PhanTrang.KICH_THUOC_LO) return;
             sauId = lo.getLast().id();
         }
     }
 
-    private List<TraCuuNhanKhauDto> tim(String maHo, String maCanHo, String hoTen, LoaiCuTru loai,
-                                        int page, int size, boolean theoId, Long sauId) {
-        LocalDate homNay = LocalDate.now(clock);
-        boolean daChuyenDi = loai == LoaiCuTru.DA_CHUYEN_DI;
-        TrangThaiCuTru trangThai = daChuyenDi ? TrangThaiCuTru.DA_CHUYEN_DI : TrangThaiCuTru.DANG_O;
-        String loaiLoc = (loai == null || daChuyenDi) ? null : loai.name();
-        var trang = PhanTrang.tao(page, size);
-        List<TraCuuNhanKhauDto> ds = db.hoi(theoId
-                ? new TraCuuNhanKhauSauId(trangThai, maHo, maCanHo, hoTen, homNay, loaiLoc, sauId, trang)
-                : new TraCuuNhanKhau(trangThai, maHo, maCanHo, hoTen, homNay, loaiLoc, trang));
+    private static TrangThaiCuTru trangThai(LoaiCuTru loai) {
+        return loai == LoaiCuTru.DA_CHUYEN_DI ? TrangThaiCuTru.DA_CHUYEN_DI : TrangThaiCuTru.DANG_O;
+    }
+
+    /** Null là mọi loại cư trú. Đã chuyển đi là trạng thái của người, không phải một loại cư trú. */
+    private static String loaiLoc(LoaiCuTru loai) {
+        return loai == null || loai == LoaiCuTru.DA_CHUYEN_DI ? null : loai.name();
+    }
+
+    /** Người không có quyền xem số CCCD thì nhận danh sách đã ẩn cột đó. */
+    private List<TraCuuNhanKhauDto> theoQuyen(List<TraCuuNhanKhauDto> ds) {
         return quyenXemCccd.duoc() ? ds : ds.stream().map(TraCuuNhanKhauDto::anCccd).toList();
     }
 }

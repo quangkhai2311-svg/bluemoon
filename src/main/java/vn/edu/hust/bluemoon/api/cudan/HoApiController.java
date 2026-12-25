@@ -11,8 +11,6 @@ import java.util.List;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 import vn.edu.hust.bluemoon.api.ExcelHttp;
-import vn.edu.hust.bluemoon.api.live.HanhDongLive;
-import vn.edu.hust.bluemoon.api.live.LiveService;
 import vn.edu.hust.bluemoon.cauhinh.baomat.YeuCauQuyen;
 import vn.edu.hust.bluemoon.chung.PhanTrang;
 import vn.edu.hust.bluemoon.cudan.dto.ChuyenDiForm;
@@ -42,17 +40,15 @@ public class HoApiController {
     private final HoService hoService;
     private final NhanKhauService nhanKhauService;
     private final BienDongHoService bienDongHoService;
-    private final LiveService liveService;
     private final QuyenXemCccd quyenXemCccd;
     private final Clock clock;
 
     public HoApiController(HoService hoService, NhanKhauService nhanKhauService,
-                           BienDongHoService bienDongHoService, LiveService liveService,
+                           BienDongHoService bienDongHoService,
                            QuyenXemCccd quyenXemCccd, Clock clock) {
         this.hoService = hoService;
         this.nhanKhauService = nhanKhauService;
         this.bienDongHoService = bienDongHoService;
-        this.liveService = liveService;
         this.quyenXemCccd = quyenXemCccd;
         this.clock = clock;
     }
@@ -89,21 +85,18 @@ public class HoApiController {
     @ResponseStatus(HttpStatus.CREATED)
     public HoDto them(@RequestBody HoForm form) {
         Ho ho = hoService.tao(form);
-        liveService.phat(Ho.class, HanhDongLive.THEM);
         return HoDto.tu(ho);
     }
 
     @PutMapping("/{id}")
     public HoDto sua(@PathVariable Long id, @RequestBody HoForm form) {
         Ho ho = hoService.capNhat(id, form);
-        liveService.phat(Ho.class, HanhDongLive.SUA);
         return HoDto.tu(ho);
     }
 
     @PostMapping("/{id}/chu-ho")
     public HoDto doiChuHo(@PathVariable Long id, @RequestBody DoiChuHoForm form) {
         Ho ho = bienDongHoService.doiChuHo(id, form);
-        liveService.phat(Ho.class, HanhDongLive.SUA);
         return HoDto.tu(ho);
     }
 
@@ -112,14 +105,12 @@ public class HoApiController {
     @ResponseStatus(HttpStatus.CREATED)
     public HoDto tachHo(@PathVariable Long id, @RequestBody TachHoForm form, Principal p) {
         Ho ho = bienDongHoService.tachHo(id, form, p.getName());
-        liveService.phat(Ho.class, HanhDongLive.THEM);
         return HoDto.tu(ho);
     }
 
     @PostMapping("/{id}/dong")
     public HoDto dongHo(@PathVariable Long id, @RequestBody DongHoForm form, Principal p) {
         Ho ho = bienDongHoService.dongHo(id, form, p.getName());
-        liveService.phat(Ho.class, HanhDongLive.SUA);
         return HoDto.tu(ho);
     }
 
@@ -127,14 +118,12 @@ public class HoApiController {
     @ResponseStatus(HttpStatus.CREATED)
     public NhanKhauDto themNhanKhau(@PathVariable Long id, @RequestBody NhanKhauForm form, Principal p) {
         NhanKhau nk = nhanKhauService.them(id, form, p.getName());
-        liveService.phat(NhanKhau.class, HanhDongLive.THEM);
         return dto(nk);
     }
 
     @PutMapping("/{id}/nhan-khau/{nhanKhauId}")
     public NhanKhauDto suaNhanKhau(@PathVariable Long id, @PathVariable Long nhanKhauId, @RequestBody NhanKhauForm form) {
         NhanKhau nk = nhanKhauService.sua(id, nhanKhauId, form);
-        liveService.phat(NhanKhau.class, HanhDongLive.SUA);
         return dto(nk);
     }
 
@@ -142,7 +131,6 @@ public class HoApiController {
     @ResponseStatus(HttpStatus.CREATED)
     public NhanKhauDto chuyenDen(@PathVariable Long id, @RequestBody NhanKhauForm form, Principal p) {
         NhanKhau nk = nhanKhauService.chuyenDen(id, form, p.getName());
-        liveService.phat(NhanKhau.class, HanhDongLive.CHUYEN_DEN);
         return dto(nk);
     }
 
@@ -150,7 +138,6 @@ public class HoApiController {
     public NhanKhauDto chuyenDi(@PathVariable Long id, @PathVariable Long nhanKhauId,
                                 @RequestBody ChuyenDiForm form, Principal p) {
         NhanKhau nk = nhanKhauService.chuyenDi(id, nhanKhauId, form, p.getName());
-        liveService.phat(NhanKhau.class, HanhDongLive.CHUYEN_DI);
         return dto(nk);
     }
 

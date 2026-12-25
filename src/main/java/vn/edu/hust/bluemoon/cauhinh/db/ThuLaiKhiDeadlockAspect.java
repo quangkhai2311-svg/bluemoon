@@ -1,9 +1,10 @@
 package vn.edu.hust.bluemoon.cauhinh.db;
 
 import java.lang.reflect.Method;
-import java.sql.SQLException;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.regex.Matcher;
@@ -40,14 +41,12 @@ import vn.edu.hust.bluemoon.chung.LoiCsdl;
 public class ThuLaiKhiDeadlockAspect implements SmartInitializingSingleton {
 
     static final int SO_LAN_TOI_DA = 3;
-    /** Mã SQLState chuẩn cho giao dịch bị hủy vì deadlock, giống nhau ở H2 và MySQL. */
-    private static final String DEADLOCK = "40001";
-    /** Driver MySQL gắn cùng SQLState cho lỗi hết giờ chờ khóa. Không thử lại, nếu không người dùng phải chờ gấp ba. */
-    private static final int MYSQL_HET_GIO_CHO_KHOA = 1205;
     private static final Pattern BANG_TRONG_SQL = Pattern.compile("(?i)\\b(?:from|into|update)\\s+(\\w+)");
     private static final Logger log = LoggerFactory.getLogger(ThuLaiKhiDeadlockAspect.class);
 
     private final Map<Method, List<String>> boNhoBangGhi = new ConcurrentHashMap<>();
+    private final KinhNghiem.DungChung dungChung = new KinhNghiem.DungChung(System::nanoTime);
+    private final Map<Method, KinhNghiem> theoHam = new ConcurrentHashMap<>();
     private final Map<Method, KeHoachTranhChap> keHoach = new ConcurrentHashMap<>();
     private final DieuTietDeadlock dieuTiet;
     private final ApplicationContext ctx;
@@ -79,19 +78,20 @@ public class ThuLaiKhiDeadlockAspect implements SmartInitializingSingleton {
             + " || @annotation(vn.edu.hust.bluemoon.cauhinh.baomat.YeuCauQuyen))")
     public Object chay(ProceedingJoinPoint jp) throws Throwable {
         // Đang trong giao dịch của hàm ngoài: chỉ hàm ngoài cùng mới được chạy lại cả khối.
-        if (TransactionSynchronizationManager.isActualTransactionActive()) return motThaoTac(jp, null, false);
+        if (TransactionSynchronizationManager.isActualTransactionActive()) return motThaoTac(jp, null, false, null, null, Set.of());
         Method method = ((MethodSignature) jp.getSignature()).getMethod();
         List<String> bangGhi = boNhoBangGhi.computeIfAbsent(method,
                 ThuLaiKhiDeadlockAspect::docBangGhi);
         // Rollback không thu hồi được những dòng đã gửi ra HTTP. Không phát lại báo cáo.
         if (bangGhi.isEmpty()) return jp.proceed();
-        boolean chayLaiKhiTrung = AnnotatedElementUtils.hasAnnotation(method, ChayLaiKhiTrungKhoa.class);
         UuTien uuTien = AnnotatedElementUtils.findMergedAnnotation(method, UuTien.class);
         int diem = uuTien == null ? 0 : uuTien.value();
         KeHoachTranhChap kh = keHoach.get(method);
         String nhom = kh == null ? null : kh.nhom(jp.getArgs());
         LichSuTranhChap lichSu = nhom == null ? null : dieuTiet.lichSu(nhom);
+        KinhNghiem kinhNghiem = theoHam.computeIfAbsent(method, k -> new KinhNghiem(dungChung));
         boolean sauDeadlock = false;
+        Set<String> bangXungDot = new HashSet<>();
         long tuLuc = System.nanoTime();
         for (int lan = 1; ; lan++) {
             // Retry giữ mốc ban đầu và luôn vào hàng theo ID, kể cả khi chưa đủ mẫu.
@@ -100,51 +100,57 @@ public class ThuLaiKhiDeadlockAspect implements SmartInitializingSingleton {
                     : DieuTietDeadlock.KHONG_XEP_HANG;
             try (luot) {
                 boolean themCha = sauDeadlock && nhom != null && kh.themMotCha() && lichSu.choPhepThemCha();
-                return motThaoTac(jp, lichSu, themCha);
+                return motThaoTac(jp, lichSu, themCha, bangGhi, kinhNghiem, bangXungDot);
             } catch (RuntimeException e) {
                 // Khóa qua EntityManager ném lỗi JPA, qua repository ném DataAccessException: nhận diện bằng mã SQL gốc.
                 String ham = jp.getSignature().toShortString();
-                if (chayLaiKhiTrung && lan < SO_LAN_TOI_DA && LoiCsdl.trungKhoa(e)) {
+                // Hàm đã hỏi "có ai dùng mã này chưa" mà vẫn trùng thì người kia vừa ghi xong; chạy lại sẽ thấy dòng đó và trả lời cho đúng.
+                if (lan < SO_LAN_TOI_DA && LoiCsdl.trungKhoa(e)) {
                     log.info("{} vừa bị một yêu cầu cùng mã ghi trước, chạy lại để lấy kết quả đó", ham);
                     continue;
                 }
-                if (!laDeadlock(e)) throw e;
-                List<String> bangLoi = bangGapLoi(e, bangGhi);
-                dieuTiet.biHuy(nhom, bangLoi);
+                // Xung đột cũng là hai thao tác giẫm lên nhau và đã rollback sạch, nên xử lý chung một đường với deadlock.
+                boolean vuaMatDong = LoiCsdl.dongVuaBiXoa(e);
+                boolean xungDot = e instanceof XungDotException || vuaMatDong;
+                if (!xungDot && !LoiCsdl.deadlock(e)) throw e;
+                String loai = xungDot ? "Xung đột (" + e.getMessage() + ")" : "Deadlock";
+                List<String> bangLoi = e instanceof XungDotException x ? x.bang() : bangGapLoi(e, bangGhi);
+                dieuTiet.biHuy(nhom, bangLoi, xungDot);
                 if (lan == SO_LAN_TOI_DA) {
-                    log.error("Deadlock tại {} trên {}, đã thử {} lần vẫn không xong", ham, bangLoi, lan);
+                    log.error("{} tại {} trên {}, đã thử {} lần vẫn không xong", loai, ham, bangLoi, lan);
                     throw e;
                 }
-                log.warn("Deadlock tại {} trên {}, đã rollback, chạy lại lần {}", ham, bangLoi, lan + 1);
-                sauDeadlock = true;
+                log.warn("{} tại {} trên {}, đã rollback, chạy lại lần {}", loai, ham, bangLoi, lan + 1);
+                sauDeadlock = !xungDot;
+                if (xungDot) bangXungDot.addAll(bangLoi);
+                // Lần cuối thì không để bảng nào khác chen vào nữa, dù các lần trước hỏng vì xung đột hay deadlock.
+                if (lan + 1 == SO_LAN_TOI_DA) bangXungDot.addAll(kinhNghiem.bangDocKhongGiu());
                 nghi(lan, e);
             }
         }
     }
 
     /** Thứ tự khóa được kiểm tra trong phạm vi một thao tác nghiệp vụ. */
-    private static Object motThaoTac(ProceedingJoinPoint jp, LichSuTranhChap lichSu, boolean themCha) throws Throwable {
+    private static Object motThaoTac(ProceedingJoinPoint jp, LichSuTranhChap lichSu, boolean themCha, List<String> bangGhi, KinhNghiem kinhNghiem,
+                                     Set<String> bangXungDot) throws Throwable {
         try (var thaoTac = ThuTuKhoa.batDau()) {
-            if (lichSu == null || thaoTac == null) return jp.proceed();
+            if (thaoTac == null || bangGhi == null) return jp.proceed();
+            thaoTac.theo(bangGhi, kinhNghiem);
+            thaoTac.tungXungDot(bangXungDot);
             if (themCha) thaoTac.batKhoaBoSung();
             try {
                 Object kq = jp.proceed();
-                lichSu.ghi(false, thaoTac.soDong());
+                if (lichSu != null) lichSu.ghi(false, thaoTac.soDong());
                 return kq;
             } catch (RuntimeException e) {
                 // Không coi lỗi nhập liệu, bản ghi cũ hay gửi trùng mã là deadlock.
-                if (laDeadlock(e) || hetGioKhoa(e)) lichSu.ghi(true, thaoTac.soDong());
+                if (LoiCsdl.deadlock(e) || LoiCsdl.hetGioChoKhoa(e) || e instanceof XungDotException) {
+                    thaoTac.hong();
+                    if (lichSu != null) lichSu.ghi(true, thaoTac.soDong());
+                }
                 throw e;
             }
         }
-    }
-
-    private static boolean hetGioKhoa(Throwable e) {
-        for (Throwable t = e; t != null; t = t.getCause()) {
-            if (t instanceof SQLException sql && (sql.getErrorCode() == MYSQL_HET_GIO_CHO_KHOA
-                    || sql.getErrorCode() == 50200)) return true; // H2 LOCK_TIMEOUT
-        }
-        return false;
     }
 
     /** Chờ ngẫu nhiên, tăng dần, để hai bên không lao vào nhau lần nữa. */
@@ -186,15 +192,5 @@ public class ThuLaiKhiDeadlockAspect implements SmartInitializingSingleton {
             }
         }
         return bangGhi;
-    }
-
-    private static boolean laDeadlock(Throwable e) {
-        for (Throwable t = e; t != null; t = t.getCause()) {
-            if (t instanceof SQLException sql && DEADLOCK.equals(sql.getSQLState())
-                    && sql.getErrorCode() != MYSQL_HET_GIO_CHO_KHOA) {
-                return true;
-            }
-        }
-        return false;
     }
 }

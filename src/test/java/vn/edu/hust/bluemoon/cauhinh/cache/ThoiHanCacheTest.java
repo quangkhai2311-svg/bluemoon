@@ -11,7 +11,7 @@ class ThoiHanCacheTest {
     void giaHanKhiDocNhungKhongVuotHanGhi() {
         AtomicLong giay = new AtomicLong();
         var cache = CacheConfig.taoCaffeineCache("test", 10, Duration.ofSeconds(10),
-                Duration.ZERO, Duration.ofSeconds(4), () -> Duration.ofSeconds(giay.get()).toNanos());
+                Duration.ZERO, Duration.ofSeconds(4), () -> Duration.ofSeconds(giay.get()).toNanos(), java.util.Set.of());
         cache.put("lanh", "a");
         assertThat(cache.get("nong", () -> "b")).isEqualTo("b");
         for (long moc : new long[]{3, 6, 9}) {

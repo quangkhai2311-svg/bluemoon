@@ -120,7 +120,7 @@ class KhoaKyChaTest {
                     case "nop" -> ghi();
                     case "huy" -> nop.huy(phieu, new HuyGiaoDichForm("Sai tiền"), "admin");
                     case "suaPhieu" -> nop.dieuChinh(phieu, new DieuChinhGiaoDichForm("120.000", "Sai tiền"), "admin");
-                    case "suaKhoan" -> ky.dieuChinhPhaiThu(khoan, new DieuChinhPhaiThuForm("400.000", "Miễn giảm"));
+                    case "suaKhoan" -> ky.dieuChinhPhaiThu(khoan, new DieuChinhPhaiThuForm("400.000", "Miễn giảm", null));
                     default -> throw new AssertionError(viec);
                 }
                 return null;

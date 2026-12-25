@@ -2,6 +2,7 @@ package vn.edu.hust.bluemoon.taikhoan.service;
 
 import java.util.Locale;
 import java.util.Optional;
+import java.util.regex.Pattern;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -15,6 +16,7 @@ import vn.edu.hust.bluemoon.taikhoan.service.TaiKhoanCacheService.ThongTinXacThu
 public class DangNhapService {
     private static final Logger log = LoggerFactory.getLogger(DangNhapService.class);
     private static final int TEN_TOI_DA = BangEntity.doDaiCot(TaiKhoan.class, "tenDangNhap");
+    private static final Pattern TEN_HOP_LE = Pattern.compile("[a-z0-9._-]{1,50}");
 
     private final TaiKhoanService taiKhoan;
     private final TaiKhoanCacheService phien;
@@ -37,20 +39,30 @@ public class DangNhapService {
 
     public KetQua dangNhap(String diaChi, String tenDangNhap, String matKhau) {
         String ten = tenDangNhap == null ? "" : tenDangNhap.trim().toLowerCase(Locale.ROOT);
+        boolean tenHopLe = TEN_HOP_LE.matcher(ten).matches();
+        String khoaIp = "ip:" + diaChi;
+        var luotIp = gioiHan.thuTheoMuc(khoaIp, gioiHan.toiDaMoiPhut() * 5);
+        if (luotIp != GioiHanDangNhap.KetQua.CHO_PHEP) {
+            if (luotIp == GioiHanDangNhap.KetQua.VUA_CHAN) {
+                log.warn("CHAN_DANG_NHAP theo IP (quá nhiều lần thử từ địa chỉ {})", diaChi);
+            }
+            return TuChoi.QUA_GIOI_HAN;
+        }
         String khoa = diaChi + ":" + (ten.length() > TEN_TOI_DA ? ten.substring(0, TEN_TOI_DA) : ten);
         var luot = gioiHan.thu(khoa);
         if (luot != GioiHanDangNhap.KetQua.CHO_PHEP) {
-            if (luot == GioiHanDangNhap.KetQua.VUA_CHAN) ghiNhatKy("CHAN_DANG_NHAP", ten, diaChi);
+            if (luot == GioiHanDangNhap.KetQua.VUA_CHAN) ghiNhatKy("CHAN_DANG_NHAP", tenHopLe ? ten : "", diaChi);
             return TuChoi.QUA_GIOI_HAN;
         }
-        var tk = taiKhoan.xacThucDangNhap(tenDangNhap, matKhau).orElse(null);
+        var tk = tenHopLe ? taiKhoan.xacThucDangNhap(ten, matKhau).orElse(null)
+                : taiKhoan.xacThucDangNhap(null, matKhau).orElse(null);
         var tt = tk == null ? null : hienTai(tk.getTenDangNhap()).orElse(null);
-        if (tt == null || tt.phienBan() != tk.getPhienBan()) {
-            ghiNhatKy("DANG_NHAP_SAI", ten, diaChi);
+        if (tt == null || tt.phienBan() != tk.getPhienBanXacThuc()) {
+            ghiNhatKy("DANG_NHAP_SAI", tenHopLe ? ten : "", diaChi);
             return TuChoi.SAI_THONG_TIN;
         }
         gioiHan.xoa(khoa);
-        return new ThanhCong(jwt.taoToken(tk.getTenDangNhap(), tk.getPhienBan()), tt);
+        return new ThanhCong(jwt.taoToken(tk.getTenDangNhap(), tk.getPhienBanXacThuc()), tt);
     }
 
     /**
@@ -58,6 +70,10 @@ public class DangNhapService {
      * và kẻ dò tên không làm phình được bảng nhật ký.
      */
     private void ghiNhatKy(String hanhDong, String ten, String diaChi) {
+        if (ten.isEmpty()) {
+            log.warn("{} với tên không hợp lệ, từ địa chỉ {}", hanhDong, diaChi);
+            return;
+        }
         phien.lay(ten).ifPresentOrElse(
                 tk -> nhatKy.ghi(hanhDong, tk.tenDangNhap(), "Từ địa chỉ " + diaChi),
                 () -> log.warn("{} với tên không tồn tại, từ địa chỉ {}", hanhDong, diaChi));
@@ -65,5 +81,10 @@ public class DangNhapService {
 
     public Optional<ThongTinXacThuc> hienTai(String ten) {
         return phien.lay(ten).filter(ThongTinXacThuc::hoatDong);
+    }
+
+    /** Cấp JWT mới theo phiên bản xác thực hiện tại (dùng ngay sau khi người dùng tự đổi mật khẩu). */
+    public Optional<String> capToken(String ten) {
+        return hienTai(ten).map(tt -> jwt.taoToken(tt.tenDangNhap(), tt.phienBan()));
     }
 }

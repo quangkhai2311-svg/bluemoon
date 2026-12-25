@@ -13,7 +13,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 import vn.edu.hust.bluemoon.cauhinh.baomat.YeuCauQuyen;
-import vn.edu.hust.bluemoon.cauhinh.db.ChayLaiKhiTrungKhoa;
 import vn.edu.hust.bluemoon.cauhinh.db.DaLay;
 import vn.edu.hust.bluemoon.cauhinh.db.DbGateway;
 import vn.edu.hust.bluemoon.cauhinh.db.DieuTietTheo;
@@ -122,9 +121,8 @@ public class DongGopService {
         return db.hoi(new DotDangMo(LocalDate.now(clock)));
     }
 
-    @ChayLaiKhiTrungKhoa
     @UuTien(10)
-    @YeuCauQuyen(doc = DotDongGop.class, ghi = DongGop.class)
+    @YeuCauQuyen(doc = {DotDongGop.class, Ho.class}, ghi = DongGop.class)
     @DieuTietTheo(value = Ho.class, getter = "getHoId")
     public KetQuaDongGop ghi(@Valid DongGopForm f, String nguoiThu) {
         // Giữ hộ để hộ không bị đóng trong lúc đang nhận tiền.
@@ -136,7 +134,7 @@ public class DongGopService {
         // Lưu lại cùng một form (bấm Lưu hai lần, bấm Back rồi Lưu) không ghi thêm.
         Optional<DongGop> daLuu = db.hoi(new DongGopTheoMaPhien(f.getMaPhien()));
         if (daLuu.isPresent()) return new KetQuaDongGop(daLuu.get().guiLai(moi), true);
-        return new KetQuaDongGop(db.them(dot.nhan(moi, LocalDate.now(clock))), false);
+        return new KetQuaDongGop(db.them(dot.nhan(moi, moi.getThoiDiem().toLocalDate())), false);
     }
 
     /** Hủy phiếu đóng góp ghi nhầm: không xóa cứng, bắt buộc lý do, tự động loại khỏi tổng thu đợt & thống kê. */

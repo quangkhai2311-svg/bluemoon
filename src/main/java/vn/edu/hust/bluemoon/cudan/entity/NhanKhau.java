@@ -19,6 +19,10 @@ public class NhanKhau implements CoPhienBan {
     /** Giá trị của quan hệ với chủ hộ khi người này chính là chủ hộ. */
     public static final String CHU_HO = "Chủ hộ";
 
+    public static boolean laChuHo(String quanHe) {
+        return CHU_HO.equalsIgnoreCase(quanHe);
+    }
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;

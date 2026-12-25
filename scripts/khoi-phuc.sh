@@ -3,9 +3,13 @@
 #   scripts/khoi-phuc.sh sao-luu/bluemoon-20261222-020000.sql.gz bluemoon_thu
 # Biến kết nối giống sao-luu.sh. Dùng thật: tắt app, đặt DB_NAME của app sang CSDL vừa khôi phục rồi chạy lại.
 set -euo pipefail
-cd "$(dirname "$0")/.."
 TEP="${1:?Thiếu tệp sao lưu}"
 DICH="${2:?Thiếu tên CSDL mới}"
+case "$TEP" in
+  /*) ;;
+  *) TEP="$PWD/$TEP" ;;
+esac
+cd "$(dirname "$0")/.."
 [[ "$DICH" =~ ^[A-Za-z0-9_]+$ ]] || { echo "Tên CSDL chỉ gồm chữ, số, dấu gạch dưới" >&2; exit 2; }
 gzip -t "$TEP"
 

@@ -108,6 +108,13 @@ final class LuatThuPhi {
         }
     }
 
+    record DieuChinhPhaiThu(DaLay d, QuyenSuaPhieu quyen, Long id) {
+        @Luat
+        String hoChuaDong() {
+            return quyen.lyDoHoDaDong(d.mot(KhoanPhaiThu.class, id).getHo().daDong());
+        }
+    }
+
     // ---------- Phiếu thu, phiếu đóng góp ----------
 
     /** Luật về số tiền còn thiếu nằm trong {@link KhoanPhaiThu#nop}, vì gửi lại một phiếu đã lưu thì không xét. */

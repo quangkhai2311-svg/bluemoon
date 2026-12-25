@@ -27,6 +27,13 @@ class ChanSuaChuaKhoa {
     HibernatePropertiesCustomizer chanDongChuaKhoa(ObjectProvider<EntityManager> em) {
         return thuocTinh -> thuocTinh.put("hibernate.session_factory.interceptor", new Interceptor() {
             @Override
+            public boolean onLoad(Object dong, Object id, Object[] giaTri, String[] ten, Type[] kieu) {
+                KiemTraCuoi cuoi = KiemTraCuoi.hienTai();
+                if (cuoi != null && dong instanceof ThucThe t && id instanceof Long so) cuoi.daNap(t, so, giaTri, ten);
+                return false;
+            }
+
+            @Override
             public boolean onPersist(Object dong, Object id, Object[] giaTri, String[] ten, Type[] kieu) {
                 for (Object o : giaTri) kiemTraThamChieu(dong, o);
                 return false;

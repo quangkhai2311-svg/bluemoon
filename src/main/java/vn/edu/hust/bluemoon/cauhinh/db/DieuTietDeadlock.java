@@ -66,14 +66,20 @@ public class DieuTietDeadlock {
     }
 
     private final LongAdder deadlock = new LongAdder();
+    private final LongAdder xungDot = new LongAdder();
 
     /** Đếm một lần cho mỗi giao dịch bị hủy trên máy này, kể cả khi retry thành công. */
     public long soDeadlock() {
         return deadlock.sum();
     }
 
-    void biHuy(String nhom, List<String> bang) {
-        deadlock.increment();
+    /** Số lần rollback vì dữ liệu đã đọc bị người khác đổi trước khi ghi. */
+    public long soXungDot() {
+        return xungDot.sum();
+    }
+
+    void biHuy(String nhom, List<String> bang, boolean laXungDot) {
+        (laXungDot ? xungDot : deadlock).increment();
         if (nhom == null) ghiNhan(bang);
     }
 

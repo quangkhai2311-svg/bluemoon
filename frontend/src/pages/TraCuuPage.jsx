@@ -3,8 +3,9 @@ import { useTrangBaoCao } from '../PhanTrang.jsx';
 import { Link } from 'react-router-dom';
 import { apiDownload } from '../api.js';
 
-export default function TraCuuPage({ coQuyenXuat, liveTick }) {
+export default function TraCuuPage({ coQuyenXuat, coQuyenXemCccd = coQuyenXuat, liveTick }) {
   const [filter, setFilter] = useState({ maHo: '', maCanHo: '', hoTen: '', loai: '' });
+  const [daLoc, setDaLoc] = useState({ maHo: '', maCanHo: '', hoTen: '', loai: '' });
   const [err, setErr] = useState('');
 
   function buildQuery(f) {
@@ -18,13 +19,14 @@ export default function TraCuuPage({ coQuyenXuat, liveTick }) {
   }
 
   const pathFor = f => `/api/nhan-khau${buildQuery(f)}`;
-  const { data: list = [], page, hasNext, load, changePage } =
+  const { data, page, hasNext, load, changePage } =
     useTrangBaoCao(pathFor(filter), liveTick, null, setErr);
+  const list = data || [];
 
   const xuat = async () => {
     setErr('');
     try {
-      await apiDownload(`/api/nhan-khau/xuat${buildQuery(filter)}`, 'danh-sach-nhan-khau.xlsx');
+      await apiDownload(`/api/nhan-khau/xuat${buildQuery(daLoc)}`, 'danh-sach-nhan-khau.xlsx');
     } catch (e) {
       setErr(e.message);
     }
@@ -40,7 +42,7 @@ export default function TraCuuPage({ coQuyenXuat, liveTick }) {
       {err && <div className="alert error">{err}</div>}
 
       <div className="card">
-        <form onSubmit={(e) => { e.preventDefault(); load(pathFor(filter)); }}>
+        <form onSubmit={(e) => { e.preventDefault(); const next = { ...filter }; setDaLoc(next); load(pathFor(next)); }}>
           <div className="grid-2">
             <div className="field">
               <label>Mã hộ</label>
@@ -73,6 +75,7 @@ export default function TraCuuPage({ coQuyenXuat, liveTick }) {
               onClick={() => {
                 const reset = { maHo: '', maCanHo: '', hoTen: '', loai: '' };
                 setFilter(reset);
+                setDaLoc(reset);
                 load(pathFor(reset));
               }}
             >
@@ -84,7 +87,7 @@ export default function TraCuuPage({ coQuyenXuat, liveTick }) {
 
       <div className="card">
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
-          <h2 style={{ margin: 0 }}>Kết quả trang {page + 1} ({list.length} nhân khẩu)</h2>
+          <h2 style={{ margin: 0 }}>Kết quả trang {page + 1}{data && ` (${list.length} nhân khẩu)`}</h2>
           <div style={{ display: 'flex', gap: 6 }}>
             <button className="secondary sm" disabled={page === 0} onClick={() => changePage(page - 1)}>
               ← Trang trước
@@ -101,7 +104,7 @@ export default function TraCuuPage({ coQuyenXuat, liveTick }) {
               <th>Họ tên</th>
               <th>Ngày sinh</th>
               <th>Giới tính</th>
-              {coQuyenXuat && <th>Số CCCD</th>}
+              {coQuyenXemCccd && <th>Số CCCD</th>}
               <th>Quan hệ chủ hộ</th>
               <th>Hộ / Căn hộ</th>
               <th>Loại cư trú</th>
@@ -115,15 +118,15 @@ export default function TraCuuPage({ coQuyenXuat, liveTick }) {
                 <td>{n.hoTen}</td>
                 <td>{n.ngaySinh}</td>
                 <td>{n.tenGioiTinh || '—'}</td>
-                {coQuyenXuat && <td>{n.soCccd || '—'}</td>}
+                {coQuyenXemCccd && <td>{n.soCccd || '—'}</td>}
                 <td>{n.quanHeChuHo || '—'}</td>
                 <td><Link to={`/ho/${n.hoId}`}>{n.maHo}</Link> ({n.maCanHo})</td>
                 <td><span className="badge">{n.tenLoai}</span></td>
                 <td>{[n.thoiHan, n.diaDiem].filter(Boolean).join(' · ') || '—'}</td>
               </tr>
             ))}
-            {list.length === 0 && (
-              <tr><td colSpan={coQuyenXuat ? 9 : 8} style={{ color: '#64748b' }}>Không tìm thấy nhân khẩu nào khớp tiêu chí.</td></tr>
+            {data?.length === 0 && (
+              <tr><td colSpan={coQuyenXemCccd ? 9 : 8} style={{ color: '#64748b' }}>Không tìm thấy nhân khẩu nào khớp tiêu chí.</td></tr>
             )}
           </tbody>
         </table>

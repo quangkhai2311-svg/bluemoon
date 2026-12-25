@@ -8,11 +8,10 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
+import java.util.Map;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 import vn.edu.hust.bluemoon.api.ExcelHttp;
-import vn.edu.hust.bluemoon.api.live.HanhDongLive;
-import vn.edu.hust.bluemoon.api.live.LiveService;
 import vn.edu.hust.bluemoon.cauhinh.baomat.YeuCauQuyen;
 import vn.edu.hust.bluemoon.cudan.dto.DungTamTruForm;
 import vn.edu.hust.bluemoon.cudan.dto.TamTruForm;
@@ -37,14 +36,11 @@ public class CuDanMoRongApiController {
 
     private final TamTruService tamTruService;
     private final TraCuuService traCuuService;
-    private final LiveService liveService;
     private final Clock clock;
 
-    public CuDanMoRongApiController(TamTruService tamTruService, TraCuuService traCuuService,
-                                    LiveService liveService, Clock clock) {
+    public CuDanMoRongApiController(TamTruService tamTruService, TraCuuService traCuuService, Clock clock) {
         this.tamTruService = tamTruService;
         this.traCuuService = traCuuService;
-        this.liveService = liveService;
         this.clock = clock;
     }
 
@@ -54,11 +50,16 @@ public class CuDanMoRongApiController {
         return tamTruService.cuaHo(hoId).stream().map(TamTruDto::tu).toList();
     }
 
+    /** Ai đang tạm trú, tạm vắng hôm nay hay đã hết hạn tạm trú, theo id nhân khẩu. Người không có mặt là thường trú. */
+    @GetMapping("/ho/{hoId}/cu-tru")
+    public Map<Long, String> cuTru(@PathVariable Long hoId) {
+        return tamTruService.cuTruHomNay(hoId);
+    }
+
     @PostMapping("/ho/{hoId}/tam-tru")
     @ResponseStatus(HttpStatus.CREATED)
     public TamTruDto ghiTamTru(@PathVariable Long hoId, @RequestBody TamTruForm form, Principal p) {
         TamTruTamVang t = tamTruService.ghi(hoId, form, p.getName());
-        liveService.phat(TamTruTamVang.class, HanhDongLive.THEM);
         return TamTruDto.tu(t);
     }
 
@@ -66,7 +67,6 @@ public class CuDanMoRongApiController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void ketThucTamTru(@PathVariable Long hoId, @PathVariable Long id, @RequestBody DungTamTruForm form) {
         tamTruService.ketThuc(hoId, id, form);
-        liveService.phat(TamTruTamVang.class, HanhDongLive.SUA);
     }
 
     @GetMapping("/tam-tru/sap-het-han")

@@ -126,7 +126,7 @@ class BoSungYeuCauTest {
     }
 
     private void doiGia(int thang, int nam, String gia) {
-        khoanThuService.doiDonGia(phi.getId(), new DonGiaForm(thang, nam, gia), "admin");
+        khoanThuService.doiDonGia(phi.getId(), new DonGiaForm(thang, nam, gia, null), "admin");
     }
 
     private void nop(KhoanPhaiThu p, String so) {
@@ -134,7 +134,7 @@ class BoSungYeuCauTest {
     }
 
     private static DieuChinhPhaiThuForm soMoi(String so, String lyDo) {
-        return new DieuChinhPhaiThuForm(so, lyDo);
+        return new DieuChinhPhaiThuForm(so, lyDo, null);
     }
 
     private String nhatKy(String hanhDong) {
@@ -239,17 +239,17 @@ class BoSungYeuCauTest {
         assertThatThrownBy(() -> lapKy(10, 2026)).hasMessageContaining("ngừng áp dụng");
         lapKy(9, 2026);
         nop(phaiThu(ky), "528.500");
-        khoanThuService.capNhat(phi.getId(), new SuaKhoanThuForm("Khoản BS_DV", null, false));
+        khoanThuService.capNhat(phi.getId(), new SuaKhoanThuForm("Khoản BS_DV", null, false, null));
         lapKy(10, 2026);
     }
 
     @Test
     void daCoKyThiKhongDoiTenKhoanThu() {
-        khoanThuService.capNhat(phi.getId(), new SuaKhoanThuForm("Phí quản lý", null, false));
+        khoanThuService.capNhat(phi.getId(), new SuaKhoanThuForm("Phí quản lý", null, false, null));
         lapKy(9, 2026);
-        assertThatThrownBy(() -> khoanThuService.capNhat(phi.getId(), new SuaKhoanThuForm("Tên khác", null, false)))
+        assertThatThrownBy(() -> khoanThuService.capNhat(phi.getId(), new SuaKhoanThuForm("Tên khác", null, false, null)))
                 .hasMessageContaining("không đổi tên");
-        assertThat(khoanThuService.capNhat(phi.getId(), new SuaKhoanThuForm("Phí quản lý", "ghi chú mới", false)).getGhiChu())
+        assertThat(khoanThuService.capNhat(phi.getId(), new SuaKhoanThuForm("Phí quản lý", "ghi chú mới", false, null)).getGhiChu())
                 .isEqualTo("ghi chú mới");
     }
 
@@ -302,6 +302,45 @@ class BoSungYeuCauTest {
                 .andExpect(jsonPath("$.soHo").value(0)).andExpect(jsonPath("$.tongConThieu").value(0));
         http(get("/api/thong-ke/tinh-hinh?nam=2026").with(canBoThuPhi())).andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].phaiThu").value(0)).andExpect(jsonPath("$[0].tyLe").isEmpty());
+    }
+
+    /** Nhiều người mở cùng một màn hình rồi cùng bấm lưu: đúng một người được, số còn lại phải biết là mình đang xem bản cũ. */
+    @Test
+    void cungSuaTuMotManHinhThiChiMotNguoiDuoc() throws Exception {
+        Long ky = lapKy(9, 2026);
+        long khoan = phaiThu(ky).getId();
+        for (int vong = 0; vong < 4; vong++) {
+            int v = vong;
+            chiMotNguoiDuoc("/api/ky-thu/" + ky, "$.dsPhaiThu[?(@.id==" + khoan + ")].phienBan",
+                    i -> post("/api/phai-thu/" + khoan + "/dieu-chinh"), i -> "{\"soPhaiThuMoi\":\"" + (100 + v * 10 + i) + ".000\",\"lyDo\":\"Giảm\",\"phienBan\":%s}");
+            chiMotNguoiDuoc("/api/khoan-thu/" + phi.getId(), "$.khoanThu.phienBan", i -> put("/api/khoan-thu/" + phi.getId()),
+                    i -> "{\"tenKhoanThu\":\"" + phi.getTenKhoanThu() + "\",\"ghiChu\":\"g" + v + i + "\",\"ngungApDung\":false,\"phienBan\":%s}"); // lưu mà không đổi gì thì không tính là sửa
+            chiMotNguoiDuoc("/api/khoan-thu/" + phi.getId(), "$.khoanThu.phienBan", i -> post("/api/khoan-thu/" + phi.getId() + "/don-gia"),
+                    i -> "{\"thang\":" + (1 + v) + ",\"nam\":2027,\"donGia\":\"" + (5 + i) + ".000\",\"phienBan\":%s}");
+        }
+        String cu = phienBan("/api/ky-thu/" + ky, "$.dsPhaiThu[?(@.id==" + khoan + ")].phienBan");
+        nop(phaiThu(ky), "1.000");
+        gui(post("/api/phai-thu/" + khoan + "/dieu-chinh"), canBoThuPhi(), "{\"soPhaiThuMoi\":\"200.000\",\"lyDo\":\"Giảm\",\"phienBan\":" + cu + "}")
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.thongBao").value(org.hamcrest.Matchers.containsString("người khác cập nhật")));
+    }
+
+    private String phienBan(String url, String duong) throws Exception {
+        Object v = com.jayway.jsonpath.JsonPath.read(http(get(url).with(canBoThuPhi())).andReturn().getResponse().getContentAsString(), duong);
+        return String.valueOf(v instanceof java.util.List<?> l ? l.getFirst() : v);
+    }
+
+    private void chiMotNguoiDuoc(String manHinh, String duong, java.util.function.IntFunction<org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder> goi,
+                                 java.util.function.IntFunction<String> noiDung) throws Exception {
+        String dangXem = phienBan(manHinh, duong);
+        assertThat(dangXem).matches("\\d+");
+        var stt = new java.util.concurrent.atomic.AtomicInteger();
+        List<Integer> ma = GiaoDichNopTienTest.chayCungLuc(6, () -> {
+            int i = stt.getAndIncrement();
+            return gui(goi.apply(i), canBoThuPhi(), noiDung.apply(i).formatted(dangXem)).andReturn().getResponse().getStatus();
+        });
+        assertThat(ma.stream().filter(m -> m < 300)).as("%s: %s", manHinh, ma).hasSize(1);
+        assertThat(ma.stream().filter(m -> m == 400 || m == 409)).hasSize(5);
+        assertThat(phienBan(manHinh, duong)).isNotEqualTo(dangXem);
     }
 
     @Test
@@ -607,7 +646,7 @@ class BoSungYeuCauTest {
         String cu = dangNhap("quenmk", "admin12345", 200);
         http(get("/api/ho").header("Authorization", "Bearer " + cu)).andExpect(status().isOk());
 
-        var quanLy = quyen("tai_khoan:r", "tai_khoan:w", "tai_khoan:e");
+        var quanLy = quyen("tai_khoan:r", "tai_khoan:w", "tai_khoan:e", "*:r");
         String url = "/api/tai-khoan/" + id + "/mat-khau";
         gui(post(url), quyen("tai_khoan:r", "tai_khoan:w"), "{\"matKhauMoi\":\"moi-hoan-toan\"}").andExpect(status().isForbidden());
         gui(post(url), quanLy, "{\"matKhauMoi\":\"ngan\"}").andExpect(status().isBadRequest()).andExpect(jsonPath("$.loi.matKhauMoi").isNotEmpty());

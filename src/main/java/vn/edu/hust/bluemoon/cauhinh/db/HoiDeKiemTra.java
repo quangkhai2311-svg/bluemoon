@@ -27,6 +27,10 @@ abstract class HoiDeKiemTra {
         return db.hoi(BeanUtils.instantiateClass(tao, giaTri));
     }
 
+    static boolean laTrong(Object giaTri) {
+        return giaTri == null || (giaTri instanceof CharSequence s && s.toString().isBlank());
+    }
+
     static final class KhongTrungValidator extends HoiDeKiemTra implements ConstraintValidator<KhongTrung, Object> {
         KhongTrungValidator(DbGateway db) {
             super(db);
@@ -39,7 +43,7 @@ abstract class HoiDeKiemTra {
 
         @Override
         public boolean isValid(Object giaTri, ConstraintValidatorContext c) {
-            return giaTri == null || !traLoi(giaTri);
+            return laTrong(giaTri) || !traLoi(giaTri);
         }
     }
 
@@ -55,7 +59,7 @@ abstract class HoiDeKiemTra {
 
         @Override
         public boolean isValid(Object giaTri, ConstraintValidatorContext c) {
-            return giaTri == null || traLoi(giaTri);
+            return laTrong(giaTri) || traLoi(giaTri);
         }
     }
 }

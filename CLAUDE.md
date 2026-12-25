@@ -41,7 +41,7 @@ Cả ba đều thành HTTP 400 với lỗi theo từng ô. Hai loại đầu bá
 
 ## Hàm lõi
 ### `cauhinh.db.DbGateway`
-- `<T> T hoi(CauHoi<T> cauHoi)`: đọc, ví dụ `db.hoi(new SoKhoanConNo(hoId))`. Không giữ dòng, người khác có thể sửa ngay sau đó, nên đừng quyết định việc ghi dựa vào nó trừ khi đang giữ dòng mà nó phụ thuộc.
+- `<T> T hoi(CauHoi<T> cauHoi)`: đọc, ví dụ `db.hoi(new SoKhoanConNo(hoId))`. Trong thao tác ghi, cứ dựa vào câu trả lời để quyết định, kể cả khi nó nằm ở bảng khác: có ai làm nó đổi trước khi commit thì thao tác tự rollback và chạy lại. Không phải khai gì.
 - `<T extends ThucThe> T tim(Class<T> loai, Long id)`: một dòng để xem; 404 nếu không có.
 - `DaLay lay(CanDong<?>... can)`: giữ mọi dòng cần dùng tới khi commit, với dữ liệu mới nhất, rồi xét `@TheoLuat` của hàm. Viết thứ tự nào cũng được, một bảng có thể có cả `canSua` lẫn `canDua`. Mỗi thao tác chỉ gọi một lần cho mỗi bảng. Không phải lo khóa hay deadlock.
 - `<T extends ThucThe> T layDeSua(Class<T> loai, Long id)`: như `lay` khi chỉ cần một dòng để sửa; 404 nếu không có.
@@ -74,9 +74,6 @@ Cả ba đều thành HTTP 400 với lỗi theo từng ô. Hai loại đầu bá
 
 ### `cauhinh.db.PhaiCo`
 - `Class<? extends CauHoi<Boolean>> value()`: ngược lại, giá trị phải trỏ tới thứ có thật.
-
-### `cauhinh.db.ChayLaiKhiTrungKhoa`
-Đặt trên hàm service: gặp UNIQUE thì chạy lại cả hàm, dùng khi lần chạy lại sẽ tìm ra bản ghi người kia vừa thêm (ghi trùng `maPhien`).
 
 ### `cauhinh.db.UuTien`
 - `int value()`: điểm ưu tiên của hàm ghi, ví dụ `@UuTien(10)`; không khai là 0, càng cao càng được đi trước khi bảng đang xếp hàng. Mỗi điểm bằng 100 ms chờ, nên 10 điểm là đi trước người thường đến sớm hơn dưới 1 giây. Chỉ khai khi có người đứng chờ, như nộp tiền.
@@ -127,9 +124,6 @@ Luật dùng chung cho nhiều thao tác thì viết thành hàm `default` có `
 ### `taikhoan.service.NhatKyKiemToanService`
 - `void ghi(String hanhDong, String doiTuong, String chiTiet)`: lưu vết người đang đăng nhập, cùng giao dịch với nghiệp vụ. Bảng nhật ký không phải khai trong `@YeuCauQuyen`.
 
-### `api.live.LiveService`
-- `void phat(Class<? extends ThucThe> entityClass, HanhDongLive hanhDong)`: gọi trong controller sau khi service trả về, để màn hình khác tự cập nhật.
-
 ### `api.ExcelHttp`
 - `static void ghi(HttpServletResponse response, String ten, String sheet, List<String> cot, NguonDong nguon)`: xuất Excel từ controller.
 
@@ -137,7 +131,7 @@ Thời gian hiện tại lấy từ `Clock` (tiêm vào): `LocalDate.now(clock)`
 Controller đọc entity sau khi giao dịch đã đóng, nên quan hệ nào nó cần thì service phải nạp trước, hoặc trả DTO.
 
 ## Phần lõi đã lo, đừng tự cài
-Kiểm quyền bằng tay, `@Lock` cho một dòng, khóa dòng cha đã có `@KhoaCung`, chạy lại khi deadlock, xóa cache, đổi exception thành JSON, lớp gateway riêng cho từng bảng, repository, JDBC hay `EntityManager` trong service.
+Kiểm quyền bằng tay, `@Lock` cho một dòng, khóa dòng cha đã có `@KhoaCung`, chạy lại khi deadlock, xóa cache, báo màn hình khác cập nhật, đổi exception thành JSON, lớp gateway riêng cho từng bảng, repository, JDBC hay `EntityManager` trong service.
 
 ## Sai thì máy báo ngay
 - Service hoặc controller nhắc tới repository, lớp `…Service` ném `NghiepVuException`. Tầng dưới gọi ngược tầng trên, module phụ thuộc vòng.
@@ -147,7 +141,7 @@ Kiểm quyền bằng tay, `@Lock` cho một dòng, khóa dòng cha đã có `@K
 - Hàm ghi của service hoặc câu hỏi chưa có trong file hàm, hoặc file hàm sai chữ ký.
 
 ## Máy chưa báo, phải tự nhớ
-1. Đọc bằng `db.hoi` rồi dựa vào đó để ghi. Câu trả lời là một con số (như số khoản còn nợ) thì chỉ đáng tin khi đang giữ hộ hoặc dòng mà nó phụ thuộc: hỏi sau `db.lay`.
+1. Quyết định dựa vào thứ không đọc qua `db`: cache, biến static, dữ liệu trình duyệt gửi lên, hoặc lần đọc ở giao dịch trước. Máy chỉ kiểm tra lại những gì đọc qua `db` trong chính hàm ghi đó. "Chưa có ai dùng mã này" thì thêm UNIQUE. Hai người cùng ghi một mã thì hàm của người sau tự chạy lại, thấy dòng người trước vừa ghi và trả lời theo đó.
 2. Lệnh `@Modifying` kiểu update không đặt `clearAutomatically`: Hibernate sẽ quên entity đang sửa và thay đổi sau đó mất âm thầm.
 3. Ghi tiền phải có `maPhien` chống ghi trùng, xem [thuphi](docs/ham/thuphi.md).
 
@@ -169,5 +163,5 @@ Mẫu ngắn để làm theo: `NhapHoService` (nhiều dòng, nhiều bảng), `
 `mvn -o test` (H2), `npx vitest run` trong `frontend/`. Đụng tới khóa thì chạy thêm trên MySQL, vì H2 không có khóa đọc:
 `"-DargLine=-Dspring.datasource.url=jdbc:mysql://... -Dspring.datasource.username=... -Dspring.datasource.password=..."`, dùng CSDL trống riêng.
 Test chạy đồng thời: lớp test không đặt `@Transactional`, gắn `@VoiQuyenQuanTri`, gọi `GiaoDichNopTienTest.chayCungLucBatLoi`, tự dọn bảng. Mẫu: `NhapHoTest`.
-Thêm thao tác ghi mới thì thêm một `case` vào `TronThaoTacTest`: có một lần deadlock là test đỏ.
+Thêm thao tác ghi mới thì thêm một `case` vào `TronThaoTacTest`: quá 1% số thao tác gặp deadlock, hoặc một lỗi lạ lọt ra ngoài, là test đỏ.
 Không chạy ứng dụng với `data/` thật khi thử nghiệm.

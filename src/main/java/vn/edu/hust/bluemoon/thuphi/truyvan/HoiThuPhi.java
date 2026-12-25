@@ -8,7 +8,9 @@ import java.util.Optional;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Slice;
 import vn.edu.hust.bluemoon.cauhinh.db.CauHoi;
+import vn.edu.hust.bluemoon.cauhinh.db.KhongCanHoiLai;
 import vn.edu.hust.bluemoon.cauhinh.db.Lenh;
+import vn.edu.hust.bluemoon.thuphi.dto.KhoanTrongKy;
 import vn.edu.hust.bluemoon.thuphi.dto.DongGopDto;
 import vn.edu.hust.bluemoon.thuphi.dto.DongThongKe;
 import vn.edu.hust.bluemoon.thuphi.dto.LanNopDto;
@@ -49,13 +51,13 @@ public final class HoiThuPhi {
     /** Dùng trong {@code khoaHet}: mọi khoản của kỳ. */
     public record IdKhoanCuaKy(Long kyThuId) implements CauHoi<List<Long>> {}
     public record KhoanPhaiThuCuaKy(Long kyThuId) implements CauHoi<List<KhoanPhaiThu>> {}
-    public record KhoanPhaiThuCuaNhomHo(Long kyThuId, Collection<Long> hoIds) implements CauHoi<List<KhoanPhaiThu>> {}
+    @KhongCanHoiLai("Lập kỳ đang khóa ghi kỳ thu, không ai khác thêm hay bớt khoản của kỳ này")
+    public record KhoanPhaiThuCuaNhomHo(Long kyThuId, Collection<Long> hoIds) implements CauHoi<List<KhoanTrongKy>> {}
     public record TrangPhaiThuCuaKy(Long kyThuId, Pageable trang) implements CauHoi<Slice<PhaiThuDto>> {}
     public record PhaiThuCuaHo(Long hoId) implements CauHoi<List<PhaiThuDto>> {}
     public record KhoanCuaHoTrongKy(Long hoId, int nam, int thang) implements CauHoi<List<KhoanPhaiThu>> {}
     /** Các khoản còn nợ của những kỳ trước tháng này. */
     public record NoTruocKy(Long hoId, int nam, int thang) implements CauHoi<List<KhoanPhaiThu>> {}
-    /** Chỉ chắc chắn khi đang giữ hộ. */
     public record SoKhoanConNo(Long hoId) implements CauHoi<Long> {}
     public record SoHoChuaLapDuoc(int nam, int thang, Long khoanThuId) implements CauHoi<Long> {}
     /** {@code hanTruoc} khác null thì chỉ lấy khoản có hạn nộp trước ngày đó. */
@@ -73,9 +75,10 @@ public final class HoiThuPhi {
     public record ThemLoKhoan(List<KhoanPhaiThu> khoan) implements Lenh<Integer> {}
 
     // ---- Lần nộp ----
+    @KhongCanHoiLai("UNIQUE trên mã phiên")
     public record LanNopTheoMaPhien(String maPhien) implements CauHoi<Optional<LanNop>> {}
     public record KyCoPhieuThu(Long kyThuId) implements CauHoi<Boolean> {}
-    public record LichSuNop(Pageable trang) implements CauHoi<List<LanNopDto>> {}
+    public record LichSuNop(int soDong, long boQua) implements CauHoi<List<LanNopDto>> {}
     public record LanNopCuaHo(Long hoId) implements CauHoi<List<LanNopDto>> {}
     public record ThongTinLanNop(Long id) implements CauHoi<Optional<LanNopDto>> {}
     /** Thực thu trong [tu, den), chỉ phiếu hợp lệ. */
@@ -83,6 +86,7 @@ public final class HoiThuPhi {
     public record ThucThuBatBuocTheoHinhThuc(LocalDateTime tu, LocalDateTime den) implements CauHoi<List<TongHinhThuc>> {}
 
     // ---- Đóng góp ----
+    @KhongCanHoiLai("UNIQUE trên mã phiên")
     public record DongGopTheoMaPhien(String maPhien) implements CauHoi<Optional<DongGop>> {}
     public record DongGopCuaDot(Long dotId) implements CauHoi<List<DongGopDto>> {}
     /** Lô kế tiếp sau dòng ghi lúc {@code luc} có ID {@code sauId}; null là từ đầu. */

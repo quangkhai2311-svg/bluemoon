@@ -1,11 +1,19 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { PhanTrang, useDanhSach } from '../PhanTrang.jsx';
 import { apiFetch } from '../api.js';
+import { useMotLan } from '../motLan.js';
 
 const EMPTY = { tenDangNhap: '', hoTen: '', matKhau: '', vaiTro: '' };
 const EMPTY_VT = { maVaiTro: '', tenVaiTro: '', quyenChuoi: '' };
 
-export default function TaiKhoanPage({ currentUser, coQuyenVaiTro, liveTick }) {
+export default function TaiKhoanPage({
+  currentUser,
+  coQuyenVaiTro,
+  coQuyenTao = true,
+  coQuyenSua = true,
+  coQuyenSuaVaiTro = coQuyenVaiTro,
+  liveTick,
+}) {
   const [revision, setRevision] = useState(0);
   const [vaiTros, setVaiTros] = useState([]);
   const [vaiTroReady, setVaiTroReady] = useState(false);
@@ -16,6 +24,7 @@ export default function TaiKhoanPage({ currentUser, coQuyenVaiTro, liveTick }) {
   const [msg, setMsg] = useState('');
   const [err, setErr] = useState('');
   const [fieldErr, setFieldErr] = useState({});
+  const [dangGui, motLan] = useMotLan();
 
   const dsTk = useDanhSach('/api/tai-khoan', liveTick + revision, setErr);
   const list = dsTk.list;
@@ -54,27 +63,29 @@ export default function TaiKhoanPage({ currentUser, coQuyenVaiTro, liveTick }) {
   const roleOptions = vaiTros.map((v) => ({ value: v.maVaiTro, label: v.tenVaiTro }));
   const macDinhVaiTro = vaiTros.find((v) => v.maVaiTro === 'CAN_BO_CU_DAN')?.maVaiTro || vaiTros[0]?.maVaiTro || '';
 
-  const submit = async (e) => {
+  const submit = (e) => {
     e.preventDefault();
-    if (!vaiTroReady || !form.vaiTro) {
-      setErr('Chưa tải được danh sách vai trò hợp lệ, không thể tạo tài khoản.');
-      return;
-    }
-    setMsg('');
-    setErr('');
-    setFieldErr({});
-    try {
-      await apiFetch('/api/tai-khoan', { method: 'POST', body: JSON.stringify(form) });
-      setMsg(`Đã tạo tài khoản ${form.tenDangNhap}`);
-      setForm({ ...EMPTY, vaiTro: macDinhVaiTro });
-      setRevision((v) => v + 1);
-    } catch (e2) {
-      setErr(e2.message);
-      setFieldErr(e2.loi || {});
-    }
+    return motLan(async () => {
+      if (!vaiTroReady || !form.vaiTro) {
+        setErr('Chưa tải được danh sách vai trò hợp lệ, không thể tạo tài khoản.');
+        return;
+      }
+      setMsg('');
+      setErr('');
+      setFieldErr({});
+      try {
+        await apiFetch('/api/tai-khoan', { method: 'POST', body: JSON.stringify(form) });
+        setMsg(`Đã tạo tài khoản ${form.tenDangNhap}`);
+        setForm({ ...EMPTY, vaiTro: macDinhVaiTro });
+        setRevision((v) => v + 1);
+      } catch (e2) {
+        setErr(e2.message);
+        setFieldErr(e2.loi || {});
+      }
+    });
   };
 
-  const doiVaiTro = async (id, vaiTro) => {
+  const doiVaiTro = (id, vaiTro) => motLan(async () => {
     setMsg('');
     setErr('');
     try {
@@ -84,9 +95,9 @@ export default function TaiKhoanPage({ currentUser, coQuyenVaiTro, liveTick }) {
     } catch (e) {
       setErr(e.message);
     }
-  };
+  });
 
-  const toggleKhoa = async (tk) => {
+  const toggleKhoa = (tk) => motLan(async () => {
     setMsg('');
     setErr('');
     try {
@@ -96,46 +107,50 @@ export default function TaiKhoanPage({ currentUser, coQuyenVaiTro, liveTick }) {
     } catch (e) {
       setErr(e.message);
     }
-  };
+  });
 
-  const luuMatKhau = async (e) => {
+  const luuMatKhau = (e) => {
     e.preventDefault();
-    setMsg('');
-    setErr('');
-    setFieldErr({});
-    try {
-      await apiFetch(`/api/tai-khoan/${capLai.id}/mat-khau`, { method: 'POST', body: JSON.stringify({ matKhauMoi: capLai.matKhauMoi }) });
-      setMsg(`Đã cấp lại mật khẩu cho ${capLai.tenDangNhap}. Hãy nhắc người này đổi lại ở trang Cá nhân`);
-      setCapLai(null);
-    } catch (e2) {
-      setErr(e2.message);
-      setFieldErr(e2.loi || {});
-    }
-  };
-
-  const submitVaiTro = async (e) => {
-    e.preventDefault();
-    setMsg('');
-    setErr('');
-    setFieldErr({});
-    try {
-      if (suaVtId) {
-        await apiFetch(`/api/vai-tro/${suaVtId}`, {
-          method: 'PUT',
-          body: JSON.stringify({ tenVaiTro: vtForm.tenVaiTro, quyenChuoi: vtForm.quyenChuoi, phienBan: vtForm.phienBan }),
-        });
-        setMsg(`Đã cập nhật vai trò ${vtForm.maVaiTro}`);
-      } else {
-        await apiFetch('/api/vai-tro', { method: 'POST', body: JSON.stringify(vtForm) });
-        setMsg(`Đã tạo vai trò mới ${vtForm.maVaiTro}`);
+    return motLan(async () => {
+      setMsg('');
+      setErr('');
+      setFieldErr({});
+      try {
+        await apiFetch(`/api/tai-khoan/${capLai.id}/mat-khau`, { method: 'POST', body: JSON.stringify({ matKhauMoi: capLai.matKhauMoi }) });
+        setMsg(`Đã cấp lại mật khẩu cho ${capLai.tenDangNhap}. Hãy nhắc người này đổi lại ở trang Cá nhân`);
+        setCapLai(null);
+      } catch (e2) {
+        setErr(e2.message);
+        setFieldErr(e2.loi || {});
       }
-      setVtForm(EMPTY_VT);
-      setSuaVtId(null);
-      setRevision((v) => v + 1);
-    } catch (e2) {
-      setErr(e2.message);
-      setFieldErr(e2.loi || {});
-    }
+    });
+  };
+
+  const submitVaiTro = (e) => {
+    e.preventDefault();
+    return motLan(async () => {
+      setMsg('');
+      setErr('');
+      setFieldErr({});
+      try {
+        if (suaVtId) {
+          await apiFetch(`/api/vai-tro/${suaVtId}`, {
+            method: 'PUT',
+            body: JSON.stringify({ tenVaiTro: vtForm.tenVaiTro, quyenChuoi: vtForm.quyenChuoi, phienBan: vtForm.phienBan }),
+          });
+          setMsg(`Đã cập nhật vai trò ${vtForm.maVaiTro}`);
+        } else {
+          await apiFetch('/api/vai-tro', { method: 'POST', body: JSON.stringify(vtForm) });
+          setMsg(`Đã tạo vai trò mới ${vtForm.maVaiTro}`);
+        }
+        setVtForm(EMPTY_VT);
+        setSuaVtId(null);
+        setRevision((v) => v + 1);
+      } catch (e2) {
+        setErr(e2.message);
+        setFieldErr(e2.loi || {});
+      }
+    });
   };
 
   return (
@@ -147,46 +162,48 @@ export default function TaiKhoanPage({ currentUser, coQuyenVaiTro, liveTick }) {
       {msg && <div className="alert success">{msg}</div>}
       {err && <div className="alert error">{err}</div>}
 
-      <div className="card">
-        <h2>Đăng ký tài khoản mới</h2>
-        <form onSubmit={submit}>
-          <div className="grid-2">
-            <div className="field">
-              <label>Tên đăng nhập *</label>
-              <input value={form.tenDangNhap} onChange={(e) => setForm({ ...form, tenDangNhap: e.target.value })} />
-              {fieldErr.tenDangNhap && <span className="err">{fieldErr.tenDangNhap}</span>}
+      {coQuyenTao && (
+        <div className="card">
+          <h2>Đăng ký tài khoản mới</h2>
+          <form onSubmit={submit}>
+            <div className="grid-2">
+              <div className="field">
+                <label>Tên đăng nhập *</label>
+                <input value={form.tenDangNhap} onChange={(e) => setForm({ ...form, tenDangNhap: e.target.value })} />
+                {fieldErr.tenDangNhap && <span className="err">{fieldErr.tenDangNhap}</span>}
+              </div>
+              <div className="field">
+                <label>Họ tên *</label>
+                <input value={form.hoTen} onChange={(e) => setForm({ ...form, hoTen: e.target.value })} />
+                {fieldErr.hoTen && <span className="err">{fieldErr.hoTen}</span>}
+              </div>
+              <div className="field">
+                <label>Mật khẩu (8–64 ký tự) *</label>
+                <input type="password" value={form.matKhau} onChange={(e) => setForm({ ...form, matKhau: e.target.value })} />
+                {fieldErr.matKhau && <span className="err">{fieldErr.matKhau}</span>}
+              </div>
+              <div className="field">
+                <label>Vai trò *</label>
+                <select
+                  value={form.vaiTro}
+                  disabled={!vaiTroReady || roleOptions.length === 0}
+                  onChange={(e) => setForm({ ...form, vaiTro: e.target.value })}
+                >
+                  {!vaiTroReady && <option value="">-- Chưa tải được vai trò --</option>}
+                  {roleOptions.map((v) => <option key={v.value} value={v.value}>{v.label}</option>)}
+                </select>
+              </div>
             </div>
-            <div className="field">
-              <label>Họ tên *</label>
-              <input value={form.hoTen} onChange={(e) => setForm({ ...form, hoTen: e.target.value })} />
-              {fieldErr.hoTen && <span className="err">{fieldErr.hoTen}</span>}
+            <div className="actions">
+              <button type="submit" disabled={dangGui || !vaiTroReady || !form.vaiTro}>Đăng ký tài khoản</button>
             </div>
-            <div className="field">
-              <label>Mật khẩu (8–64 ký tự) *</label>
-              <input type="password" value={form.matKhau} onChange={(e) => setForm({ ...form, matKhau: e.target.value })} />
-              {fieldErr.matKhau && <span className="err">{fieldErr.matKhau}</span>}
-            </div>
-            <div className="field">
-              <label>Vai trò *</label>
-              <select
-                value={form.vaiTro}
-                disabled={!vaiTroReady || roleOptions.length === 0}
-                onChange={(e) => setForm({ ...form, vaiTro: e.target.value })}
-              >
-                {!vaiTroReady && <option value="">-- Chưa tải được vai trò --</option>}
-                {roleOptions.map((v) => <option key={v.value} value={v.value}>{v.label}</option>)}
-              </select>
-            </div>
-          </div>
-          <div className="actions">
-            <button type="submit" disabled={!vaiTroReady || !form.vaiTro}>Đăng ký tài khoản</button>
-          </div>
-        </form>
-      </div>
+          </form>
+        </div>
+      )}
 
       <div className="card">
         <h2>Danh sách tài khoản ({list.length})</h2>
-        {capLai && (
+        {coQuyenSua && capLai && (
           <form onSubmit={luuMatKhau} style={{ marginBottom: 16 }}>
             <div className="field" style={{ maxWidth: 360 }}>
               <label htmlFor="mat-khau-moi">Mật khẩu mới cho {capLai.tenDangNhap} (8–64 ký tự) *</label>
@@ -195,7 +212,7 @@ export default function TaiKhoanPage({ currentUser, coQuyenVaiTro, liveTick }) {
               {fieldErr.matKhauMoi && <span className="err">{fieldErr.matKhauMoi}</span>}
             </div>
             <div className="actions">
-              <button type="submit">Lưu mật khẩu mới</button>
+              <button type="submit" disabled={dangGui}>Lưu mật khẩu mới</button>
               <button type="button" className="secondary" onClick={() => setCapLai(null)}>Bỏ qua</button>
             </div>
           </form>
@@ -219,7 +236,7 @@ export default function TaiKhoanPage({ currentUser, coQuyenVaiTro, liveTick }) {
                   <select
                     value={tk.vaiTro}
                     onChange={(e) => doiVaiTro(tk.id, e.target.value)}
-                    disabled={!vaiTroReady || roleOptions.length === 0 || tk.tenDangNhap === currentUser || tk.tenDangNhap === 'admin'}
+                    disabled={!coQuyenSua || !vaiTroReady || roleOptions.length === 0 || tk.tenDangNhap === currentUser || tk.tenDangNhap === 'admin'}
                     style={{ padding: '4px 8px', borderRadius: 6, border: '1px solid #cbd5e1' }}
                   >
                     {roleOptions.length === 0
@@ -233,7 +250,7 @@ export default function TaiKhoanPage({ currentUser, coQuyenVaiTro, liveTick }) {
                   </span>
                 </td>
                 <td>
-                  {tk.tenDangNhap !== currentUser && tk.tenDangNhap !== 'admin' && (
+                  {coQuyenSua && tk.tenDangNhap !== currentUser && tk.tenDangNhap !== 'admin' && (
                     <><button type="button" className="secondary sm"
                               onClick={() => { setFieldErr({}); setCapLai({ id: tk.id, tenDangNhap: tk.tenDangNhap, matKhauMoi: '' }); }}>
                       Cấp lại mật khẩu
@@ -255,42 +272,44 @@ export default function TaiKhoanPage({ currentUser, coQuyenVaiTro, liveTick }) {
       {coQuyenVaiTro && vaiTros.length > 0 && (
         <div className="card">
           <h2>Vai trò RBAC động (chuỗi quyền r/w/e)</h2>
-          <form onSubmit={submitVaiTro} style={{ marginBottom: 16 }}>
-            <div className="grid-2">
-              <div className="field">
-                <label>Mã vai trò *</label>
-                <input
-                  value={vtForm.maVaiTro}
-                  disabled={!!suaVtId}
-                  onChange={(e) => setVtForm({ ...vtForm, maVaiTro: e.target.value })}
-                  placeholder="VD: KIEM_TOAN"
-                />
-                {fieldErr.maVaiTro && <span className="err">{fieldErr.maVaiTro}</span>}
+          {coQuyenSuaVaiTro && (
+            <form onSubmit={submitVaiTro} style={{ marginBottom: 16 }}>
+              <div className="grid-2">
+                <div className="field">
+                  <label>Mã vai trò *</label>
+                  <input
+                    value={vtForm.maVaiTro}
+                    disabled={!!suaVtId}
+                    onChange={(e) => setVtForm({ ...vtForm, maVaiTro: e.target.value })}
+                    placeholder="VD: KIEM_TOAN"
+                  />
+                  {fieldErr.maVaiTro && <span className="err">{fieldErr.maVaiTro}</span>}
+                </div>
+                <div className="field">
+                  <label>Tên hiển thị *</label>
+                  <input value={vtForm.tenVaiTro} onChange={(e) => setVtForm({ ...vtForm, tenVaiTro: e.target.value })} placeholder="VD: Kiểm toán nội bộ" />
+                  {fieldErr.tenVaiTro && <span className="err">{fieldErr.tenVaiTro}</span>}
+                </div>
+                <div className="field" style={{ gridColumn: '1 / -1' }}>
+                  <label>Chuỗi quyền (&lt;bang&gt;:&lt;r|w|e&gt;, cách nhau dấu phẩy) *</label>
+                  <input
+                    value={vtForm.quyenChuoi}
+                    onChange={(e) => setVtForm({ ...vtForm, quyenChuoi: e.target.value })}
+                    placeholder="VD: can_ho:r,ho:r,lan_nop:r,dong_gop:r"
+                  />
+                  {fieldErr.quyenChuoi && <span className="err">{fieldErr.quyenChuoi}</span>}
+                </div>
               </div>
-              <div className="field">
-                <label>Tên hiển thị *</label>
-                <input value={vtForm.tenVaiTro} onChange={(e) => setVtForm({ ...vtForm, tenVaiTro: e.target.value })} placeholder="VD: Kiểm toán nội bộ" />
-                {fieldErr.tenVaiTro && <span className="err">{fieldErr.tenVaiTro}</span>}
+              <div className="actions">
+                <button type="submit" disabled={dangGui}>{suaVtId ? 'Lưu vai trò' : 'Tạo vai trò mới'}</button>
+                {suaVtId && (
+                  <button type="button" className="secondary" onClick={() => { setSuaVtId(null); setVtForm(EMPTY_VT); }}>
+                    Hủy
+                  </button>
+                )}
               </div>
-              <div className="field" style={{ gridColumn: '1 / -1' }}>
-                <label>Chuỗi quyền (&lt;bang&gt;:&lt;r|w|e&gt;, cách nhau dấu phẩy) *</label>
-                <input
-                  value={vtForm.quyenChuoi}
-                  onChange={(e) => setVtForm({ ...vtForm, quyenChuoi: e.target.value })}
-                  placeholder="VD: can_ho:r,ho:r,lan_nop:r,dong_gop:r"
-                />
-                {fieldErr.quyenChuoi && <span className="err">{fieldErr.quyenChuoi}</span>}
-              </div>
-            </div>
-            <div className="actions">
-              <button type="submit">{suaVtId ? 'Lưu vai trò' : 'Tạo vai trò mới'}</button>
-              {suaVtId && (
-                <button type="button" className="secondary" onClick={() => { setSuaVtId(null); setVtForm(EMPTY_VT); }}>
-                  Hủy
-                </button>
-              )}
-            </div>
-          </form>
+            </form>
+          )}
 
           <table>
             <thead>
@@ -298,7 +317,7 @@ export default function TaiKhoanPage({ currentUser, coQuyenVaiTro, liveTick }) {
                 <th>Mã</th>
                 <th>Tên vai trò</th>
                 <th>Chuỗi quyền</th>
-                <th>Thao tác</th>
+                {coQuyenSuaVaiTro && <th>Thao tác</th>}
               </tr>
             </thead>
             <tbody>
@@ -306,22 +325,24 @@ export default function TaiKhoanPage({ currentUser, coQuyenVaiTro, liveTick }) {
                 <tr key={vt.id}>
                   <td><strong>{vt.maVaiTro}</strong></td>
                   <td>{vt.tenVaiTro}</td>
-                  <td><code>{vt.quyenChuoi}</code></td>
-                  <td>
-                    {vt.maVaiTro !== 'QUAN_TRI' ? (
-                      <button
-                        className="secondary sm"
-                        onClick={() => {
-                          setSuaVtId(vt.id);
-                          setVtForm({ maVaiTro: vt.maVaiTro, tenVaiTro: vt.tenVaiTro, quyenChuoi: vt.quyenChuoi, phienBan: vt.phienBan });
-                        }}
-                      >
-                        Sửa quyền
-                      </button>
-                    ) : (
-                      <span className="badge ok">Khóa cứng *:rwe</span>
-                    )}
-                  </td>
+                  <td className="dai"><code>{vt.quyenChuoi}</code></td>
+                  {coQuyenSuaVaiTro && (
+                    <td>
+                      {vt.maVaiTro !== 'QUAN_TRI' ? (
+                        <button
+                          className="secondary sm"
+                          onClick={() => {
+                            setSuaVtId(vt.id);
+                            setVtForm({ maVaiTro: vt.maVaiTro, tenVaiTro: vt.tenVaiTro, quyenChuoi: vt.quyenChuoi, phienBan: vt.phienBan });
+                          }}
+                        >
+                          Sửa quyền
+                        </button>
+                      ) : (
+                        <span className="badge ok">Khóa cứng *:rwe</span>
+                      )}
+                    </td>
+                  )}
                 </tr>
               ))}
             </tbody>

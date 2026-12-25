@@ -2,6 +2,9 @@ package vn.edu.hust.bluemoon.cauhinh.cache;
 
 import java.time.Duration;
 import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
+import vn.edu.hust.bluemoon.chung.BangEntity;
 import vn.edu.hust.bluemoon.chung.ThucThe;
 
 /**
@@ -23,6 +26,11 @@ public record KhaiBaoCache(String ten, long toiDa, ThoiHan motMay, ThoiHan l1,
         public static ThoiHan giay(long ghi, long lech, long nghi) {
             return new ThoiHan(Duration.ofSeconds(ghi), Duration.ofSeconds(lech), Duration.ofSeconds(nghi));
         }
+    }
+
+    /** Tên mọi bảng mà cache này được phép đọc. */
+    Set<String> bang() {
+        return xoaKhi.keySet().stream().map(BangEntity::tenBang).collect(Collectors.toUnmodifiableSet());
     }
 
     @FunctionalInterface

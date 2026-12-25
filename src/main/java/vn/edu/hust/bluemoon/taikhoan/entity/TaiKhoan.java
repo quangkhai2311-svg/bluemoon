@@ -37,6 +37,10 @@ public class TaiKhoan implements CuaCaNhan {
     @Column(name = "phien_ban", nullable = false, columnDefinition = "bigint default 0")
     private Long phienBan = 0L;
 
+    /** Token mang số này. Tăng lên là mọi phiên đăng nhập cũ hết hiệu lực. */
+    @Column(name = "phien_ban_xac_thuc", nullable = false, columnDefinition = "bigint default 0")
+    private long phienBanXacThuc;
+
     protected TaiKhoan() {
     }
 
@@ -69,11 +73,24 @@ public class TaiKhoan implements CuaCaNhan {
     public boolean isHoatDong() { return hoatDong; }
     public String getSoDienThoai() { return soDienThoai; }
     public Long getPhienBan() { return phienBan; }
+    public long getPhienBanXacThuc() { return phienBanXacThuc; }
 
-    public void doiVaiTro(VaiTro vaiTro) { this.maVaiTro = vaiTro.name(); }
-    public void doiMaVaiTro(String maVaiTro) { this.maVaiTro = maVaiTro; }
-    public void datHoatDong(boolean hoatDong) { this.hoatDong = hoatDong; }
-    public void doiMatKhau(String matKhauDaBam) { this.matKhau = matKhauDaBam; }
+    public void doiVaiTro(VaiTro vaiTro) { doiMaVaiTro(vaiTro.name()); }
+
+    public void doiMaVaiTro(String maVaiTro) {
+        if (!maVaiTro.equals(this.maVaiTro)) phienBanXacThuc++;
+        this.maVaiTro = maVaiTro;
+    }
+
+    public void datHoatDong(boolean hoatDong) {
+        if (hoatDong != this.hoatDong) phienBanXacThuc++;
+        this.hoatDong = hoatDong;
+    }
+
+    public void doiMatKhau(String matKhauDaBam) {
+        phienBanXacThuc++;
+        this.matKhau = matKhauDaBam;
+    }
 
     public void capNhatThongTin(String hoTen, String soDienThoai) {
         this.hoTen = hoTen;

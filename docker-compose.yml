@@ -19,6 +19,7 @@ services:
       replicas: 2
     environment:
       SPRING_PROFILES_ACTIVE: mysql
+      TZ: Asia/Ho_Chi_Minh
       DB_HOST: mysql
       DB_PORT: 3306
       DB_NAME: ${DB_NAME:-bluemoon}
@@ -47,7 +48,8 @@ services:
     image: mysql:8.4
     restart: unless-stopped
     environment:
-      MYSQL_DATABASE: bluemoon
+      TZ: Asia/Ho_Chi_Minh
+      MYSQL_DATABASE: ${DB_NAME:-bluemoon}
       MYSQL_USER: bluemoon
       MYSQL_PASSWORD: ${DB_PASSWORD:?Phai dat DB_PASSWORD, xem .env.example}
       MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:?Phai dat DB_ROOT_PASSWORD, xem .env.example}

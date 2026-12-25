@@ -2,14 +2,40 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { apiDownload, apiFetch, formatTien } from '../api.js';
 import { useTrangBaoCao } from '../PhanTrang.jsx';
 import { thuocTinhNutSuaHuy } from '../quyenPhieu.js';
+import { useMotLan } from '../motLan.js';
+import { hienThoiDiem } from '../ngayGio.js';
+import { usePhieuXacNhan } from '../PhieuXacNhan.jsx';
 import DonGiaKhoanThu from './DonGiaKhoanThu.jsx';
 
 const EMPTY_KT = { maKhoanThu: '', tenKhoanThu: '', loai: 'BAT_BUOC', cachTinh: 'THEO_DIEN_TICH', donGia: '', ghiChu: '' };
 
-export default function KhoanThuPage({ coQuyenSua, coQuyenPhaiThu, coQuyenDongGop, liveTick }) {
+/** Khoản tự nguyện không có đơn giá: ô đó đang ẩn nên giá trị gõ từ trước không được gửi theo. */
+function khoanThuCanGui(f) {
+  return f.loai === 'TU_NGUYEN' ? { ...f, cachTinh: null, donGia: null } : f;
+}
+
+export default function KhoanThuPage({
+  coQuyenXuat,
+  coQuyenSua,
+  coQuyenPhaiThu,
+  coQuyenDongGop,
+  coQuyenLapKy = coQuyenSua && coQuyenPhaiThu,
+  coQuyenLapLai = coQuyenSua && coQuyenPhaiThu,
+  coQuyenChotKy = coQuyenSua && coQuyenPhaiThu,
+  coQuyenHuyKy = coQuyenSua && coQuyenPhaiThu,
+  coQuyenMoDot = coQuyenSua,
+  coQuyenMoChot = false,
+  coQuyenDoiGia = coQuyenSua,
+  coQuyenXemKy = true,
+  coQuyenXemPhaiThu = true,
+  coQuyenXemDot = true,
+  coQuyenXemDongGop = true,
+  liveTick,
+}) {
   const [list, setList] = useState([]);
   const [selected, setSelected] = useState(null);
   const [detail, setDetail] = useState(null);
+  const [savingDot, setSavingDot] = useState(false);
   const [ktForm, setKtForm] = useState(EMPTY_KT);
   const now = new Date();
   const [kyForm, setKyForm] = useState({ thang: now.getMonth() + 1, nam: now.getFullYear(), hanNop: '' });
@@ -21,7 +47,9 @@ export default function KhoanThuPage({ coQuyenSua, coQuyenPhaiThu, coQuyenDongGo
   const [msg, setMsg] = useState('');
   const [err, setErr] = useState('');
   const [fieldErr, setFieldErr] = useState({});
+  const [dangGui, motLan] = useMotLan();
   const listAbortRef = useRef(null);
+  const xacNhan = usePhieuXacNhan({ coQuyenIn: coQuyenDongGop, onError: setErr });
   const selection = useRef(null);
   const { data: kyDetail, page: kyPage, hasNext, load, changePage } =
     useTrangBaoCao(null, liveTick, 'dsPhaiThu', setErr);
@@ -44,6 +72,7 @@ export default function KhoanThuPage({ coQuyenSua, coQuyenPhaiThu, coQuyenDongGo
       setSelected(null);
       setDotDangXem(null);
       setDotDetail(null);
+      xacNhan.dong();
       setXemTruoc(null);
       setDieuChinh(null);
       load(null);
@@ -70,50 +99,54 @@ export default function KhoanThuPage({ coQuyenSua, coQuyenPhaiThu, coQuyenDongGo
     return () => ctrl.abort();
   }, [detail, liveTick]);
 
-  const taoKhoanThu = async (e) => {
+  const taoKhoanThu = (e) => {
     e.preventDefault();
-    setMsg('');
-    setErr('');
-    setFieldErr({});
-    const source = selection.current;
-    try {
-      const k = await apiFetch('/api/khoan-thu', { method: 'POST', body: JSON.stringify(ktForm) });
-      loadList();
-      if (selection.current !== source) return;
-      setMsg(`Đã tạo khoản thu ${k.maKhoanThu}`);
-      setKtForm(EMPTY_KT);
-      loadDetail(k.id);
-    } catch (e2) {
-      if (selection.current !== source) return;
-      setErr(e2.message);
-      setFieldErr(e2.loi || {});
-    }
+    return motLan(async () => {
+      setMsg('');
+      setErr('');
+      setFieldErr({});
+      const source = selection.current;
+      try {
+        const k = await apiFetch('/api/khoan-thu', { method: 'POST', body: JSON.stringify(khoanThuCanGui(ktForm)) });
+        loadList();
+        if (selection.current !== source) return;
+        setMsg(`Đã tạo khoản thu ${k.maKhoanThu}`);
+        setKtForm(EMPTY_KT);
+        loadDetail(k.id);
+      } catch (e2) {
+        if (selection.current !== source) return;
+        setErr(e2.message);
+        setFieldErr(e2.loi || {});
+      }
+    });
   };
 
-  const lapKy = async (e) => {
+  const lapKy = (e) => {
     e.preventDefault();
-    setMsg('');
-    setErr('');
-    setFieldErr({});
-    const source = selection.current;
-    try {
-      const kq = await apiFetch(`/api/khoan-thu/${selected.khoanThu.id}/ky`, {
-        method: 'POST',
-        body: JSON.stringify({ thang: Number(kyForm.thang), nam: Number(kyForm.nam), hanNop: kyForm.hanNop }),
-      });
-      if (selection.current !== source) return;
-      setMsg(`Kỳ ${kq.kyThu.thang}/${kq.kyThu.nam}: lập mới ${kq.lapMoi}, giữ nguyên ${kq.giuNguyen}, chưa lập được ${kq.chuaLapDuoc}`);
-      setXemTruoc(null);
-      loadDetail(selected.khoanThu.id);
-      loadKy(kq.kyThu.id);
-    } catch (e2) {
-      if (selection.current !== source) return;
-      setErr(e2.message);
-      setFieldErr(e2.loi || {});
-    }
+    return motLan(async () => {
+      setMsg('');
+      setErr('');
+      setFieldErr({});
+      const source = selection.current;
+      try {
+        const kq = await apiFetch(`/api/khoan-thu/${selected.khoanThu.id}/ky`, {
+          method: 'POST',
+          body: JSON.stringify({ thang: Number(kyForm.thang), nam: Number(kyForm.nam), hanNop: kyForm.hanNop }),
+        });
+        if (selection.current !== source) return;
+        setMsg(`Kỳ ${kq.kyThu.thang}/${kq.kyThu.nam}: lập mới ${kq.lapMoi}, giữ nguyên ${kq.giuNguyen}, chưa lập được ${kq.chuaLapDuoc}`);
+        setXemTruoc(null);
+        loadDetail(selected.khoanThu.id);
+        loadKy(kq.kyThu.id);
+      } catch (e2) {
+        if (selection.current !== source) return;
+        setErr(e2.message);
+        setFieldErr(e2.loi || {});
+      }
+    });
   };
 
-  const lapLai = async (kyId) => {
+  const lapLai = (kyId) => motLan(async () => {
     setMsg('');
     setErr('');
     const source = selection.current;
@@ -126,7 +159,7 @@ export default function KhoanThuPage({ coQuyenSua, coQuyenPhaiThu, coQuyenDongGo
       if (selection.current !== source) return;
       setErr(e.message);
     }
-  };
+  });
 
   const soatKy = async () => {
     setErr('');
@@ -144,7 +177,7 @@ export default function KhoanThuPage({ coQuyenSua, coQuyenPhaiThu, coQuyenDongGo
     }
   };
 
-  const huyKy = async (ky) => {
+  const huyKy = (ky) => motLan(async () => {
     const lyDo = window.prompt(`Lý do hủy kỳ tháng ${ky.thang}/${ky.nam} (xóa số phải thu của mọi hộ trong kỳ):`);
     if (!lyDo || !lyDo.trim()) return;
     setMsg('');
@@ -160,40 +193,66 @@ export default function KhoanThuPage({ coQuyenSua, coQuyenPhaiThu, coQuyenDongGo
     } catch (e) {
       if (selection.current === source) setErr(e.message);
     }
-  };
+  });
 
-  const luuDieuChinh = async (e) => {
+  const luuDieuChinh = (e) => {
     e.preventDefault();
-    setMsg('');
-    setErr('');
-    setFieldErr({});
-    try {
-      await apiFetch(`/api/phai-thu/${dieuChinh.id}/dieu-chinh`, {
-        method: 'POST', body: JSON.stringify({ soPhaiThuMoi: dieuChinh.soPhaiThuMoi, lyDo: dieuChinh.lyDo }),
-      });
-      setMsg(`Đã điều chỉnh số phải thu của hộ ${dieuChinh.maHo}`);
-      setDieuChinh(null);
-      changePage(kyPage);
-    } catch (e2) {
-      setErr(e2.message);
-      setFieldErr(e2.loi || {});
-    }
+    return motLan(async () => {
+      setMsg('');
+      setErr('');
+      setFieldErr({});
+      const source = selection.current;
+      try {
+        await apiFetch(`/api/phai-thu/${dieuChinh.id}/dieu-chinh`, {
+          method: 'POST', body: JSON.stringify({ soPhaiThuMoi: dieuChinh.soPhaiThuMoi, lyDo: dieuChinh.lyDo, phienBan: dieuChinh.phienBan }),
+        });
+        if (selection.current !== source) return;
+        setMsg(`Đã điều chỉnh số phải thu của hộ ${dieuChinh.maHo}`);
+        setDieuChinh(null);
+        changePage(kyPage);
+      } catch (e2) {
+        if (selection.current !== source) return;
+        setErr(e2.message);
+        setFieldErr(e2.loi || {});
+      }
+    });
   };
 
-  const chotKy = async (kyId) => {
+  const chotKy = (kyId) => motLan(async () => {
     setMsg('');
     setErr('');
+    const source = selection.current;
     try {
       const ky = await apiFetch(`/api/ky-thu/${kyId}/chot`, { method: 'POST' });
+      if (selection.current !== source) return;
       setMsg(`Đã chốt sổ kỳ tháng ${ky.thang}/${ky.nam} — khóa mọi thao tác ghi/hủy phiếu`);
+      setDieuChinh(null);
       if (selected) loadDetail(selected.khoanThu.id);
+      if (kyDetail?.kyThu?.id === kyId) loadKy(kyId);
     } catch (e) {
-      setErr(e.message);
+      if (selection.current === source) setErr(e.message);
     }
-  };
+  });
+
+  const moChotKy = (ky) => motLan(async () => {
+    if (!window.confirm(`Mở lại sổ kỳ tháng ${ky.thang}/${ky.nam}? Phiếu thu của kỳ này sẽ sửa, hủy được trở lại. Việc này được ghi vào nhật ký.`)) return;
+    setMsg('');
+    setErr('');
+    const source = selection.current;
+    try {
+      await apiFetch(`/api/ky-thu/${ky.id}/mo-chot`, { method: 'POST' });
+      if (selection.current !== source) return;
+      setMsg(`Đã mở lại sổ kỳ tháng ${ky.thang}/${ky.nam}`);
+      loadDetail(selected.khoanThu.id);
+      if (kyDetail?.kyThu?.id === ky.id) loadKy(ky.id);
+    } catch (e) {
+      if (selection.current === source) setErr(e.message);
+    }
+  });
 
   function xemDot(id) {
     setErr('');
+    xacNhan.dong();
     setDotDetail(null);
     setDotDangXem(id == null ? null : { id });
   }
@@ -207,19 +266,20 @@ export default function KhoanThuPage({ coQuyenSua, coQuyenPhaiThu, coQuyenDongGo
     return () => ctrl.abort();
   }, [dotDangXem, liveTick]);
 
-  const huyDongGop = async (dgId, dotId) => {
+  const huyDongGop = (dgId, dotId) => motLan(async () => {
     const lyDo = window.prompt('Nhập lý do hủy phiếu đóng góp:');
     if (!lyDo || !lyDo.trim()) return;
     setErr('');
     setMsg('');
     try {
       await apiFetch(`/api/dong-gop/${dgId}/huy`, { method: 'POST', body: JSON.stringify({ lyDo }) });
+      xacNhan.dongNeuLa('dong-gop', dgId);
       setMsg(`Đã hủy phiếu đóng góp DG-${String(dgId).padStart(6, '0')}`);
       setDotDangXem(current => current?.id === dotId ? { id: dotId } : current);
     } catch (e) {
       setErr(e.message);
     }
-  };
+  });
 
   const xuatDotExcel = async (dotId) => {
     setErr('');
@@ -232,6 +292,8 @@ export default function KhoanThuPage({ coQuyenSua, coQuyenPhaiThu, coQuyenDongGo
 
   const moDot = async (e) => {
     e.preventDefault();
+    if (savingDot) return;
+    setSavingDot(true);
     setMsg('');
     setErr('');
     setFieldErr({});
@@ -246,6 +308,8 @@ export default function KhoanThuPage({ coQuyenSua, coQuyenPhaiThu, coQuyenDongGo
       if (selection.current !== source) return;
       setErr(e2.message);
       setFieldErr(e2.loi || {});
+    } finally {
+      setSavingDot(false);
     }
   };
 
@@ -259,6 +323,7 @@ export default function KhoanThuPage({ coQuyenSua, coQuyenPhaiThu, coQuyenDongGo
 
       {msg && <div className="alert success">{msg}</div>}
       {err && <div className="alert error">{err}</div>}
+      {xacNhan.khung}
 
       {coQuyenSua && (
         <div className="card">
@@ -304,7 +369,7 @@ export default function KhoanThuPage({ coQuyenSua, coQuyenPhaiThu, coQuyenDongGo
               </div>
             </div>
             <div className="actions">
-              <button type="submit">Tạo khoản thu</button>
+              <button type="submit" disabled={dangGui}>Tạo khoản thu</button>
             </div>
           </form>
         </div>
@@ -332,9 +397,11 @@ export default function KhoanThuPage({ coQuyenSua, coQuyenPhaiThu, coQuyenDongGo
                 <td>{k.tenCachTinh || '—'}</td>
                 <td>{k.donGia ? formatTien(k.donGia) : '—'}</td>
                 <td>
-                  <button className="secondary sm" onClick={() => loadDetail(k.id)}>
-                    Xem kỳ / đợt
-                  </button>
+                  {(k.loai === 'BAT_BUOC' ? coQuyenXemKy : coQuyenXemDot) && (
+                    <button className="secondary sm" onClick={() => loadDetail(k.id)}>
+                      Xem kỳ / đợt
+                    </button>
+                  )}
                 </td>
               </tr>
             ))}
@@ -348,12 +415,12 @@ export default function KhoanThuPage({ coQuyenSua, coQuyenPhaiThu, coQuyenDongGo
             {selected.khoanThu.maKhoanThu} — {selected.khoanThu.tenKhoanThu} ({selected.khoanThu.tenLoai})
           </h2>
 
-          <DonGiaKhoanThu key={selected.khoanThu.id} chiTiet={selected} coQuyenSua={coQuyenSua}
+          <DonGiaKhoanThu key={selected.khoanThu.id} chiTiet={selected} coQuyenSua={coQuyenSua} coQuyenDoiGia={coQuyenDoiGia}
                           onXong={(thongBao) => { setErr(''); setMsg(thongBao); loadList(); loadDetail(selected.khoanThu.id); }} />
 
           {selected.khoanThu.loai === 'BAT_BUOC' ? (
             <>
-              {coQuyenSua && !selected.khoanThu.ngungApDung && (
+              {coQuyenLapKy && !selected.khoanThu.ngungApDung && (
                 <form onSubmit={lapKy} style={{ marginBottom: 16 }}>
                   <div className="grid-2">
                     <div className="field">
@@ -372,8 +439,8 @@ export default function KhoanThuPage({ coQuyenSua, coQuyenPhaiThu, coQuyenDongGo
                     </div>
                   </div>
                   <div className="actions">
-                    <button type="button" className="secondary" onClick={soatKy}>Xem trước</button>
-                    <button type="submit">Lập kỳ thu (US-009)</button>
+                    {coQuyenXemPhaiThu && <button type="button" className="secondary" onClick={soatKy}>Xem trước</button>}
+                    <button type="submit" disabled={dangGui}>Lập kỳ thu (US-009)</button>
                   </div>
                   {xemTruoc && (
                     <div className="alert" style={{ background: '#f1f5f9', marginTop: 12 }}>
@@ -414,12 +481,13 @@ export default function KhoanThuPage({ coQuyenSua, coQuyenPhaiThu, coQuyenDongGo
                       <td>{ky.hanNop || '—'}</td>
                       <td>{ky.nguoiLap}</td>
                       <td style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                        <button className="secondary sm" onClick={() => loadKy(ky.id)}>Bảng phải thu</button>
-                        {coQuyenSua && !ky.daChot && (
+                        {coQuyenXemPhaiThu && <button className="secondary sm" onClick={() => loadKy(ky.id)}>Bảng phải thu</button>}
+                        {ky.daChot && coQuyenMoChot && <button className="secondary sm" disabled={dangGui} onClick={() => moChotKy(ky)}>Mở chốt</button>}
+                        {!ky.daChot && (
                           <>
-                            <button className="sm" onClick={() => lapLai(ky.id)}>Lập lại</button>
-                            <button className="secondary sm" onClick={() => chotKy(ky.id)}>Chốt sổ</button>
-                            {coQuyenPhaiThu && <button className="danger sm" onClick={() => huyKy(ky)}>Hủy kỳ</button>}
+                            {coQuyenLapLai && <button className="sm" disabled={dangGui} onClick={() => lapLai(ky.id)}>Lập lại</button>}
+                            {coQuyenChotKy && <button className="secondary sm" disabled={dangGui} onClick={() => chotKy(ky.id)}>Chốt sổ</button>}
+                            {coQuyenHuyKy && <button className="danger sm" disabled={dangGui} onClick={() => huyKy(ky)}>Hủy kỳ</button>}
                           </>
                         )}
                       </td>
@@ -433,27 +501,27 @@ export default function KhoanThuPage({ coQuyenSua, coQuyenPhaiThu, coQuyenDongGo
             </>
           ) : (
             <>
-              {coQuyenSua && !selected.khoanThu.ngungApDung && (
+              {coQuyenMoDot && !selected.khoanThu.ngungApDung && (
                 <form onSubmit={moDot} style={{ marginBottom: 16 }}>
                   <div className="grid-2">
                     <div className="field">
                       <label>Tên đợt đóng góp *</label>
-                      <input value={dotForm.tenDot} onChange={(e) => setDotForm({ ...dotForm, tenDot: e.target.value })} placeholder="VD: Quỹ khuyến học 2026" />
+                      <input value={dotForm.tenDot} disabled={savingDot} onChange={(e) => setDotForm({ ...dotForm, tenDot: e.target.value })} placeholder="VD: Quỹ khuyến học 2026" />
                       {fieldErr.tenDot && <span className="err">{fieldErr.tenDot}</span>}
                     </div>
                     <div className="field">
                       <label>Từ ngày *</label>
-                      <input type="date" value={dotForm.ngayBatDau} onChange={(e) => setDotForm({ ...dotForm, ngayBatDau: e.target.value })} />
+                      <input type="date" value={dotForm.ngayBatDau} disabled={savingDot} onChange={(e) => setDotForm({ ...dotForm, ngayBatDau: e.target.value })} />
                       {fieldErr.ngayBatDau && <span className="err">{fieldErr.ngayBatDau}</span>}
                     </div>
                     <div className="field">
                       <label>Đến ngày *</label>
-                      <input type="date" value={dotForm.ngayKetThuc} onChange={(e) => setDotForm({ ...dotForm, ngayKetThuc: e.target.value })} />
+                      <input type="date" value={dotForm.ngayKetThuc} disabled={savingDot} onChange={(e) => setDotForm({ ...dotForm, ngayKetThuc: e.target.value })} />
                       {fieldErr.ngayKetThuc && <span className="err">{fieldErr.ngayKetThuc}</span>}
                     </div>
                   </div>
                   <div className="actions">
-                    <button type="submit">Mở đợt đóng góp</button>
+                    <button type="submit" disabled={savingDot}>Mở đợt đóng góp</button>
                   </div>
                 </form>
               )}
@@ -473,8 +541,8 @@ export default function KhoanThuPage({ coQuyenSua, coQuyenPhaiThu, coQuyenDongGo
                       <td>{d.ngayBatDau} → {d.ngayKetThuc}</td>
                       <td>{d.nguoiMo}</td>
                       <td style={{ display: 'flex', gap: 6 }}>
-                        <button className="secondary sm" onClick={() => xemDot(d.id)}>Danh sách đóng góp</button>
-                        <button className="secondary sm" onClick={() => xuatDotExcel(d.id)}>Xuất Excel</button>
+                        {coQuyenXemDongGop && <button className="secondary sm" onClick={() => xemDot(d.id)}>Danh sách đóng góp</button>}
+                        {coQuyenXuat && <button className="secondary sm" onClick={() => xuatDotExcel(d.id)}>Xuất Excel</button>}
                       </td>
                     </tr>
                   ))}
@@ -500,12 +568,13 @@ export default function KhoanThuPage({ coQuyenSua, coQuyenPhaiThu, coQuyenDongGo
                         const nutSuaHuy = thuocTinhNutSuaHuy(dg);
                         return (
                           <tr key={dg.id} style={daHuy ? { opacity: 0.65 } : undefined}>
-                            <td>{dg.thoiDiem}</td>
+                            <td>{hienThoiDiem(dg.thoiDiem)}</td>
                             <td><strong>{dg.maHo}</strong> ({dg.maCanHo})</td>
                             <td style={daHuy ? { textDecoration: 'line-through' } : undefined}>{formatTien(dg.soTien)}</td>
                             <td>{dg.tenHinhThuc}</td>
                             <td>{daHuy ? <span className="badge off" title={dg.lyDoHuy}>Đã hủy</span> : <span className="badge ok">Hợp lệ</span>}</td>
-                            <td>
+                            <td style={{ display: 'flex', gap: 6 }}>
+                              <button type="button" className="secondary sm" onClick={() => xacNhan.mo('dong-gop', dg.id)}>Giấy xác nhận</button>
                               {coQuyenDongGop && !daHuy && (
                                 <button type="button" className="secondary sm" {...nutSuaHuy} onClick={() => huyDongGop(dg.id, dotDetail.dot.id)}>
                                   Hủy
@@ -532,7 +601,7 @@ export default function KhoanThuPage({ coQuyenSua, coQuyenPhaiThu, coQuyenDongGo
           <h2>
             Bảng phải thu — {kyDetail.kyThu.tenKhoanThu} (Tháng {kyDetail.kyThu.thang}/{kyDetail.kyThu.nam})
           </h2>
-          {dieuChinh && (
+          {suaDuocKy && dieuChinh && (
             <form onSubmit={luuDieuChinh} style={{ marginBottom: 16 }}>
               <h3 style={{ fontSize: 15 }}>Điều chỉnh số phải thu của hộ {dieuChinh.maHo}</h3>
               <div className="grid-2">
@@ -550,7 +619,7 @@ export default function KhoanThuPage({ coQuyenSua, coQuyenPhaiThu, coQuyenDongGo
                 </div>
               </div>
               <div className="actions">
-                <button type="submit">Lưu điều chỉnh</button>
+                <button type="submit" disabled={dangGui}>Lưu điều chỉnh</button>
                 <button type="button" className="secondary" onClick={() => setDieuChinh(null)}>Bỏ qua</button>
               </div>
             </form>
@@ -591,7 +660,7 @@ export default function KhoanThuPage({ coQuyenSua, coQuyenPhaiThu, coQuyenDongGo
                     <td>
                       {p.trangThai === 'DA_LAP' && (
                         <button type="button" className="secondary sm"
-                                onClick={() => { setFieldErr({}); setDieuChinh({ id: p.id, maHo: p.maHo, soPhaiThuMoi: String(p.soPhaiThu), lyDo: '' }); }}>
+                                onClick={() => { setFieldErr({}); setDieuChinh({ id: p.id, maHo: p.maHo, soPhaiThuMoi: String(p.soPhaiThu), lyDo: '', phienBan: p.phienBan }); }}>
                           Điều chỉnh
                         </button>
                       )}

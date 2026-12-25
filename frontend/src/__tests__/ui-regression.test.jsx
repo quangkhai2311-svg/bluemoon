@@ -1,5 +1,5 @@
 import React from 'react';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import CongNoPage from '../pages/CongNoPage.jsx';
@@ -59,6 +59,20 @@ describe('UI Regression Suite (CongNo, TaiKhoan, KhoanThu, NopTien, ThongKe)', (
       expect(screen.getByText('H1')).toBeInTheDocument();
     });
     expect(screen.queryByRole('button', { name: /Trang sau/i })).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ['CongNoPage', () => import('../pages/CongNoPage.jsx')],
+    ['ThongKePage', () => import('../pages/ThongKePage.jsx')],
+  ])('%s: chỉ người có quyền xuất mới thấy nút Xuất Excel', async (_ten, nap) => {
+    apiFetch.mockImplementation(async (url) => (url.startsWith('/api/khoan-thu') ? [] : null));
+    const { default: Trang } = await nap();
+    const { unmount } = render(<Trang liveTick={0} khoanThuTick={0} coQuyenXuat={true} />);
+    expect(await screen.findByRole('button', { name: /Xuất Excel/i })).toBeInTheDocument();
+    unmount();
+    render(<Trang liveTick={0} khoanThuTick={0} coQuyenXuat={false} />);
+    await waitFor(() => expect(apiFetch).toHaveBeenCalled());
+    expect(screen.queryByRole('button', { name: /Xuất Excel/i })).not.toBeInTheDocument();
   });
 
   it('TaiKhoanPage: khóa nút Đăng ký khi API /api/vai-tro thất bại (không gán nhầm CAN_BO_CU_DAN)', async () => {
@@ -158,7 +172,7 @@ describe('UI Regression Suite (CongNo, TaiKhoan, KhoanThu, NopTien, ThongKe)', (
       return [];
     });
 
-    render(<CongNoPage liveTick={0} khoanThuTick={0} />);
+    render(<CongNoPage coQuyenXuat={true} liveTick={0} khoanThuTick={0} />);
     await waitFor(() => expect(screen.getByText('H009')).toBeInTheDocument());
     expect(screen.getByRole('button', { name: /Xuất Excel/i })).toBeInTheDocument();
 
@@ -308,11 +322,15 @@ describe('UI Regression Suite (CongNo, TaiKhoan, KhoanThu, NopTien, ThongKe)', (
     const nk = (id, hoTen, quanHeChuHo) => ({ id, maNhanKhau: `NK${id}`, hoTen, quanHeChuHo, ngaySinh: '2000-01-01' });
     const ba = [nk(1, 'An', 'Chủ hộ'), nk(2, 'Bình', 'Vợ'), nk(3, 'Châu', 'Con')];
 
-    function moTrang(ho, dangO = ba) {
+    function moTrang(ho, dangO = ba, cuTru = {}) {
       const hienTai = { ho: { id: 9, maHo: 'H9', maCanHo: 'A9', canHoId: 90, nguoiDaiDien: 'An', phienBan: 4, ...ho }, dangO, lichSu: [] };
       apiFetch.mockImplementation(async (url) => {
         if (url === '/api/ho/9') return structuredClone(hienTai);
         if (url.startsWith('/api/can-ho')) return [{ id: 90, maCanHo: 'A9' }, { id: 91, maCanHo: 'B1' }];
+        if (url.endsWith('/cu-tru')) {
+          if (!cuTru) throw new Error('Lỗi');
+          return cuTru;
+        }
         return url.endsWith('/tam-tru') ? [] : { maHo: 'H10', maCanHo: 'B1', nguoiDaiDien: 'Bình' };
       });
       const page = tick => (
@@ -327,6 +345,18 @@ describe('UI Regression Suite (CongNo, TaiKhoan, KhoanThu, NopTien, ThongKe)', (
       await waitFor(() => expect(apiFetch.mock.calls.some(([u]) => u === url)).toBe(true));
       return JSON.parse(apiFetch.mock.calls.find(([u]) => u === url)[1].body);
     };
+
+    it('hiện cư trú của từng người; không đọc được thì không bịa ra "Thường trú"', async () => {
+      moTrang({}, ba, { 2: 'Hết hạn tạm trú từ 01/06/2027' });
+      const cot = (await screen.findByText('Cư trú')).cellIndex;
+      const o = ten => screen.getAllByText(ten).map(x => x.closest('tr')).find(Boolean).cells[cot].textContent;
+      expect(o('Bình')).toBe('Hết hạn tạm trú từ 01/06/2027');
+      expect(o('Châu')).toBe('Thường trú');
+      cleanup();
+      moTrang({}, ba, null);
+      await screen.findByText(/Nhân khẩu đang ở/);
+      expect(screen.queryByText('Cư trú')).toBeNull();
+    });
 
     it('đổi chủ hộ gửi quan hệ mới của mọi người còn lại và phiên bản lúc mở form', async () => {
       const { hienTai, taiLai } = moTrang({ chuHoId: 1 });

@@ -1,7 +1,7 @@
 {
   "name": "bluemoon-frontend",
   "private": true,
-  "version": "0.1.0-sprint1",
+  "version": "0.3.0-sprint3",
   "type": "module",
   "scripts": {
     "dev": "vite",

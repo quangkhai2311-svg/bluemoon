@@ -10,6 +10,9 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.data.domain.PageRequest;
+import java.util.List;
+import vn.edu.hust.bluemoon.cudan.dto.HoDto;
 import vn.edu.hust.bluemoon.chung.NghiepVuException;
 import vn.edu.hust.bluemoon.cudan.dto.CanHoForm;
 import vn.edu.hust.bluemoon.cudan.dto.ChuyenDiForm;
@@ -233,6 +236,19 @@ public class CuDanTest {
         }
 
         @Test
+        void khongChuyenDenTruocNgayLapHo() {
+            Ho h = taoHo("A1203", "H001");
+            var f = nhanKhau("NK002", "Trần Thị Bình", "1985-03-15");
+            f.setNgayChuyenDen(h.getNgayLap().minusDays(1).toString());
+            assertThatThrownBy(() -> nhanKhauService.chuyenDen(h.getId(), f, "canbo"))
+                    .isInstanceOf(NghiepVuException.class).hasMessageContaining("ngày lập hộ");
+            assertThat(nhanKhauService.dangO(h.getId())).isEmpty();
+            f.setNgayChuyenDen(h.getNgayLap().toString());
+            nhanKhauService.chuyenDen(h.getId(), f, "canbo");
+            assertThat(nhanKhauService.dangO(h.getId())).hasSize(1);
+        }
+
+        @Test
         void AC2_nguoiDaChuyenDiCoTheChuyenDenHoKhac() {
             Ho h1 = taoHo("A1203", "H001");
             Ho h2 = taoHo("A1204", "H002");
@@ -281,22 +297,26 @@ public class CuDanTest {
     @Nested
     class US003_TimSuaHo {
 
+        private List<HoDto> timHo(String tuKhoa) {
+            return hoService.dsDto(HoService.KieuTim.CHUA, tuKhoa, PageRequest.of(0, 50));
+        }
+
         @Test
         void AC1_timTheoMaHoHoacCanHo() {
             taoHo("A1203", "H001");
             taoHo("B0705", "H002");
-            assertThat(hoService.timKiem("h002")).extracting(Ho::getMaHo).containsExactly("H002");
-            assertThat(hoService.timKiem("a1203")).extracting(Ho::getMaHo).containsExactly("H001");
-            assertThat(hoService.timKiem("  ")).hasSize(2);
+            assertThat(timHo("h002")).extracting(HoDto::maHo).containsExactly("H002");
+            assertThat(timHo("a1203")).extracting(HoDto::maHo).containsExactly("H001");
+            assertThat(timHo("  ")).hasSize(2);
         }
 
         @Test
         void AC2_khongKhopThiDanhSachRong() {
             taoHo("A1203", "H001");
-            assertThat(hoService.timKiem("H999")).isEmpty();
+            assertThat(timHo("H999")).isEmpty();
             // ký tự đặc biệt của LIKE được hiểu đúng nghĩa đen, không khớp tất cả
-            assertThat(hoService.timKiem("%")).isEmpty();
-            assertThat(hoService.timKiem("_")).isEmpty();
+            assertThat(timHo("%")).isEmpty();
+            assertThat(timHo("_")).isEmpty();
         }
 
         @Test
@@ -350,19 +370,19 @@ public class CuDanTest {
         @Test
         void AC1_trongKhoangThiHienTamTru() {
             tamTruService.ghi(h.getId(), dot(LoaiTamTru.TAM_TRU, "2026-12-01", "2027-05-31"), "canbo");
-            assertThat(tamTruService.trangThai(nk.getId(), LocalDate.of(2026, 12, 1))).startsWith("Tạm trú");
-            assertThat(tamTruService.trangThai(nk.getId(), LocalDate.of(2027, 5, 31))).isEqualTo("Tạm trú đến 31/05/2027");
-            assertThat(tamTruService.trangThai(nk.getId(), LocalDate.of(2026, 11, 30))).isEqualTo(TamTruService.THUONG_TRU);
+            assertThat(tamTruService.cuTru(h.getId(), LocalDate.of(2026, 12, 1)).get(nk.getId())).startsWith("Tạm trú");
+            assertThat(tamTruService.cuTru(h.getId(), LocalDate.of(2027, 5, 31)).get(nk.getId())).isEqualTo("Tạm trú đến 31/05/2027");
+            assertThat(tamTruService.cuTru(h.getId(), LocalDate.of(2026, 11, 30)).get(nk.getId())).isNull();
             // hết hạn thì nhắc gia hạn hoặc ghi chuyển đi
-            assertThat(tamTruService.trangThai(nk.getId(), LocalDate.of(2027, 6, 1))).isEqualTo("Hết hạn tạm trú từ 01/06/2027");
+            assertThat(tamTruService.cuTru(h.getId(), LocalDate.of(2027, 6, 1)).get(nk.getId())).isEqualTo("Hết hạn tạm trú từ 01/06/2027");
         }
 
         @Test
         void AC2_tamVangVanThuocHoCu() {
             tamTruService.ghi(h.getId(), dot(LoaiTamTru.TAM_VANG, "2026-12-10", "2027-01-10"), "canbo");
-            assertThat(tamTruService.trangThai(nk.getId(), LocalDate.of(2026, 12, 25))).isEqualTo("Tạm vắng đến 10/01/2027");
+            assertThat(tamTruService.cuTru(h.getId(), LocalDate.of(2026, 12, 25)).get(nk.getId())).isEqualTo("Tạm vắng đến 10/01/2027");
             assertThat(nhanKhauService.dangO(h.getId())).extracting(NhanKhau::getMaNhanKhau).containsExactly("NK001");
-            assertThat(tamTruService.trangThai(nk.getId(), LocalDate.of(2027, 1, 11))).isEqualTo(TamTruService.THUONG_TRU);
+            assertThat(tamTruService.cuTru(h.getId(), LocalDate.of(2027, 1, 11)).get(nk.getId())).isNull();
         }
 
         @Test

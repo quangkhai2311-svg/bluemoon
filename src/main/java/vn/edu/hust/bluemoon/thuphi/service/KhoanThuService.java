@@ -1,5 +1,7 @@
 package vn.edu.hust.bluemoon.thuphi.service;
 
+import static vn.edu.hust.bluemoon.cauhinh.db.CanDong.canDua;
+
 import jakarta.validation.Valid;
 import java.math.BigDecimal;
 import java.time.Clock;
@@ -11,6 +13,7 @@ import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 import vn.edu.hust.bluemoon.cauhinh.baomat.YeuCauQuyen;
 import vn.edu.hust.bluemoon.cauhinh.db.DbGateway;
+import vn.edu.hust.bluemoon.cauhinh.db.DieuTietTheo;
 import vn.edu.hust.bluemoon.cauhinh.db.TheoLuat;
 import vn.edu.hust.bluemoon.chung.NgayThang;
 import vn.edu.hust.bluemoon.chung.SoTien;
@@ -74,10 +77,11 @@ public class KhoanThuService {
      * Đổi đơn giá từ một tháng trở đi. Kỳ đã lập giữ giá cũ, nên không nhận tháng đã có kỳ:
      * nếu nhận, bảng giá và kỳ đó sẽ nói hai con số khác nhau. Giữ khoản thu để không lập kỳ xen giữa.
      */
-    @YeuCauQuyen(ghi = KhoanThu.class)
+    @YeuCauQuyen(doc = KyThu.class, ghi = KhoanThu.class)
     @TheoLuat(LuatThuPhi.DoiDonGia.class)
+    @DieuTietTheo(KhoanThu.class)
     public KhoanThu doiDonGia(Long id, @Valid DonGiaForm f, String nguoiDat) {
-        KhoanThu k = db.layDeSua(KhoanThu.class, id);
+        KhoanThu k = db.layDeSua(KhoanThu.class, id, f.phienBan());
         LocalDate dauThang = LocalDate.of(f.nam(), f.thang(), 1);
         BigDecimal cu = k.donGiaTai(dauThang);
         BigDecimal gia = SoTien.doc(f.donGia());
@@ -89,8 +93,9 @@ public class KhoanThuService {
 
     @YeuCauQuyen(ghi = KhoanThu.class)
     @TheoLuat(LuatThuPhi.SuaKhoanThu.class)
+    @DieuTietTheo(KhoanThu.class)
     public KhoanThu capNhat(Long id, @Valid SuaKhoanThuForm f) {
-        KhoanThu k = db.layDeSua(KhoanThu.class, id);
+        KhoanThu k = db.layDeSua(KhoanThu.class, id, f.phienBan());
         if (k.isNgungApDung() != f.ngungApDung()) {
             nhatKy.ghi(f.ngungApDung() ? "NGUNG_KHOAN_THU" : "AP_DUNG_LAI_KHOAN_THU", k.getMaKhoanThu(), f.tenKhoanThu());
         }
@@ -98,10 +103,11 @@ public class KhoanThuService {
         return k;
     }
 
-    @YeuCauQuyen(ghi = DotDongGop.class)
+    @YeuCauQuyen(doc = KhoanThu.class, ghi = DotDongGop.class)
     @TheoLuat(LuatThuPhi.MoDot.class)
+    @DieuTietTheo(KhoanThu.class)
     public DotDongGop moDot(Long khoanThuId, @Valid DotDongGopForm f, String nguoiMo) {
-        KhoanThu k = db.layDeSua(KhoanThu.class, khoanThuId);
+        KhoanThu k = db.lay(canDua(KhoanThu.class, khoanThuId)).mot(KhoanThu.class, khoanThuId);
         return db.them(new DotDongGop(k, f.getTenDot(), NgayThang.doc(f.getNgayBatDau()), NgayThang.doc(f.getNgayKetThuc()), nguoiMo));
     }
 }

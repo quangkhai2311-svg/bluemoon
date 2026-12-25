@@ -13,7 +13,7 @@ import vn.edu.hust.bluemoon.taikhoan.truyvan.HoiTaiKhoan.TenDangNhapDaCo;
 public record DangKyRequest(
         @NotBlank(message = "Chưa nhập tên đăng nhập")
         @ToiDaTrim(entity = TaiKhoan.class, field = "tenDangNhap", tenHienThi = "Tên đăng nhập")
-        @Pattern(regexp = "[A-Za-z0-9._-]{3,}", message = "Tên đăng nhập tối thiểu 3 ký tự, chỉ gồm chữ không dấu, số, dấu . _ -")
+        @Pattern(regexp = "(?i)(?!system$)[A-Za-z0-9._-]{3,}", message = "Tên đăng nhập tối thiểu 3 ký tự, chỉ gồm chữ không dấu, số, dấu . _ - và không dùng tên hệ thống")
         @KhongTrung(value = TenDangNhapDaCo.class, message = "Tên đăng nhập đã tồn tại") String tenDangNhap,
         @NotBlank(message = "Chưa nhập họ tên")
         @ToiDaTrim(entity = TaiKhoan.class, field = "hoTen", tenHienThi = "Họ tên") String hoTen,

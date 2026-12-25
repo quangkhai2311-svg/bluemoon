@@ -25,6 +25,7 @@ import vn.edu.hust.bluemoon.cudan.entity.Ho;
 import vn.edu.hust.bluemoon.cudan.entity.NhanKhau;
 import vn.edu.hust.bluemoon.cudan.entity.TamTruTamVang;
 import vn.edu.hust.bluemoon.cudan.entity.TrangThaiCuTru;
+import vn.edu.hust.bluemoon.cudan.truyvan.HoiCuDan.BienDongDauTien;
 import vn.edu.hust.bluemoon.cudan.truyvan.HoiCuDan.BienDongGanNhat;
 import vn.edu.hust.bluemoon.cudan.truyvan.HoiCuDan.MaTheoCccd;
 import vn.edu.hust.bluemoon.cudan.truyvan.HoiCuDan.NhanKhauCuaHo;
@@ -58,7 +59,54 @@ final class LuatCuDan {
         }
     }
 
-    record DoiChuHo(DaLay d, Long hoId, DoiChuHoForm f) implements TrenHo {
+    /** Ghi hồ sơ một người của hộ. Hộ chưa có chủ hộ thì người khai "Chủ hộ" sẽ là chủ hộ. */
+    private interface GhiMotNguoi extends TrenHo {
+        NhanKhauForm f();
+
+        default Long nhanKhauId() {
+            return null;
+        }
+
+        @Luat(truong = "quanHeChuHo", loi = "Hộ đã có chủ hộ, muốn đổi thì dùng Đổi chủ hộ")
+        default boolean khongThemChuHo() {
+            Long chuHo = ho().getChuHoId();
+            return chuHo == null || chuHo.equals(nhanKhauId()) || !NhanKhau.laChuHo(f().getQuanHeChuHo());
+        }
+    }
+
+    /** Khai quan hệ của từng người với một chủ hộ đã chọn sẵn. */
+    private interface KhaiQuanHe extends TrenHo {
+        List<QuanHeForm> khai();
+
+        /** Người được phép ghi "Chủ hộ" trong danh sách; null khi không ai cả. */
+        Long chuHoDaChon();
+
+        default Map<Long, String> quanHe() {
+            return QuanHeForm.theoNguoi(khai());
+        }
+
+        @Luat(truong = "thanhVien", loi = "Có người được khai nhiều lần")
+        default boolean moiNguoiKhaiMotLan() {
+            return khai().size() == quanHe().size();
+        }
+
+        @Luat(truong = "thanhVien", loi = "Hộ chỉ có một chủ hộ, không khai thêm chủ hộ")
+        default boolean khongThemChuHo() {
+            return quanHe().entrySet().stream().noneMatch(e -> NhanKhau.laChuHo(e.getValue()) && !e.getKey().equals(chuHoDaChon()));
+        }
+    }
+
+    record DoiChuHo(DaLay d, Long hoId, DoiChuHoForm f) implements KhaiQuanHe {
+        @Override
+        public List<QuanHeForm> khai() {
+            return f.getThanhVien();
+        }
+
+        @Override
+        public Long chuHoDaChon() {
+            return f.getNhanKhauId();
+        }
+
         @Luat(truong = "nhanKhauId", loi = "Người này không còn ở trong hộ", chan = true)
         boolean chuHoMoiDangO() {
             return ids(nguoi()).contains(f.getNhanKhauId());
@@ -73,14 +121,24 @@ final class LuatCuDan {
         boolean khaiDungNhungNguoiConLai() {
             Set<Long> conLai = ids(nguoi());
             conLai.remove(f.getNhanKhauId());
-            return QuanHeForm.theoNguoi(f.getThanhVien()).keySet().equals(conLai);
+            return quanHe().keySet().equals(conLai);
         }
     }
 
     /** Hộ cũ phải còn chủ hộ và ít nhất một người. */
-    record TachHo(DaLay d, DbGateway db, Long hoId, TachHoForm f) implements TrenHo {
+    record TachHo(DaLay d, DbGateway db, Long hoId, TachHoForm f) implements KhaiQuanHe {
+        @Override
+        public List<QuanHeForm> khai() {
+            return f.getThanhVien();
+        }
+
+        @Override
+        public Long chuHoDaChon() {
+            return f.getChuHoId();
+        }
+
         private Set<Long> tach() {
-            return QuanHeForm.theoNguoi(f.getThanhVien()).keySet();
+            return quanHe().keySet();
         }
 
         @Luat(truong = "thanhVien", loi = "Có người không còn ở trong hộ, hãy tải lại trang")
@@ -105,7 +163,11 @@ final class LuatCuDan {
 
         @Luat(truong = "ngayTach")
         String ngayKhongLui() {
-            return truocBienDongGanNhat(db, f.getNgayTach(), nguoi().stream().filter(n -> tach().contains(n.getId())));
+            String loi = truocBienDongGanNhat(db, f.getNgayTach(), nguoi().stream().filter(n -> tach().contains(n.getId())));
+            if (loi != null) return loi;
+            LocalDate lap = ho().getNgayLap();
+            return NgayThang.doc(f.getNgayTach()).isBefore(lap)
+                    ? "Ngày tách phải từ ngày lập hộ " + lap.format(NgayThang.HIEN_THI) + " trở đi" : null;
         }
     }
 
@@ -130,13 +192,20 @@ final class LuatCuDan {
     }
 
     /** {@code hoId} là hộ được nhập, sẽ đóng lại. */
-    record NhapHo(DaLay d, DbGateway db, DieuKienDongHo dieuKien, Long hoId, NhapHoForm f) implements TrenHo {
+    record NhapHo(DaLay d, DbGateway db, DieuKienDongHo dieuKien, Long hoId, NhapHoForm f) implements KhaiQuanHe {
         private Ho hoNhan() {
             return d.mot(Ho.class, f.getHoDichId());
         }
 
-        private Map<Long, String> quanHe() {
-            return QuanHeForm.theoNguoi(f.getThanhVien());
+        @Override
+        public List<QuanHeForm> khai() {
+            return f.getThanhVien();
+        }
+
+        /** Chủ hộ bên nhận giữ nguyên. */
+        @Override
+        public Long chuHoDaChon() {
+            return null;
         }
 
         @Luat(truong = "hoDichId", loi = "Hộ nhận phải khác hộ được nhập", chan = true)
@@ -154,11 +223,6 @@ final class LuatCuDan {
             return hoNhan().getChuHoId() != null;
         }
 
-        @Luat(truong = "thanhVien", loi = "Có người được khai nhiều lần")
-        boolean moiNguoiKhaiMotLan() {
-            return f.getThanhVien().size() == quanHe().size();
-        }
-
         @Luat(truong = "thanhVien", loi = "Hộ được nhập không còn ai đang ở")
         boolean conNguoiDeNhap() {
             return !nguoi().isEmpty();
@@ -167,11 +231,6 @@ final class LuatCuDan {
         @Luat(truong = "thanhVien", loi = "Danh sách phải gồm đúng những người đang ở hộ được nhập")
         boolean khaiDungNguoiDangO() {
             return quanHe().keySet().equals(ids(nguoi()));
-        }
-
-        @Luat(truong = "thanhVien", loi = "Hộ nhận đã có chủ hộ, không khai thêm chủ hộ")
-        boolean khongThemChuHo() {
-            return quanHe().values().stream().noneMatch(NhanKhau.CHU_HO::equalsIgnoreCase);
         }
 
         @Luat
@@ -193,14 +252,14 @@ final class LuatCuDan {
         }
     }
 
-    record ThemNguoi(DaLay d, DbGateway db, Long hoId, NhanKhauForm f) implements TrenHo {
+    record ThemNguoi(DaLay d, DbGateway db, Long hoId, NhanKhauForm f) implements GhiMotNguoi {
         @Luat(truong = "soCccd")
         String cccdChuaAiDung() {
             return cccdDaCo(db, f.getSoCccd(), null);
         }
     }
 
-    record SuaNguoi(DaLay d, DbGateway db, Long hoId, Long nhanKhauId, NhanKhauForm f) implements TrenHo {
+    record SuaNguoi(DaLay d, DbGateway db, Long hoId, Long nhanKhauId, NhanKhauForm f) implements GhiMotNguoi {
         @Luat(loi = "Không tìm thấy nhân khẩu đang ở trong hộ", khongTimThay = true)
         boolean dangOHoNay() {
             return d.mot(NhanKhau.class, nhanKhauId).dangOHo(hoId);
@@ -211,15 +270,16 @@ final class LuatCuDan {
             return cccdDaCo(db, f.getSoCccd(), nhanKhauId);
         }
 
-        @Luat(truong = "quanHeChuHo", loi = "Hộ đã có chủ hộ, muốn đổi thì dùng Đổi chủ hộ")
-        boolean khongThemChuHo() {
-            Long chuHo = ho().getChuHoId();
-            return chuHo == null || chuHo.equals(nhanKhauId) || !NhanKhau.CHU_HO.equalsIgnoreCase(f.getQuanHeChuHo());
+        @Luat(truong = "ngaySinh", loi = "Ngày sinh không được sau biến động đầu tiên đã ghi của người này")
+        boolean sinhTruocBienDongDauTien() {
+            LocalDate sinh = NgayThang.doc(f.getNgaySinh());
+            return sinh.equals(d.mot(NhanKhau.class, nhanKhauId).getNgaySinh()) // không đổi thì khỏi đọc thêm bảng biến động
+                    || db.hoi(new BienDongDauTien(nhanKhauId)).filter(b -> b.getNgayHieuLuc().isBefore(sinh)).isEmpty();
         }
     }
 
     /** Người mới, hoặc người đã chuyển đi khỏi hộ trước nay quay lại. */
-    record ChuyenDen(DaLay d, DbGateway db, Long hoId, NhanKhauForm f) implements TrenHo {
+    record ChuyenDen(DaLay d, DbGateway db, Long hoId, NhanKhauForm f) implements GhiMotNguoi {
         private Optional<NhanKhau> nguoiCu() {
             return nguoi().stream().findFirst();
         }
@@ -238,6 +298,19 @@ final class LuatCuDan {
         @Luat(truong = "ngayChuyenDen")
         String ngayKhongLui() {
             return truocBienDongGanNhat(db, f.getNgayChuyenDen(), nguoiCu().stream());
+        }
+
+        @Luat(truong = "ngayChuyenDen", loi = "Ngày chuyển đến phải từ ngày lập hộ trở đi")
+        boolean tuNgayLapHo() {
+            return !NgayThang.doc(f.getNgayChuyenDen()).isBefore(ho().getNgayLap());
+        }
+
+        @Luat(truong = "ngayChuyenDen")
+        String tuNgaySinh() {
+            LocalDate sinh = nguoiCu().map(NhanKhau::getNgaySinh).orElseGet(() -> NgayThang.doc(f.getNgaySinh()));
+            LocalDate ngay = NgayThang.doc(f.getNgayChuyenDen());
+            return sinh != null && ngay != null && ngay.isBefore(sinh)
+                    ? "Ngày chuyển đến phải từ ngày sinh " + sinh.format(NgayThang.HIEN_THI) + " trở đi" : null;
         }
     }
 
@@ -300,10 +373,15 @@ final class LuatCuDan {
         }
     }
 
-    record KetThucTamTru(DaLay d, Long hoId, Long id) {
+    record KetThucTamTru(DaLay d, Long hoId, Long id) implements TrenHo {
         @Luat(loi = "Không tìm thấy đợt tạm trú, tạm vắng của hộ này", khongTimThay = true)
         boolean dotCuaHoNay() {
             return d.mot(TamTruTamVang.class, id).getHo().getId().equals(hoId);
+        }
+
+        @Luat(loi = "Nhân khẩu không còn ở trong hộ này")
+        boolean nguoiConOHo() {
+            return d.mot(TamTruTamVang.class, id).getNhanKhau().dangOHo(hoId);
         }
     }
 

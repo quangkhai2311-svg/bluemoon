@@ -50,6 +50,20 @@ public class BoKiemTraQuyen {
         return choPhep(QuyenChuoi.TOAN_QUYEN);
     }
 
+    /** Kiểm tra người dùng hiện tại nắm giữ toàn bộ quyền trong {@code quyenChuoi} (chống leo thang đặc quyền). */
+    public boolean baoTrum(String quyenChuoi) {
+        if (laQuanTri()) return true;
+        if (quyenChuoi == null || quyenChuoi.isBlank()) return true;
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        PhienQuyen phien = layPhien(auth);
+        if (phien == null) return false;
+        for (String a : QuyenChuoi.moRongAuthorities(quyenChuoi)) {
+            if (!a.startsWith(QuyenChuoi.PREFIX)) continue;
+            if (!phien.kiemTraVaGhiNho(a.substring(QuyenChuoi.PREFIX.length()))) return false;
+        }
+        return true;
+    }
+
     /** Trả về tên đăng nhập hiện tại trong phiên bảo mật (hoặc "system" nếu là tác vụ hệ thống). */
     public String tenNguoiDungHienTai() {
         Authentication auth = SecurityContextHolder.getContext().getAuthentication();
@@ -88,7 +102,11 @@ public class BoKiemTraQuyen {
         return moi;
     }
 
-    public record ThongTinPhienJwt(long hetHanGiay) {}
+    public record ThongTinPhienJwt(long hetHanGiay, long phienBan) {
+        public ThongTinPhienJwt(long hetHanGiay) {
+            this(hetHanGiay, 0L);
+        }
+    }
 
     private static final class PhienQuyen {
         final Authentication auth;

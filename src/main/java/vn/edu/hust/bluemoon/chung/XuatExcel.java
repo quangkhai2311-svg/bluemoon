@@ -7,6 +7,7 @@ import java.io.OutputStreamWriter;
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
+import java.util.regex.Pattern;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
 
@@ -98,7 +99,7 @@ public final class XuatExcel {
                 w.write("\" s=\"2\"><v>");
                 w.write(so.toPlainString());
                 w.write("</v></c>");
-            } else if (v instanceof Number so && !tieuDe) {
+            } else if (v instanceof Number so && !tieuDe && laSoHuuHan(so)) {
                 w.write("<c r=\"");
                 w.write(ref);
                 w.write("\"><v>");
@@ -110,7 +111,8 @@ public final class XuatExcel {
                 w.write("\" t=\"inlineStr\"");
                 if (tieuDe) w.write(" s=\"1\"");
                 w.write("><is><t xml:space=\"preserve\">");
-                ghiThoat(w, v.toString());
+                // Bỏ ký tự cấm trước: bỏ sau thì phần còn lại có thể ghép thành một mã mới.
+                w.write(GIONG_MA_THOAT.matcher(thoat(v.toString())).replaceAll("_x005F_"));
                 w.write("</t></is></c>");
             }
         }
@@ -124,43 +126,50 @@ public final class XuatExcel {
         return s.toString();
     }
 
-    /** Tên sheet tối đa 31 ký tự, không chứa : \ / ? * [ ] */
-    private static String tenSheet(String ten) {
-        String t = ten.replaceAll("[:\\\\/?*\\[\\]]", " ");
-        return t.length() > 31 ? t.substring(0, 31) : t;
+    private static boolean laSoHuuHan(Number n) {
+        if (n instanceof Double d) return Double.isFinite(d);
+        if (n instanceof Float f) return Float.isFinite(f);
+        return true;
     }
 
-    /** Thoát ký tự XML và bỏ ký tự điều khiển không hợp lệ trong XML 1.0. */
+    /** Tên sheet tối đa 31 ký tự, không chứa : \ / ? * [ ], không để dấu nháy đơn ở đầu/cuối và không trùng tên cấm "History". */
+    private static String tenSheet(String ten) {
+        String t = (ten == null ? "" : ten).replaceAll("[:\\\\/?*\\[\\]]", " ").trim();
+        while (t.startsWith("'")) t = t.substring(1).trim();
+        while (t.endsWith("'")) t = t.substring(0, t.length() - 1).trim();
+        if (t.length() > 31) {
+            int cat = Character.isHighSurrogate(t.charAt(30)) ? 30 : 31;
+            t = t.substring(0, cat).trim();
+            while (t.endsWith("'")) t = t.substring(0, t.length() - 1).trim();
+        }
+        if (t.isEmpty() || "history".equalsIgnoreCase(t)) return "Sheet1";
+        return t;
+    }
+
+    /** "_x0041_" trong ô chữ được Excel đọc thành "A", nên dấu gạch dưới đứng trước phải viết bằng chính mã của nó. */
+    private static final Pattern GIONG_MA_THOAT = Pattern.compile("_(?=x[0-9A-Fa-f]{4}_)");
+
+    /** Thoát ký tự XML và bỏ ký tự XML 1.0 không cho phép: chỉ một ký tự như vậy là Excel không mở được cả tệp. */
     static String thoat(String s) {
         StringBuilder b = new StringBuilder(s.length());
-        for (int i = 0; i < s.length(); i++) {
-            char ch = s.charAt(i);
-            switch (ch) {
+        for (int i = 0, ma; i < s.length(); i += Character.charCount(ma)) {
+            ma = s.codePointAt(i);
+            switch (ma) {
                 case '&' -> b.append("&amp;");
                 case '<' -> b.append("&lt;");
                 case '>' -> b.append("&gt;");
                 case '"' -> b.append("&quot;");
+                case '\r' -> b.append("&#13;"); // để nguyên thì bộ đọc XML đổi thành \n
                 default -> {
-                    if (ch >= 0x20 || ch == '\t' || ch == '\n' || ch == '\r') b.append(ch);
+                    if (hopLe(ma)) b.appendCodePoint(ma);
                 }
             }
         }
         return b.toString();
     }
 
-    private static void ghiThoat(BufferedWriter w, String s) throws IOException {
-        for (int i = 0; i < s.length(); i++) {
-            char ch = s.charAt(i);
-            switch (ch) {
-                case '&' -> w.write("&amp;");
-                case '<' -> w.write("&lt;");
-                case '>' -> w.write("&gt;");
-                case '"' -> w.write("&quot;");
-                default -> {
-                    if (ch >= 0x20 || ch == '\t' || ch == '\n' || ch == '\r') w.write(ch);
-                }
-            }
-        }
+    private static boolean hopLe(int ma) {
+        return ma == '\t' || ma == '\n' || ma >= 0x20 && ma <= 0xD7FF || ma >= 0xE000 && ma <= 0xFFFD || ma >= 0x10000;
     }
 
     private static void ghiEntry(ZipOutputStream zip, String ten, String noiDung) throws IOException {

@@ -3,6 +3,19 @@ import { apiFetch } from './api.js';
 
 const SIZE = 100;
 
+/**
+ * Trả lời có thể về không đúng thứ tự hỏi. Gọi hàm này lúc bắt đầu hỏi (hoặc khi bỏ thứ đang chọn), rồi chỉ dùng trả lời
+ * nếu hàm nhận được còn trả về true: chưa có lần hỏi nào mới hơn và trang vẫn đang mở.
+ */
+export function useLanCuoi() {
+  const lan = useRef(0);
+  useEffect(() => () => { lan.current++; }, []);
+  return useCallback(() => {
+    const nay = ++lan.current;
+    return () => nay === lan.current;
+  }, []);
+}
+
 export function useDanhSach(path, liveTick, onError) {
   const [page, setPage] = useState(0);
   const [result, setResult] = useState(null);
@@ -40,7 +53,8 @@ export function useDanhSach(path, liveTick, onError) {
     if (next === page) reload();
   }
   const last = end?.path === path && end.page === page && end.liveTick === liveTick && end.version === version;
-  return { list, page, changePage, reload, ready, hasNext: list.length === SIZE && !last };
+  // Chỉ là "không có" khi máy chủ đã trả lời như vậy; đang tải hoặc hỏi không được thì chưa biết.
+  return { list, page, changePage, reload, ready, trong: ready && !list.length, hasNext: list.length === SIZE && !last };
 }
 
 export function PhanTrang({ data, onChange, disabled }) {
@@ -64,6 +78,7 @@ export function useTrangBaoCao(initialPath, liveTick, field, onError) {
   const [result, setResult] = useState(null);
   const [revision, setRevision] = useState(0);
   const target = useRef({ path: initialPath, page: 0 });
+  const lastRevision = useRef(-1);
   const load = useCallback((path, page = 0) => {
     if (!path) setResult(null);
     target.current = { path, page };
@@ -77,7 +92,10 @@ export function useTrangBaoCao(initialPath, liveTick, field, onError) {
     const ctrl = new AbortController();
     const current = () => !ctrl.signal.aborted && target.current === request;
     const sep = path.includes('?') ? '&' : '?';
-    onError('');
+    if (revision !== lastRevision.current) {
+      lastRevision.current = revision;
+      onError('');
+    }
     async function read() {
       // Nếu trang cuối biến mất sau khi thu tiền, thử trang ngay trước,
       // rồi về trang đầu nếu danh sách đã giảm nhiều trang cùng lúc.
@@ -94,10 +112,18 @@ export function useTrangBaoCao(initialPath, liveTick, field, onError) {
         return;
       }
     }
-    read().catch(e => { if (current()) onError(e.message); });
+    read().catch(e => {
+      if (!current()) return;
+      if (e.status === 404) {
+        setResult(null);
+        target.current = { path: null, page: 0 };
+      }
+      onError(e.message);
+    });
     return () => ctrl.abort();
   }, [revision, liveTick, field, onError]);
 
   const changePage = next => load(result.path, next);
-  return { data: result?.data, page: result?.page ?? 0, hasNext: !!result?.hasNext, load, changePage };
+  // path là câu hỏi đã cho ra đúng data đang hiện, không phải câu vừa gửi đi.
+  return { data: result?.data, path: result?.path, page: result?.page ?? 0, hasNext: !!result?.hasNext, load, changePage };
 }

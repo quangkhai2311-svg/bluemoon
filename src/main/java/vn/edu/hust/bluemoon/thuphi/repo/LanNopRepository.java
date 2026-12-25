@@ -5,7 +5,6 @@ import vn.edu.hust.bluemoon.cauhinh.db.TraLoi;
 import vn.edu.hust.bluemoon.thuphi.truyvan.HoiThuPhi.*;
 import java.util.List;
 import java.util.Optional;
-import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import vn.edu.hust.bluemoon.thuphi.dto.DongThongKe;
@@ -42,18 +41,21 @@ public interface LanNopRepository extends JpaRepository<LanNop, Long> {
     @TraLoi(ThucThuBatBuocTheoHinhThuc.class)
     List<TongHinhThuc> thongKeHinhThuc(java.time.LocalDateTime tu, java.time.LocalDateTime den);
 
-    String CHON_PHIEU = """
+    String CHON = """
             select new vn.edu.hust.bluemoon.thuphi.dto.LanNopDto(
                 l.id, p.id, h.maHo, c.maCanHo, coalesce(l.chuHoLucThu, h.nguoiDaiDien), kt.maKhoanThu, kt.tenKhoanThu,
                 ky.nam, ky.thang, l.soTien, l.nguoiNop, l.nguoiThu, l.thoiDiem, l.ghiChu, l.tenNguoiThu,
-                l.hinhThuc, l.trangThai, l.lyDoHuy, l.nguoiHuy, l.thoiDiemHuy, l.soLanIn, ky.daChot)
-            from LanNop l join l.khoanPhaiThu p join p.ho h join h.canHo c join p.kyThu ky join ky.khoanThu kt
+                l.hinhThuc, l.trangThai, l.lyDoHuy, l.nguoiHuy, l.thoiDiemHuy, l.soLanIn, ky.daChot, h.ngayDong)
             """;
+    String NOI = " join l.khoanPhaiThu p join p.ho h join h.canHo c join p.kyThu ky join ky.khoanThu kt";
+    String CHON_PHIEU = CHON + " from LanNop l" + NOI;
     String THU_TU = " order by l.thoiDiem desc, l.id desc";
 
-    @Query(CHON_PHIEU + THU_TU)
+    /** Lấy đúng một trang theo chỉ mục rồi mới nối. Nối trước thì MySQL đọc và sắp xếp mọi phiếu từ trước tới nay cho mỗi lần mở trang. */
+    @Query(CHON + " from (select x.id as id from LanNop x order by x.thoiDiem desc, x.id desc limit :soDong offset :boQua) t"
+            + " join LanNop l on l.id = t.id" + NOI + THU_TU)
     @TraLoi(LichSuNop.class)
-    List<LanNopDto> lichSuDto(Pageable pageable);
+    List<LanNopDto> lichSuDto(int soDong, long boQua);
 
     @Query(CHON_PHIEU + " where h.id = :hoId" + THU_TU)
     @TraLoi(LanNopCuaHo.class)

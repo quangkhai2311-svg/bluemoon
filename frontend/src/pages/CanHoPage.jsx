@@ -7,6 +7,7 @@ const EMPTY = { maCanHo: '', tang: '', dienTich: '', ghiChu: '', phienBan: null 
 export default function CanHoPage({ coQuyenSua, liveTick }) {
   const [form, setForm] = useState(EMPTY);
   const [editingId, setEditingId] = useState(null);
+  const [saving, setSaving] = useState(false);
   const [msg, setMsg] = useState('');
   const [err, setErr] = useState('');
   const [fieldErr, setFieldErr] = useState({});
@@ -16,6 +17,8 @@ export default function CanHoPage({ coQuyenSua, liveTick }) {
 
   const submit = async (e) => {
     e.preventDefault();
+    if (saving) return;
+    setSaving(true);
     setMsg('');
     setErr('');
     setFieldErr({});
@@ -40,6 +43,8 @@ export default function CanHoPage({ coQuyenSua, liveTick }) {
     } catch (e2) {
       setErr(e2.message);
       setFieldErr(e2.loi || {});
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -88,6 +93,7 @@ export default function CanHoPage({ coQuyenSua, liveTick }) {
                   value={form.tang}
                   onChange={(e) => setForm({ ...form, tang: e.target.value })}
                 />
+                {fieldErr.tang && <span className="err">{fieldErr.tang}</span>}
               </div>
               <div className="field">
                 <label>Diện tích (m²) *</label>
@@ -106,12 +112,13 @@ export default function CanHoPage({ coQuyenSua, liveTick }) {
                   value={form.ghiChu}
                   onChange={(e) => setForm({ ...form, ghiChu: e.target.value })}
                 />
+                {fieldErr.ghiChu && <span className="err">{fieldErr.ghiChu}</span>}
               </div>
             </div>
             <div className="actions">
-              <button type="submit">{editingId ? 'Lưu cập nhật' : 'Thêm căn hộ'}</button>
+              <button type="submit" disabled={saving}>{editingId ? 'Lưu cập nhật' : 'Thêm căn hộ'}</button>
               {editingId && (
-                <button type="button" className="secondary" onClick={() => { setEditingId(null); setForm(EMPTY); }}>
+                <button type="button" className="secondary" disabled={saving} onClick={() => { setEditingId(null); setForm(EMPTY); }}>
                   Hủy
                 </button>
               )}
@@ -145,7 +152,7 @@ export default function CanHoPage({ coQuyenSua, liveTick }) {
                 )}
               </tr>
             ))}
-            {list.length === 0 && (
+            {data.trong && (
               <tr><td colSpan={coQuyenSua ? 5 : 4} style={{ color: '#64748b' }}>Chưa có căn hộ nào.</td></tr>
             )}
           </tbody>

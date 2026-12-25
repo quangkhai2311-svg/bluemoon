@@ -2,6 +2,9 @@ import React, { useEffect, useState } from 'react';
 import { PhanTrang, useDanhSach } from '../PhanTrang.jsx';
 import ChonHo from '../ChonHo.jsx';
 import { apiFetch, formatTien } from '../api.js';
+import { useGuiChacChan } from '../choKetQua.js';
+import { hienThoiDiem } from '../ngayGio.js';
+import { usePhieuXacNhan } from '../PhieuXacNhan.jsx';
 import { thuocTinhNutSuaHuy } from '../quyenPhieu.js';
 
 function taoMaPhien() {
@@ -16,7 +19,9 @@ function mauDongGop(dotId = '', hoId = '') {
   return { dotId, hoId, soTien: '', nguoiDong: '', ghiChu: '', hinhThuc: 'TIEN_MAT', maPhien: taoMaPhien() };
 }
 
-export default function NopTienPage({ coQuyenGhi, coQuyenIn, coQuyenDongGop, liveTick, hoTick, dotTick }) {
+const chuaDong = (h) => !h.ngayDong;
+
+export default function NopTienPage({ nguoiDung, coQuyenGhi, coQuyenIn, coQuyenXemHo = true, coQuyenDongGop, liveTick, hoTick, dotTick }) {
   const [saving, setSaving] = useState(false);
   const [revision, setRevision] = useState(0);
   const [hoId, setHoId] = useState('');
@@ -24,17 +29,18 @@ export default function NopTienPage({ coQuyenGhi, coQuyenIn, coQuyenDongGop, liv
   const [dots, setDots] = useState([]);
   const [nopForm, setNopForm] = useState(mauNop);
   const [dgForm, setDgForm] = useState(() => mauDongGop());
-  const [xacNhan, setXacNhan] = useState(null);
-  const [xacNhanMeta, setXacNhanMeta] = useState(null);
   const [huyTarget, setHuyTarget] = useState(null);
   const [lyDoHuy, setLyDoHuy] = useState('');
   const [dcTarget, setDcTarget] = useState(null);
   const [dcForm, setDcForm] = useState({ soTienMoi: '', hinhThuc: 'TIEN_MAT', lyDo: '' });
   const [msg, setMsg] = useState('');
   const [err, setErr] = useState('');
-  const [fieldErr, setFieldErr] = useState({});
+  const [loiNop, setLoiNop] = useState({}); // mỗi biểu mẫu giữ lỗi riêng, vì cả hai đều có ô số tiền
+  const [loiDongGop, setLoiDongGop] = useState({});
+  const xacNhan = usePhieuXacNhan({ coQuyenIn, onError: setErr });
+  const { cho, gui, boQua } = useGuiChacChan(nguoiDung);
 
-  const history = useDanhSach('/api/nop-tien', liveTick + revision, setErr);
+  const history = useDanhSach('/api/nop-tien', liveTick + hoTick + revision, setErr);
   const lichSu = history.list;
   // Phiếu có thể bị đẩy sang trang khác khi đang nhập lý do: chỉ đóng form khi máy chủ báo không sửa được nữa.
   const choSuaHuy = (phieu) => phieu && coQuyenGhi && lichSu.find(l => l.id === phieu.id)?.coTheSuaHuy !== false;
@@ -51,10 +57,10 @@ export default function NopTienPage({ coQuyenGhi, coQuyenIn, coQuyenDongGop, liv
     setHoId(id);
     setHoData(null);
     setNopForm(mauNop());
-    setFieldErr({});
+    setLoiNop({});
     setMsg('');
     setErr('');
-    setXacNhan(null);
+    xacNhan.dong();
   }
 
   useEffect(() => {
@@ -76,21 +82,36 @@ export default function NopTienPage({ coQuyenGhi, coQuyenIn, coQuyenDongGop, liv
       setErr('Vui lòng chọn lại khoản phải thu của hộ hiện tại.');
       return;
     }
-    setSaving(true);
+    const p = hoData.phaiThu.find(x => String(x.id) === nopForm.khoanPhaiThuId);
+    await guiTien('/api/nop-tien', { ...nopForm, hoId: Number(hoId), khoanPhaiThuId: Number(nopForm.khoanPhaiThuId) },
+      `Nộp ${p.tenKhoanThu} (T${p.thang}/${p.nam}), ${p.nguoiDaiDien || 'hộ đang chọn'}`);
+  };
+
+  /** Mọi lần ghi tiền, cả lần đầu lẫn gửi lại, đều đi qua đây. */
+  const guiTien = async (path, body, moTa, laGuiLai = false) => {
+    if (saving) return;
     setMsg('');
     setErr('');
-    setFieldErr({});
+    setLoiNop({});
+    setLoiDongGop({});
+    if (cho.length && !laGuiLai) {
+      setErr('Còn lần lưu chưa rõ kết quả ở đầu trang. Hãy gửi lại hoặc bỏ qua lần đó trước.');
+      return;
+    }
+    setSaving(true);
     try {
-      const kq = await apiFetch('/api/nop-tien', {
-        method: 'POST',
-        body: JSON.stringify({ ...nopForm, hoId: Number(hoId), khoanPhaiThuId: nopForm.khoanPhaiThuId ? Number(nopForm.khoanPhaiThuId) : null }),
-      });
-      setMsg(kq.ghiTrung ? 'Giao dịch này đã được ghi nhận trước đó (chống ghi trùng US-011)' : `Đã ghi nhận nộp ${formatTien(kq.lanNop.soTien)}`);
-      setNopForm(mauNop());
+      const kq = await gui(path, body, moTa);
+      const phieu = kq.lanNop || kq.dongGop;
+      setMsg(kq.ghiTrung ? 'Giao dịch này đã được ghi nhận trước đó, không ghi thêm (US-011)'
+        : `${kq.dongGop ? 'Đã ghi đóng góp' : 'Đã ghi nhận nộp'} ${formatTien(phieu.soTien)}`);
+      setNopForm(old => (old.maPhien === body.maPhien ? mauNop() : old));
+      setDgForm(old => (old.maPhien === body.maPhien ? mauDongGop(old.dotId) : old));
       setRevision(v => v + 1);
     } catch (e2) {
-      setErr(e2.message);
-      setFieldErr(e2.loi || {});
+      const tuChoi = e2.status >= 400 && e2.status < 500 && e2.status !== 401 && e2.status !== 408 && e2.status !== 429;
+      setErr(!tuChoi ? `${e2.message} Chưa rõ giao dịch đã lưu chưa.`
+        : laGuiLai ? `Lần này máy chủ từ chối: ${e2.message}. Lần trước có thể đã lưu, hãy xem lịch sử nộp tiền.` : e2.message);
+      (path === '/api/dong-gop' ? setLoiDongGop : setLoiNop)(e2.loi || {});
     } finally {
       setSaving(false);
     }
@@ -98,50 +119,12 @@ export default function NopTienPage({ coQuyenGhi, coQuyenIn, coQuyenDongGop, liv
 
   const submitDongGop = async (e) => {
     e.preventDefault();
-    if (saving) return;
-    setSaving(true);
-    setMsg('');
-    setErr('');
-    setFieldErr({});
-    try {
-      const kq = await apiFetch('/api/dong-gop', {
-        method: 'POST',
-        body: JSON.stringify({
-          ...dgForm,
-          dotId: dgForm.dotId ? Number(dgForm.dotId) : null,
-          hoId: dgForm.hoId ? Number(dgForm.hoId) : null,
-        }),
-      });
-      setMsg(kq.ghiTrung ? 'Khoản đóng góp này đã được ghi nhận trước đó' : `Đã ghi đóng góp ${formatTien(kq.dongGop.soTien)}`);
-      setDgForm({ dotId: dgForm.dotId, hoId: '', soTien: '', nguoiDong: '', ghiChu: '', maPhien: taoMaPhien() });
-      setRevision(v => v + 1);
-    } catch (e2) {
-      setErr(e2.message);
-      setFieldErr(e2.loi || {});
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  const moXacNhan = async (loai, id) => {
-    try {
-      setXacNhan(await apiFetch(`/api/xac-nhan/${loai}/${id}`));
-      setXacNhanMeta({ loai, id });
-    } catch (e) {
-      setErr(e.message);
-    }
-  };
-
-  const inXacNhan = async () => {
-    if (coQuyenIn && xacNhanMeta) {
-      try {
-        const kq = await apiFetch(`/api/xac-nhan/${xacNhanMeta.loai}/${xacNhanMeta.id}/in`, { method: 'POST' });
-        setXacNhan((old) => (old ? { ...old, soLanIn: kq.soLanIn, laBanSao: kq.laBanSao } : old));
-      } catch {
-        // vẫn cho in nếu chỉ có quyền xem
-      }
-    }
-    window.print();
+    const dot = dots.find(d => String(d.id) === String(dgForm.dotId));
+    await guiTien('/api/dong-gop', {
+      ...dgForm,
+      dotId: dgForm.dotId ? Number(dgForm.dotId) : null,
+      hoId: dgForm.hoId ? Number(dgForm.hoId) : null,
+    }, `Đóng góp ${dot ? `${dot.tenKhoanThu} — ${dot.tenDot}` : ''}${dgForm.nguoiDong ? `, ${dgForm.nguoiDong}` : ''}`);
   };
 
   const xacNhanHuyPhieu = async (e) => {
@@ -156,6 +139,7 @@ export default function NopTienPage({ coQuyenGhi, coQuyenIn, coQuyenDongGop, liv
         body: JSON.stringify({ lyDo: lyDoHuy }),
       });
       setMsg(`Đã hủy phiếu thu NT-${String(huyTarget.id).padStart(6, '0')} và hoàn lại công nợ của hộ ${huyTarget.maHo}`);
+      xacNhan.dongNeuLa('nop-tien', huyTarget.id);
       setHuyTarget(null);
       setLyDoHuy('');
       setRevision((v) => v + 1);
@@ -178,6 +162,7 @@ export default function NopTienPage({ coQuyenGhi, coQuyenIn, coQuyenDongGop, liv
         body: JSON.stringify(dcForm),
       });
       setMsg(`Đã điều chỉnh phiếu NT-${String(dcTarget.id).padStart(6, '0')} sang phiếu mới NT-${String(moi.id).padStart(6, '0')} (${formatTien(moi.soTien)})`);
+      xacNhan.dongNeuLa('nop-tien', dcTarget.id);
       setDcTarget(null);
       setDcForm({ soTienMoi: '', hinhThuc: 'TIEN_MAT', lyDo: '' });
       setRevision((v) => v + 1);
@@ -196,33 +181,19 @@ export default function NopTienPage({ coQuyenGhi, coQuyenIn, coQuyenDongGop, liv
 
       {msg && <div className="alert success">{msg}</div>}
       {err && <div className="alert error">{err}</div>}
-
-      {xacNhan && (
-        <div className="card" style={{ border: '2px solid #2563eb' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
-            <h2>
-              Giấy xác nhận thu tiền — {xacNhan.maGiaoDich || xacNhan.maPhieu} (US-013)
-              {xacNhan.laBanSao && <span className="badge" style={{ marginLeft: 8 }}>BẢN SAO (Lần in #{xacNhan.soLanIn})</span>}
-              {xacNhan.trangThai === 'DA_HUY' && <span className="badge off" style={{ marginLeft: 8 }}>ĐÃ HỦY</span>}
-            </h2>
-            <div style={{ display: 'flex', gap: 8 }}>
-              <button className="sm" onClick={inXacNhan}>In phiếu</button>
-              <button className="secondary sm" onClick={() => setXacNhan(null)}>Đóng</button>
-            </div>
+      {!saving && cho.map(({ path, body, moTa }) => (
+        <div className="alert error" key={body.maPhien}>
+          <strong>Chưa rõ đã lưu chưa:</strong> {moTa}, số tiền {body.soTien}. Gửi lại không bị ghi trùng.
+          <div className="actions" style={{ marginTop: 8 }}>
+            <button type="button" className="sm" onClick={() => guiTien(path, body, moTa, true)}>Gửi lại</button>
+            <button type="button" className="secondary sm" onClick={() => {
+              if (window.confirm('Chỉ bỏ qua khi đã xem lịch sử và chắc chắn không cần ghi khoản này nữa. Bỏ qua?')) boQua(body.maPhien);
+            }}>Bỏ qua</button>
           </div>
-          <p><strong>Hộ / Căn hộ:</strong> {xacNhan.maHo} ({xacNhan.maCanHo}) — Chủ hộ: {xacNhan.chuHo}</p>
-          <p><strong>Nội dung:</strong> {xacNhan.noiDung}</p>
-          <p>
-            <strong>Số tiền:</strong> {formatTien(xacNhan.soTien)} <em>({xacNhan.soTienBangChu})</em>
-            {' '}| <strong>Hình thức:</strong> {xacNhan.tenHinhThuc || 'Tiền mặt'}
-          </p>
-          <p><strong>Người nộp:</strong> {xacNhan.nguoiNop || xacNhan.chuHo} &nbsp;|&nbsp; <strong>Người thu:</strong> {xacNhan.nguoiThu}</p>
-          <p><strong>Thời điểm:</strong> {xacNhan.thoiDiem} {xacNhan.ghiChu ? `| Ghi chú: ${xacNhan.ghiChu}` : ''}</p>
-          {xacNhan.trangThai === 'DA_HUY' && (
-            <p style={{ color: '#b91c1c' }}><strong>Lý do hủy:</strong> {xacNhan.lyDoHuy}</p>
-          )}
         </div>
-      )}
+      ))}
+
+      {xacNhan.khung}
 
       {choSuaHuy(huyTarget) && (
         <div className="card" style={{ border: '2px solid #dc2626' }}>
@@ -275,7 +246,7 @@ export default function NopTienPage({ coQuyenGhi, coQuyenIn, coQuyenDongGop, liv
         </div>
       )}
 
-      <div className="card">
+      {coQuyenXemHo && <div className="card">
         <h2>Chọn hộ để xem công nợ &amp; ghi nộp phí bắt buộc (US-010, US-011)</h2>
         <div className="field" style={{ maxWidth: 420 }}>
           <label>Hộ gia đình</label>
@@ -337,11 +308,12 @@ export default function NopTienPage({ coQuyenGhi, coQuyenIn, coQuyenDongGop, liv
                   <div className="field">
                     <label>Số tiền nộp (đồng) *</label>
                     <input disabled={saving} value={nopForm.soTien} onChange={(e) => setNopForm({ ...nopForm, soTien: e.target.value })} />
-                    {fieldErr.soTien && <span className="err">{fieldErr.soTien}</span>}
+                    {loiNop.soTien && <span className="err">{loiNop.soTien}</span>}
                   </div>
                   <div className="field">
                     <label>Người nộp</label>
                     <input disabled={saving} value={nopForm.nguoiNop} onChange={(e) => setNopForm({ ...nopForm, nguoiNop: e.target.value })} />
+                    {loiNop.nguoiNop && <span className="err">{loiNop.nguoiNop}</span>}
                   </div>
                   <div className="field">
                     <label>Hình thức thanh toán</label>
@@ -353,6 +325,7 @@ export default function NopTienPage({ coQuyenGhi, coQuyenIn, coQuyenDongGop, liv
                   <div className="field">
                     <label>Ghi chú</label>
                     <input disabled={saving} value={nopForm.ghiChu} onChange={(e) => setNopForm({ ...nopForm, ghiChu: e.target.value })} />
+                    {loiNop.ghiChu && <span className="err">{loiNop.ghiChu}</span>}
                   </div>
                 </div>
                 <div className="actions">
@@ -363,7 +336,7 @@ export default function NopTienPage({ coQuyenGhi, coQuyenIn, coQuyenDongGop, liv
             )}
           </>
         )}
-      </div>
+      </div>}
 
       {coQuyenDongGop && dots.length > 0 && (
         <div className="card">
@@ -374,33 +347,35 @@ export default function NopTienPage({ coQuyenGhi, coQuyenIn, coQuyenDongGop, liv
                 <label>Đợt đang mở *</label>
                 <select disabled={saving} value={dgForm.dotId} onChange={(e) => {
                   setDgForm(old => mauDongGop(e.target.value, old.hoId));
-                  setFieldErr({});
+                  setLoiDongGop({});
                   setErr('');
                   setMsg('');
                 }}>
                   <option value="">-- Chọn đợt --</option>
                   {dots.map((d) => <option key={d.id} value={d.id}>{d.tenKhoanThu} — {d.tenDot} (đến {d.ngayKetThuc})</option>)}
                 </select>
+                {loiDongGop.dotId && <span className="err">{loiDongGop.dotId}</span>}
               </div>
               <div className="field">
                 <label>Hộ đóng góp *</label>
-                <ChonHo value={dgForm.hoId} liveTick={hoTick} disabled={saving} onError={setErr}
+                <ChonHo value={dgForm.hoId} loc={chuaDong} liveTick={hoTick} disabled={saving} onError={setErr}
                         onChange={id => {
                           setDgForm(old => mauDongGop(old.dotId, id));
-                          setFieldErr({});
+                          setLoiDongGop({});
                           setErr('');
                           setMsg('');
                         }} />
-                {fieldErr.hoId && <span className="err">{fieldErr.hoId}</span>}
+                {loiDongGop.hoId && <span className="err">{loiDongGop.hoId}</span>}
               </div>
               <div className="field">
                 <label>Số tiền (đồng) *</label>
                 <input disabled={saving} value={dgForm.soTien} onChange={(e) => setDgForm({ ...dgForm, soTien: e.target.value })} placeholder="VD: 200.000" />
-                {fieldErr.soTien && <span className="err">{fieldErr.soTien}</span>}
+                {loiDongGop.soTien && <span className="err">{loiDongGop.soTien}</span>}
               </div>
               <div className="field">
                 <label>Người đóng</label>
                 <input disabled={saving} value={dgForm.nguoiDong} onChange={(e) => setDgForm({ ...dgForm, nguoiDong: e.target.value })} />
+                {loiDongGop.nguoiDong && <span className="err">{loiDongGop.nguoiDong}</span>}
               </div>
               <div className="field">
                 <label>Hình thức thanh toán</label>
@@ -408,6 +383,11 @@ export default function NopTienPage({ coQuyenGhi, coQuyenIn, coQuyenDongGop, liv
                   <option value="TIEN_MAT">Tiền mặt</option>
                   <option value="CHUYEN_KHOAN">Chuyển khoản</option>
                 </select>
+              </div>
+              <div className="field">
+                <label>Ghi chú</label>
+                <input disabled={saving} value={dgForm.ghiChu} onChange={(e) => setDgForm({ ...dgForm, ghiChu: e.target.value })} />
+                {loiDongGop.ghiChu && <span className="err">{loiDongGop.ghiChu}</span>}
               </div>
             </div>
             <div className="actions">
@@ -437,7 +417,7 @@ export default function NopTienPage({ coQuyenGhi, coQuyenIn, coQuyenDongGop, liv
               const nutSuaHuy = thuocTinhNutSuaHuy(l);
               return (
                 <tr key={l.id} style={daHuy ? { opacity: 0.65 } : undefined}>
-                  <td>{l.thoiDiem}</td>
+                  <td>{hienThoiDiem(l.thoiDiem)}</td>
                   <td><strong>{l.maHo}</strong> ({l.maCanHo})</td>
                   <td>
                     {l.tenKhoanThu} (T{l.thang}/{l.nam})
@@ -449,7 +429,7 @@ export default function NopTienPage({ coQuyenGhi, coQuyenIn, coQuyenDongGop, liv
                   <td>{l.tenHinhThuc || 'Tiền mặt'}</td>
                   <td>{l.nguoiThu}</td>
                   <td style={{ display: 'flex', gap: 6 }}>
-                    <button className="secondary sm" onClick={() => moXacNhan('nop-tien', l.id)}>
+                    <button className="secondary sm" onClick={() => xacNhan.mo('nop-tien', l.id)}>
                       Phiếu thu
                     </button>
                     {coQuyenGhi && !daHuy && (
@@ -466,7 +446,7 @@ export default function NopTienPage({ coQuyenGhi, coQuyenIn, coQuyenDongGop, liv
                 </tr>
               );
             })}
-            {lichSu.length === 0 && (
+            {history.trong && (
               <tr><td colSpan={7} style={{ color: '#64748b' }}>Chưa có giao dịch nộp tiền nào.</td></tr>
             )}
           </tbody>

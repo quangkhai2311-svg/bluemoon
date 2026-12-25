@@ -11,3 +11,4 @@ frontend/dist/
 .env
 ~$*
 sao-luu/
+__pycache__/

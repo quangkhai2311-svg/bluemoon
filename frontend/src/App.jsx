@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { NavLink, Navigate, Route, Routes, useNavigate } from 'react-router-dom';
 import { apiFetch, connectLive, getToken, setToken } from './api.js';
+import { useLanCuoi } from './PhanTrang.jsx';
 import LoginPage from './pages/LoginPage.jsx';
 import DashboardPage from './pages/DashboardPage.jsx';
 import CanHoPage from './pages/CanHoPage.jsx';
@@ -20,37 +21,56 @@ export default function App() {
   const [tongQuan, setTongQuan] = useState(null);
   const [loading, setLoading] = useState(!!getToken());
   const [liveOn, setLiveOn] = useState(false);
+  const [loiTai, setLoiTai] = useState('');
   const [ticks, setTicks] = useState({});
+  const [tokenVersion, setTokenVersion] = useState(0);
   const navigate = useNavigate();
+  const hoiTaiKhoan = useLanCuoi();
+
+  /** Lối ra duy nhất khi không còn phiên. Bỏ cả lỗi mạng cũ, nếu không sẽ kẹt ở màn hình "Thử lại". */
+  const hetPhien = useCallback(() => {
+    hoiTaiKhoan();
+    setUser(null);
+    setLoiTai('');
+    setLoading(false);
+  }, [hoiTaiKhoan]);
 
   const loadMe = useCallback(async () => {
     if (!getToken()) {
-      setUser(null);
-      setLoading(false);
+      hetPhien();
       return;
     }
+    const conMoi = hoiTaiKhoan();
     try {
       const data = await apiFetch('/api/auth/me');
+      if (!conMoi()) return;
       setUser(data.nguoiDung);
       setTongQuan(data.tongQuan);
-    } catch {
-      setUser(null);
-    } finally {
-      setLoading(false);
+      setLoiTai('');
+    } catch (e) {
+      // Hết phiên (401) thì apiFetch đã xóa token. Rớt mạng thì phiên vẫn còn: đẩy ra trang đăng nhập là mất biểu mẫu đang nhập.
+      if (!getToken()) hetPhien();
+      else if (conMoi()) setLoiTai(e.message);
     }
-  }, []);
+    if (conMoi()) setLoading(false);
+  }, [hetPhien, hoiTaiKhoan]);
 
   useEffect(() => {
     loadMe();
     const onUnauth = () => {
-      setUser(null);
+      hetPhien();
       navigate('/dang-nhap', { replace: true });
     };
+    const onTokenChanged = () => setTokenVersion((v) => v + 1);
     window.addEventListener('bluemoon:unauthorized', onUnauth);
-    return () => window.removeEventListener('bluemoon:unauthorized', onUnauth);
-  }, [loadMe, navigate]);
+    window.addEventListener('bluemoon:token-changed', onTokenChanged);
+    return () => {
+      window.removeEventListener('bluemoon:unauthorized', onUnauth);
+      window.removeEventListener('bluemoon:token-changed', onTokenChanged);
+    };
+  }, [loadMe, hetPhien, navigate]);
 
-  const session = user ? getToken() : null;
+  const session = user ? `${getToken() || ''}:${tokenVersion}` : null;
   useEffect(() => {
     if (!session) return;
     const pending = new Set();
@@ -70,19 +90,29 @@ export default function App() {
         if (groups.some(g => ['ALL', 'TAI_KHOAN', 'VAI_TRO', 'HO', 'CAN_HO', 'NHAN_KHAU'].includes(g))) loadMe();
       }, 180);
     }, setLiveOn);
-    return () => { clearTimeout(timer); disconnect(); };
+    return () => { clearTimeout(timer); disconnect(); setLiveOn(false); };
   }, [session, loadMe]);
 
+  // Máy chủ báo tên mọi bảng vừa bị ghi. Mỗi trang phải kể đủ các bảng mà nó hiển thị, thiếu thì trang không tự cập nhật.
   const tick = (...keys) => ['ALL', ...keys].reduce((n, key) => n + (ticks[key] || 0), 0);
 
   const logout = () => {
     setToken(null);
-    setUser(null);
+    hetPhien();
     navigate('/dang-nhap', { replace: true });
   };
 
   if (loading) {
     return <div className="container">Đang tải...</div>;
+  }
+
+  if (!user && loiTai) {
+    return (
+      <div className="container">
+        <div className="alert error">{loiTai}</div>
+        <button type="button" onClick={loadMe}>Thử lại</button>
+      </div>
+    );
   }
 
   if (!user) {
@@ -110,10 +140,10 @@ export default function App() {
             <NavLink to="/" end>Tổng quan</NavLink>
             {coQuyen('can_ho:r') && <NavLink to="/can-ho">Căn hộ</NavLink>}
             {coQuyen('ho:r') && <NavLink to="/ho">Hộ &amp; NK</NavLink>}
-            {coQuyen('nhan_khau:r') && <NavLink to="/tra-cuu">Tra cứu</NavLink>}
+            {coQuyen('nhan_khau:r') && coQuyen('tam_tru_tam_vang:r') && <NavLink to="/tra-cuu">Tra cứu</NavLink>}
             {coQuyen('khoan_thu:r') && <NavLink to="/khoan-thu">Khoản thu</NavLink>}
             {coQuyen('lan_nop:r') && <NavLink to="/nop-tien">Nộp tiền</NavLink>}
-            {coQuyen('khoan_phai_thu:r') && <NavLink to="/cong-no">Công nợ</NavLink>}
+            {coQuyen('khoan_phai_thu:r') && coQuyen('ky_thu:r') && coQuyen('khoan_thu:r') && <NavLink to="/cong-no">Công nợ</NavLink>}
             {coQuyen('lan_nop:r') && coQuyen('dong_gop:r') && <NavLink to="/thong-ke">Thống kê</NavLink>}
             {coQuyen('tai_khoan:r') && <NavLink to="/tai-khoan">Tài khoản</NavLink>}
             {coQuyen('nhat_ky_kiem_toan:r') && <NavLink to="/nhat-ky">Nhật ký</NavLink>}
@@ -133,52 +163,65 @@ export default function App() {
 
       <main className="container">
         <Routes>
-          <Route path="/" element={<DashboardPage user={user} tongQuan={tongQuan} />} />
+          <Route path="/" element={<DashboardPage user={user} tongQuan={tongQuan} liveTick={tick('TAM_TRU_TAM_VANG', 'NHAN_KHAU', 'HO', 'CAN_HO')} />} />
           <Route path="/ca-nhan" element={<CaNhanPage onProfileUpdated={loadMe} />} />
           {coQuyen('can_ho:r') && (
             <Route path="/can-ho" element={<CanHoPage coQuyenSua={coQuyen('can_ho:w')} liveTick={tick('CAN_HO')} />} />
           )}
           {coQuyen('ho:r') && (
             <>
-              <Route path="/ho" element={<HoListPage coQuyenSua={coQuyen('ho:w')} coQuyenXuat={coQuyen('nhan_khau:e')} liveTick={tick('CAN_HO', 'HO')} />} />
-              <Route
+              <Route path="/ho" element={<HoListPage coQuyenSua={coQuyen('ho:w')} coQuyenXemCanHo={coQuyen('can_ho:r')} coQuyenXuat={coQuyen('nhan_khau:e')} coQuyenChiTiet={coQuyen('nhan_khau:r') && coQuyen('bien_dong:r')} liveTick={tick('CAN_HO', 'HO')} />} />
+              {coQuyen('nhan_khau:r') && coQuyen('bien_dong:r') && <Route
                 path="/ho/:id"
                 element={(
                   <HoDetailPage
+                    coQuyenSuaHo={coQuyen('ho:w')}
                     coQuyenSua={coQuyen('ho:w') && coQuyen('nhan_khau:w')}
+                    coQuyenBienDong={coQuyen('ho:w') && coQuyen('nhan_khau:w') && coQuyen('bien_dong:w')}
+                    coQuyenXemCanHo={coQuyen('can_ho:r')}
+                    coQuyenXemCccd={coQuyen('nhan_khau:w') || coQuyen('nhan_khau:e')}
                     coQuyenTamTruDoc={coQuyen('tam_tru_tam_vang:r')}
-                    coQuyenTamTruGhi={coQuyen('tam_tru_tam_vang:w')}
+                    coQuyenTamTruGhi={coQuyen('tam_tru_tam_vang:w') && coQuyen('nhan_khau:w')}
                     liveTick={tick('HO', 'CAN_HO', 'NHAN_KHAU', 'TAM_TRU_TAM_VANG')}
                   />
                 )}
-              />
+              />}
             </>
           )}
-          {coQuyen('nhan_khau:r') && (
-            <Route path="/tra-cuu" element={<TraCuuPage coQuyenXuat={coQuyen('nhan_khau:e')} liveTick={tick('HO', 'CAN_HO', 'NHAN_KHAU', 'TAM_TRU_TAM_VANG')} />} />
+          {coQuyen('nhan_khau:r') && coQuyen('tam_tru_tam_vang:r') && (
+            <Route path="/tra-cuu" element={<TraCuuPage coQuyenXuat={coQuyen('nhan_khau:e')} coQuyenXemCccd={coQuyen('nhan_khau:w') || coQuyen('nhan_khau:e')} liveTick={tick('HO', 'CAN_HO', 'NHAN_KHAU', 'TAM_TRU_TAM_VANG')} />} />
           )}
           {coQuyen('khoan_thu:r') && (
-            <Route path="/khoan-thu" element={<KhoanThuPage coQuyenSua={coQuyen('khoan_thu:w')} coQuyenPhaiThu={coQuyen('ky_thu:w') && coQuyen('khoan_phai_thu:w')} coQuyenDongGop={coQuyen('dong_gop:w')} liveTick={tick('KHOAN_THU', 'DOT_DONG_GOP', 'DONG_GOP', 'KY_THU', 'LAN_NOP', 'HO')} />} />
+            <Route path="/khoan-thu" element={<KhoanThuPage coQuyenXuat={coQuyen('dong_gop:re')} coQuyenSua={coQuyen('khoan_thu:w')} coQuyenDoiGia={coQuyen('khoan_thu:w') && coQuyen('ky_thu:r')} coQuyenXemKy={coQuyen('ky_thu:r')} coQuyenXemPhaiThu={coQuyen('ky_thu:r') && coQuyen('khoan_phai_thu:r')} coQuyenXemDot={coQuyen('dot_dong_gop:r')} coQuyenXemDongGop={coQuyen('dot_dong_gop:r') && coQuyen('dong_gop:r')} coQuyenMoChot={coQuyen('ky_thu:w') && coQuyen('tai_khoan:w')} coQuyenPhaiThu={coQuyen('ky_thu:w') && coQuyen('khoan_phai_thu:w')} coQuyenLapKy={coQuyen('khoan_thu:r') && coQuyen('ho:r') && coQuyen('ky_thu:we') && coQuyen('khoan_phai_thu:w')} coQuyenLapLai={coQuyen('ho:r') && coQuyen('ky_thu:we') && coQuyen('khoan_phai_thu:w')} coQuyenChotKy={coQuyen('ky_thu:w') && coQuyen('khoan_phai_thu:w')} coQuyenHuyKy={coQuyen('ky_thu:w') && coQuyen('khoan_phai_thu:w') && coQuyen('lan_nop:r')} coQuyenMoDot={coQuyen('khoan_thu:r') && coQuyen('dot_dong_gop:w')} coQuyenDongGop={coQuyen('dong_gop:rw')} liveTick={tick('KHOAN_THU', 'DOT_DONG_GOP', 'DONG_GOP', 'KY_THU', 'KHOAN_PHAI_THU', 'LAN_NOP', 'HO', 'CAN_HO')} />} />
           )}
           {coQuyen('lan_nop:r') && (
-            <Route path="/nop-tien" element={<NopTienPage hoTick={tick('HO', 'CAN_HO')} dotTick={tick('DOT_DONG_GOP')} coQuyenIn={coQuyen('lan_nop:w')} coQuyenGhi={coQuyen('lan_nop:w') && coQuyen('khoan_phai_thu:w')} coQuyenDongGop={coQuyen('dong_gop:w')} liveTick={tick('LAN_NOP', 'DONG_GOP', 'KY_THU')} />} />
+            <Route path="/nop-tien" element={<NopTienPage nguoiDung={user.tenDangNhap} hoTick={tick('HO', 'CAN_HO')} dotTick={tick('DOT_DONG_GOP')} coQuyenIn={coQuyen('lan_nop:w')} coQuyenGhi={coQuyen('lan_nop:w') && coQuyen('khoan_phai_thu:w')} coQuyenXemHo={coQuyen('ho:r') && coQuyen('khoan_phai_thu:r')} coQuyenDongGop={coQuyen('dong_gop:rw') && coQuyen('dot_dong_gop:r') && coQuyen('ho:r')} liveTick={tick('LAN_NOP', 'DONG_GOP', 'KY_THU', 'KHOAN_PHAI_THU', 'KHOAN_THU')} />} />
           )}
-          {coQuyen('khoan_phai_thu:r') && (
-            <Route path="/cong-no" element={<CongNoPage khoanThuTick={tick('KHOAN_THU')} liveTick={tick('KY_THU', 'LAN_NOP', 'HO', 'KHOAN_THU')} />} />
+          {coQuyen('khoan_phai_thu:r') && coQuyen('ky_thu:r') && coQuyen('khoan_thu:r') && (
+            <Route path="/cong-no" element={<CongNoPage coQuyenXuat={coQuyen('khoan_phai_thu:e')} coQuyenThongBao={coQuyen('ho:r') && coQuyen('dot_dong_gop:r')} khoanThuTick={tick('KHOAN_THU')} liveTick={tick('KY_THU', 'KHOAN_PHAI_THU', 'LAN_NOP', 'HO', 'CAN_HO', 'KHOAN_THU')} />} />
           )}
           {coQuyen('lan_nop:r') && coQuyen('dong_gop:r') && (
-            <Route path="/thong-ke" element={<ThongKePage coQuyenTinhHinh={coQuyen('khoan_phai_thu:r') && coQuyen('ky_thu:r')} liveTick={tick('LAN_NOP', 'DONG_GOP', 'KY_THU')} />} />
+            <Route path="/thong-ke" element={<ThongKePage coQuyenXuat={coQuyen('lan_nop:e') && coQuyen('dong_gop:e')} coQuyenTinhHinh={coQuyen('khoan_phai_thu:r') && coQuyen('ky_thu:r')} liveTick={tick('LAN_NOP', 'DONG_GOP', 'KY_THU', 'KHOAN_PHAI_THU', 'KHOAN_THU')} />} />
           )}
           {coQuyen('tai_khoan:r') && (
             <Route
               path="/tai-khoan"
-              element={<TaiKhoanPage currentUser={user.tenDangNhap} coQuyenVaiTro={coQuyen('vai_tro:r')} liveTick={tick('TAI_KHOAN', 'VAI_TRO')} />}
+              element={(
+                <TaiKhoanPage
+                  currentUser={user.tenDangNhap}
+                  coQuyenVaiTro={coQuyen('vai_tro:r')}
+                  coQuyenTao={coQuyen('tai_khoan:w') && coQuyen('vai_tro:r')}
+                  coQuyenSua={coQuyen('tai_khoan:we')}
+                  coQuyenSuaVaiTro={coQuyen('vai_tro:w')}
+                  liveTick={tick('TAI_KHOAN', 'VAI_TRO')}
+                />
+              )}
             />
           )}
           {coQuyen('nhat_ky_kiem_toan:r') && (
             <Route
               path="/nhat-ky"
-              element={<NhatKyPage liveTick={tick('TAI_KHOAN', 'VAI_TRO', 'HO', 'LAN_NOP', 'DONG_GOP')} />}
+              element={<NhatKyPage liveTick={tick('NHAT_KY_KIEM_TOAN')} />}
             />
           )}
           <Route path="*" element={<Navigate to="/" replace />} />

@@ -38,6 +38,7 @@ class DuLieuMauTest {
     @Autowired LanNopRepository lanNopRepo;
 
     @Test
+    @VoiQuyenQuanTri
     void napDuDuLieuMau() {
         assertThat(MoCong.doc(db, CanHo.class, () -> canHoRepo.count())).isEqualTo(12);
         assertThat(MoCong.doc(db, Ho.class, () -> hoRepo.count())).isEqualTo(6);

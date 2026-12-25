@@ -6,9 +6,12 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 import org.springframework.data.domain.Pageable;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import vn.edu.hust.bluemoon.cauhinh.baomat.BoKiemTraQuyen;
+import vn.edu.hust.bluemoon.cauhinh.baomat.QuyenChuoi;
 import vn.edu.hust.bluemoon.cauhinh.baomat.YeuCauQuyen;
 import vn.edu.hust.bluemoon.cauhinh.db.DbGateway;
 import vn.edu.hust.bluemoon.cauhinh.db.DocHeThong;
@@ -19,6 +22,7 @@ import vn.edu.hust.bluemoon.taikhoan.dto.CapLaiMatKhauRequest;
 import vn.edu.hust.bluemoon.taikhoan.dto.DangKyRequest;
 import vn.edu.hust.bluemoon.taikhoan.dto.TaiKhoanDto;
 import vn.edu.hust.bluemoon.taikhoan.entity.TaiKhoan;
+import vn.edu.hust.bluemoon.taikhoan.entity.VaiTro;
 import vn.edu.hust.bluemoon.taikhoan.entity.VaiTroEntity;
 import vn.edu.hust.bluemoon.taikhoan.truyvan.HoiTaiKhoan.DanhSachTaiKhoan;
 import vn.edu.hust.bluemoon.taikhoan.truyvan.HoiTaiKhoan.MaVaiTroDaCo;
@@ -30,14 +34,22 @@ import vn.edu.hust.bluemoon.taikhoan.truyvan.HoiTaiKhoan.VaiTroTheoMa;
 @Transactional
 public class TaiKhoanService {
 
+    /** Băm giả để cân bằng thời gian xác thực khi tài khoản không tồn tại hoặc đã khóa (chống dò tài khoản qua timing). */
+    private final String bamGia;
     private final DbGateway db;
     private final PasswordEncoder encoder;
     private final NhatKyKiemToanService nhatKy;
+    private final BoKiemTraQuyen quyen;
+    private final VaiTroService vaiTroService;
 
-    TaiKhoanService(DbGateway db, PasswordEncoder encoder, NhatKyKiemToanService nhatKy) {
+    TaiKhoanService(DbGateway db, PasswordEncoder encoder, NhatKyKiemToanService nhatKy,
+                    BoKiemTraQuyen quyen, VaiTroService vaiTroService) {
         this.db = db;
         this.encoder = encoder;
+        this.bamGia = encoder.encode("bluemoon-timing-guard-placeholder");
         this.nhatKy = nhatKy;
+        this.quyen = quyen;
+        this.vaiTroService = vaiTroService;
     }
 
     @Transactional(readOnly = true)
@@ -49,15 +61,28 @@ public class TaiKhoanService {
     @DocHeThong
     @Transactional(readOnly = true)
     public Optional<TaiKhoan> xacThucDangNhap(String tenDangNhap, String matKhau) {
-        if (tenDangNhap == null || matKhau == null) return Optional.empty();
-        return db.hoiHeThong(new TaiKhoanTheoTen(tenDangNhap.trim()))
-                .filter(tk -> tk.isHoatDong() && encoder.matches(matKhau, tk.getMatKhau()));
+        if (matKhau == null) return Optional.empty();
+        if (tenDangNhap == null || tenDangNhap.isBlank()) {
+            encoder.matches(matKhau, bamGia);
+            return Optional.empty();
+        }
+        String ten = tenDangNhap.trim();
+        Optional<TaiKhoan> tim = db.hoiHeThong(new TaiKhoanTheoTen(ten))
+                // So khớp chính xác bằng Java để tránh collation utf8mb4_0900_ai_ci của MySQL gộp biến thể có dấu ("ádmín" -> "admin")
+                .filter(tk -> tk.getTenDangNhap().equalsIgnoreCase(ten));
+        if (tim.isEmpty() || !tim.get().isHoatDong()) {
+            encoder.matches(matKhau, bamGia);
+            return Optional.empty();
+        }
+        return encoder.matches(matKhau, tim.get().getMatKhau()) ? tim : Optional.empty();
     }
 
     @YeuCauQuyen(ghi = TaiKhoan.class)
     public TaiKhoanDto dangKy(@Valid DangKyRequest f) {
         VaiTroEntity vt = vaiTro(f.vaiTro());
+        phaiBaoTrumVaiTro(vt);
         TaiKhoan tk = db.them(new TaiKhoan(f.tenDangNhap().toLowerCase(Locale.ROOT), encoder.encode(f.matKhau()), f.hoTen(), vt.getMaVaiTro()));
+        nhatKy.ghi("TAO_TAI_KHOAN", tk.getTenDangNhap(), "Vai trò " + vt.getMaVaiTro());
         return new TaiKhoanDto(tk.getId(), tk.getTenDangNhap(), tk.getHoTen(), tk.getMaVaiTro(),
                 vt.getTenVaiTro(), tk.isHoatDong(), tk.getSoDienThoai());
     }
@@ -67,7 +92,9 @@ public class TaiKhoanService {
     public void doiMaVaiTro(Long id, @NotBlank(message = "Chưa chọn vai trò")
             @PhaiCo(value = MaVaiTroDaCo.class, message = "Vai trò không tồn tại") String vaiTro, String nguoiThucHien) {
         TaiKhoan tk = db.layDeSua(TaiKhoan.class, id);
+        phaiBaoTrumTaiKhoan(tk);
         VaiTroEntity moi = vaiTro(vaiTro);
+        phaiBaoTrumVaiTro(moi);
         String cu = tk.getMaVaiTro();
         tk.doiMaVaiTro(moi.getMaVaiTro());
         nhatKy.ghi("DOI_VAI_TRO", tk.getTenDangNhap(), cu + " -> " + moi.getMaVaiTro());
@@ -77,6 +104,7 @@ public class TaiKhoanService {
     @TheoLuat(LuatTaiKhoan.Khoa.class)
     public void khoa(Long id, String nguoiThucHien) {
         TaiKhoan tk = db.layDeSua(TaiKhoan.class, id);
+        phaiBaoTrumTaiKhoan(tk);
         tk.datHoatDong(false);
         nhatKy.ghi("KHOA_TAI_KHOAN", tk.getTenDangNhap(), "Khóa tài khoản");
     }
@@ -84,6 +112,7 @@ public class TaiKhoanService {
     @YeuCauQuyen(ghiXuat = TaiKhoan.class)
     public void moKhoa(Long id) {
         TaiKhoan tk = db.layDeSua(TaiKhoan.class, id);
+        phaiBaoTrumTaiKhoan(tk);
         tk.datHoatDong(true);
         nhatKy.ghi("MO_KHOA_TAI_KHOAN", tk.getTenDangNhap(), "Mở khóa tài khoản");
     }
@@ -93,8 +122,27 @@ public class TaiKhoanService {
     @TheoLuat(LuatTaiKhoan.CapLaiMatKhau.class)
     public void capLaiMatKhau(Long id, @Valid CapLaiMatKhauRequest f, String nguoiThucHien) {
         TaiKhoan tk = db.layDeSua(TaiKhoan.class, id);
+        phaiBaoTrumTaiKhoan(tk);
         tk.doiMatKhau(encoder.encode(f.matKhauMoi()));
         nhatKy.ghi("CAP_LAI_MAT_KHAU", tk.getTenDangNhap(), "Cấp lại mật khẩu");
+    }
+
+    private void phaiBaoTrumVaiTro(VaiTroEntity vt) {
+        if (quyen.laQuanTri()) return;
+        String chuoi = VaiTro.QUAN_TRI.name().equalsIgnoreCase(vt.getMaVaiTro()) ? QuyenChuoi.TOAN_QUYEN : vt.getQuyenChuoi();
+        if (!quyen.baoTrum(chuoi)) {
+            throw new AccessDeniedException("Không có quyền cấp hoặc gán vai trò vượt quá quyền hạn hiện tại");
+        }
+    }
+
+    private void phaiBaoTrumTaiKhoan(TaiKhoan tk) {
+        if (quyen.laQuanTri()) return;
+        if (VaiTro.QUAN_TRI.name().equalsIgnoreCase(tk.getMaVaiTro())) {
+            throw new AccessDeniedException("Không có quyền tác động lên tài khoản quản trị");
+        }
+        if (!quyen.baoTrum(vaiTroService.quyenCua(tk.getMaVaiTro()))) {
+            throw new AccessDeniedException("Không có quyền tác động lên tài khoản có quyền hạn cao hơn");
+        }
     }
 
     private VaiTroEntity vaiTro(String ma) {

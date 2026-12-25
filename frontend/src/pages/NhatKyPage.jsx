@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { hienThoiDiem } from '../ngayGio.js';
 import { PhanTrang, useDanhSach } from '../PhanTrang.jsx';
 
 export default function NhatKyPage({ liveTick }) {
@@ -30,14 +31,14 @@ export default function NhatKyPage({ liveTick }) {
           <tbody>
             {data.list.map((n) => (
               <tr key={n.id}>
-                <td>{n.thoiDiem}</td>
+                <td>{hienThoiDiem(n.thoiDiem)}</td>
                 <td><strong>{n.nguoiThucHien}</strong></td>
                 <td><span className="badge">{n.hanhDong}</span></td>
                 <td><code>{n.doiTuong}</code></td>
-                <td>{n.chiTiet}</td>
+                <td className="dai">{n.chiTiet}</td>
               </tr>
             ))}
-            {data.list.length === 0 && (
+            {data.trong && (
               <tr><td colSpan={5} style={{ color: '#64748b' }}>Chưa có nhật ký kiểm toán nào.</td></tr>
             )}
           </tbody>

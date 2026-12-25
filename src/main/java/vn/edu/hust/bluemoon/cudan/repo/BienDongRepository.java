@@ -17,4 +17,7 @@ public interface BienDongRepository extends JpaRepository<BienDong, Long> {
 
     @TraLoi(BienDongGanNhat.class)
     Optional<BienDong> findFirstByNhanKhauIdOrderByNgayHieuLucDescIdDesc(Long nhanKhauId);
+
+    @TraLoi(BienDongDauTien.class)
+    Optional<BienDong> findFirstByNhanKhauIdOrderByNgayHieuLucAscIdAsc(Long nhanKhauId);
 }

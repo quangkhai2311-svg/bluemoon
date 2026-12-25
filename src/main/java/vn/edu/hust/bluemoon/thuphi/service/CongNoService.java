@@ -90,7 +90,7 @@ public class CongNoService {
         BigDecimal tongQuaHan = tongHopQuaHan.tongConThieu() == null ? BigDecimal.ZERO : tongHopQuaHan.tongConThieu();
         boolean coKy = db.hoi(new CoKyTrongThang(nam, thang, khoanThuId));
         long chuaLap = db.hoi(new SoHoChuaLapDuoc(nam, thang, khoanThuId));
-        return new KetQuaCongNo(thang, nam, ds, tong, soHo, coKy, chuaLap, coTrangSau, soHoQuaHan, tongQuaHan);
+        return new KetQuaCongNo(thang, nam, ds, tong, soHo, coKy, chuaLap, coTrangSau, soHoQuaHan, tongQuaHan, homNay);
     }
 
     @FunctionalInterface
@@ -157,8 +157,8 @@ public class CongNoService {
                         d.getTenDot(), d.getNgayBatDau(), d.getNgayKetThuc()))
                 .toList();
         List<ThongBaoPhiDto.NoKyTruoc> noKyTruoc = db.hoi(new NoTruocKy(hoId, nam, thang)).stream()
-                .map(k -> new ThongBaoPhiDto.NoKyTruoc(k.getKyThu().getThang(), k.getKyThu().getNam(),
-                        k.getKyThu().getKhoanThu().getTenKhoanThu(), k.getKyThu().getHanNop(), k.getSoConThieu()))
+                .map(k -> new ThongBaoPhiDto.NoKyTruoc(k.getId(), k.getKyThu().getThang(), k.getKyThu().getNam(),
+                        k.getKyThu().getKhoanThu().getMaKhoanThu(), k.getKyThu().getKhoanThu().getTenKhoanThu(), k.getKyThu().getHanNop(), k.getSoConThieu()))
                 .toList();
         BigDecimal tongNoKyTruoc = noKyTruoc.stream().map(ThongBaoPhiDto.NoKyTruoc::soConThieu)
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
@@ -176,10 +176,13 @@ public class CongNoService {
         return db.hoi(new TinhHinhThu(nam, null, null));
     }
 
-    /** coKy = false: tháng này chưa lập kỳ thu nào (khác với "đã lập và mọi hộ đã nộp đủ"). */
+    /**
+     * coKy = false: tháng này chưa lập kỳ thu nào (khác với "đã lập và mọi hộ đã nộp đủ").
+     * homNay: ngày của máy chủ, để màn hình đánh dấu quá hạn khớp với số hộ quá hạn.
+     */
     public record KetQuaCongNo(int thang, int nam, List<PhaiThuDto> ds, BigDecimal tongConThieu,
                                long soHo, boolean coKy, long soChuaLapDuoc, boolean coTrangSau,
-                               long soHoQuaHan, BigDecimal tongQuaHan) {
+                               long soHoQuaHan, BigDecimal tongQuaHan, LocalDate homNay) {
     }
 
     private List<PhaiThuDto> loConThieu(ThangNam ky, Long khoanThuId, LocalDate hanTruoc, PhaiThuDto sau) {

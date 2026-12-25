@@ -1,5 +1,6 @@
 package vn.edu.hust.bluemoon.api;
 
+import jakarta.persistence.EntityNotFoundException;
 import jakarta.persistence.LockTimeoutException;
 import jakarta.persistence.OptimisticLockException;
 import jakarta.persistence.PessimisticLockException;
@@ -10,7 +11,9 @@ import java.util.Map;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.CannotAcquireLockException;
+import org.springframework.dao.ConcurrencyFailureException;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.orm.jpa.JpaObjectRetrievalFailureException;
 import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.dao.PessimisticLockingFailureException;
 import org.springframework.dao.QueryTimeoutException;
@@ -18,6 +21,9 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.access.AccessDeniedException;
+import org.springframework.web.HttpMediaTypeNotAcceptableException;
+import org.springframework.web.HttpMediaTypeNotSupportedException;
+import org.springframework.web.util.DisconnectedClientHelper;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.MissingServletRequestParameterException;
@@ -90,13 +96,30 @@ public class ApiExceptionHandler {
                 .body(Map.of("thongBao", "Phương thức HTTP không được hỗ trợ"));
     }
 
-    @ExceptionHandler({PessimisticLockingFailureException.class, CannotAcquireLockException.class,
-            OptimisticLockingFailureException.class, QueryTimeoutException.class,
+    @ExceptionHandler(HttpMediaTypeNotSupportedException.class)
+    public ResponseEntity<Map<String, Object>> saiKieuNoiDung(HttpMediaTypeNotSupportedException e) {
+        return ResponseEntity.status(HttpStatus.UNSUPPORTED_MEDIA_TYPE)
+                .body(Map.of("thongBao", "Định dạng dữ liệu gửi lên không được hỗ trợ (cần application/json)"));
+    }
+
+    @ExceptionHandler(HttpMediaTypeNotAcceptableException.class)
+    public ResponseEntity<Void> khongHoTroDinhDangTraVe(HttpMediaTypeNotAcceptableException e) {
+        return ResponseEntity.status(HttpStatus.NOT_ACCEPTABLE).build();
+    }
+
+    @ExceptionHandler({ConcurrencyFailureException.class, PessimisticLockingFailureException.class,
+            CannotAcquireLockException.class, OptimisticLockingFailureException.class, QueryTimeoutException.class,
             LockTimeoutException.class, OptimisticLockException.class, PessimisticLockException.class})
     public ResponseEntity<Map<String, Object>> xungDotKhoa(Exception e) {
         log.warn("Xung đột khóa, đã rollback: {}", e.getMessage());
         return ResponseEntity.status(HttpStatus.CONFLICT)
                 .body(Map.of("thongBao", "Dữ liệu đang được người khác xử lý, vui lòng thử lại sau giây lát"));
+    }
+
+    /** Trang chỉ đọc không được chạy lại: dòng cha bị xóa đúng lúc đang đọc dòng con. */
+    @ExceptionHandler({EntityNotFoundException.class, JpaObjectRetrievalFailureException.class})
+    public ResponseEntity<Map<String, Object>> vuaBiXoa(Exception e) {
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("thongBao", "Dữ liệu vừa bị người khác xóa, hãy tải lại trang"));
     }
 
     @ExceptionHandler(XungDotMaPhienException.class)
@@ -116,6 +139,19 @@ public class ApiExceptionHandler {
 
     @ExceptionHandler(Exception.class)
     public ResponseEntity<Map<String, Object>> loiHeThong(Exception e) {
+        // Đóng tab hoặc rớt mạng giữa chừng: không còn ai để trả lời, và không phải lỗi của máy chủ.
+        if (DisconnectedClientHelper.isClientDisconnectedException(e)) {
+            log.debug("Trình duyệt đã ngắt kết nối: {}", e.getMessage());
+            return null;
+        }
+        // Lỗi CSDL phát sinh trong beforeCommit flush có thể nằm trong PersistenceException/JpaSystemException thô.
+        if (LoiCsdl.trungKhoa(e)) {
+            return ResponseEntity.status(HttpStatus.CONFLICT)
+                    .body(Map.of("thongBao", "Dữ liệu đã tồn tại. Hãy kiểm tra lại trước khi lưu."));
+        }
+        if (LoiCsdl.deadlock(e) || LoiCsdl.hetGioChoKhoa(e)) {
+            return xungDotKhoa(e);
+        }
         log.error("Lỗi nội bộ chưa xử lý tại REST API", e);
         return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
                 .body(Map.of("thongBao", "Lỗi hệ thống nội bộ, vui lòng thử lại sau"));

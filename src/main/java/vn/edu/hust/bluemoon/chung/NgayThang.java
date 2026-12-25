@@ -15,15 +15,19 @@ public final class NgayThang {
             DateTimeFormatter.ofPattern("uuuu-MM-dd").withResolverStyle(ResolverStyle.STRICT),
             DateTimeFormatter.ofPattern("dd/MM/uuuu").withResolverStyle(ResolverStyle.STRICT));
 
+    public static final int NAM_TU = 1900;
+    public static final int NAM_DEN = 2999;
+
     private NgayThang() {
     }
 
-    /** Trả về null nếu chuỗi rỗng hoặc không phải ngày hợp lệ. */
+    /** Trả về null nếu chuỗi rỗng, không phải ngày hợp lệ, hoặc năm vô lý (gõ nhầm, hay lớn tới mức CSDL không lưu được). */
     public static LocalDate doc(String s) {
         if (s == null || s.isBlank()) return null;
         for (DateTimeFormatter f : DINH_DANG) {
             try {
-                return LocalDate.parse(s.trim(), f);
+                LocalDate d = LocalDate.parse(s.trim(), f);
+                return d.getYear() < NAM_TU || d.getYear() > NAM_DEN ? null : d;
             } catch (DateTimeParseException ignored) {
                 // thử định dạng tiếp theo
             }

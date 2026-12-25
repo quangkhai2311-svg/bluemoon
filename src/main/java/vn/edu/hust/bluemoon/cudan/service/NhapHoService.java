@@ -50,7 +50,7 @@ public class NhapHoService {
         LocalDate ngay = NgayThang.doc(f.getNgayNhap());
         Map<Long, String> quanHe = QuanHeForm.theoNguoi(f.getThanhVien());
         for (NhanKhau n : nguoi) {
-            soBienDong.chuyenHo(n, moi, quanHe.get(n.getId()), ngay, "Hộ " + moi.getMaHo(), "Hộ " + cu.getMaHo(), nguoiGhi);
+            soBienDong.nhapVao(n, moi, quanHe.get(n.getId()), ngay, nguoiGhi);
         }
         cu.dong(ngay);
         nhatKyService.ghi("NHAP_HO", cu.getMaHo(), "Nhập vào hộ " + moi.getMaHo() + ", " + nguoi.size()

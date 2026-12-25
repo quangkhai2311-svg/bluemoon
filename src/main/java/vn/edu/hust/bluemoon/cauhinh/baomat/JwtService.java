@@ -85,8 +85,8 @@ public class JwtService {
 
     public Optional<ThongTinToken> xacThuc(String token) {
         if (token == null || token.isBlank()) return Optional.empty();
-        String[] parts = token.split("\\.");
-        if (parts.length != 3) return Optional.empty();
+        String[] parts = token.split("\\.", -1);
+        if (parts.length != 3 || !HEADER_B64.equals(parts[0])) return Optional.empty();
         String data = parts[0] + "." + parts[1];
         String expectedSig = ky(data);
         if (!MessageDigest.isEqual(expectedSig.getBytes(StandardCharsets.UTF_8),

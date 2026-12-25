@@ -10,7 +10,6 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.data.domain.PageRequest;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.annotation.Transactional;
 import vn.edu.hust.bluemoon.cauhinh.db.DbGateway;
@@ -341,7 +340,7 @@ class ThuPhiTest {
             assertThat(l.soTien()).isEqualByComparingTo("100000");
             assertThat(l.nguoiThu()).isEqualTo("thuquy1");
             assertThat(l.thoiDiem()).isNotNull();
-            assertThat(db.hoi(new LichSuNop(PageRequest.of(0, 200)))).hasSize(1);
+            assertThat(db.hoi(new LichSuNop(200, 0))).hasSize(1);
         }
 
         @Test

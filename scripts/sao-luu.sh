@@ -5,9 +5,20 @@
 # Tùy chọn: DB_NAME, SAO_LUU_DIR (mặc định ./sao-luu), GIU_NGAY (mặc định 30), chỉ xóa bản cũ sau khi bản mới đã xong.
 set -euo pipefail
 umask 077
+GOI_TU="$PWD"
 cd "$(dirname "$0")/.."
+if [ -z "${DB_NAME:-}" ] && [ -f .env ]; then
+  DB_NAME="$((grep -E '^DB_NAME=' .env || true) | tail -n 1 | cut -d= -f2- | tr -d '\r"'"'"'')"
+fi
 DB_NAME="${DB_NAME:-bluemoon}"
-SAO_LUU_DIR="${SAO_LUU_DIR:-sao-luu}"
+if [ -n "${SAO_LUU_DIR:-}" ]; then
+  case "$SAO_LUU_DIR" in
+    /*) ;;
+    *) SAO_LUU_DIR="$GOI_TU/$SAO_LUU_DIR" ;;
+  esac
+else
+  SAO_LUU_DIR="sao-luu"
+fi
 GIU_NGAY="${GIU_NGAY:-30}"
 [[ "$GIU_NGAY" =~ ^[0-9]+$ ]] || { echo "GIU_NGAY phải là số ngày" >&2; exit 2; }
 TUY_CHON=(--single-transaction --quick --routines --triggers --no-tablespaces --set-gtid-purged=OFF --default-character-set=utf8mb4)

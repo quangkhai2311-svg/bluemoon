@@ -19,7 +19,6 @@ import org.aspectj.lang.reflect.MethodSignature;
 import org.springframework.aop.support.AopUtils;
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
-import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.validation.annotation.Validated;
@@ -58,8 +57,9 @@ public class KiemTraNhapLieuAspect {
         nemNeuCoLoi(cach, service, jp.getArgs());
         try {
             return jp.proceed();
-        } catch (DataIntegrityViolationException e) {
+        } catch (RuntimeException e) {
             // Còn trong giao dịch của hàm ngoài thì giao dịch đó đã hỏng, không hỏi thêm được.
+            // Bắt RuntimeException thay vì chỉ DataIntegrityViolationException để bao gồm cả ConstraintViolationException thô từ flush beforeCommit.
             if (LoiCsdl.trungKhoa(e) && !TransactionSynchronizationManager.isActualTransactionActive()) {
                 nemNeuCoLoi(cach, service, jp.getArgs());
             }

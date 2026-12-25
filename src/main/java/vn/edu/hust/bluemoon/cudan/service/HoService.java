@@ -30,7 +30,6 @@ import vn.edu.hust.bluemoon.cudan.truyvan.HoiCuDan.DanhSachHo;
 import vn.edu.hust.bluemoon.cudan.truyvan.HoiCuDan.HoChua;
 import vn.edu.hust.bluemoon.cudan.truyvan.HoiCuDan.HoDauMa;
 import vn.edu.hust.bluemoon.cudan.truyvan.HoiCuDan.HoDungMa;
-import vn.edu.hust.bluemoon.cudan.truyvan.HoiCuDan.HoKhopTuKhoa;
 import vn.edu.hust.bluemoon.cudan.truyvan.HoiCuDan.HoSoNhanKhauCuaHo;
 import vn.edu.hust.bluemoon.cudan.truyvan.HoiCuDan.LichSuBienDong;
 import vn.edu.hust.bluemoon.cudan.truyvan.HoiCuDan.LoHoDeXuat;
@@ -93,12 +92,6 @@ public class HoService {
     @Transactional(readOnly = true)
     public List<Ho> danhSach() {
         return db.hoi(new MoiHo());
-    }
-
-    /** US-003 AC1, AC2: chuỗi rỗng thì trả về tất cả; danh sách rỗng nghĩa là không tìm thấy. */
-    @Transactional(readOnly = true)
-    public List<Ho> timKiem(String tuKhoa) {
-        return Chuoi.chuanHoa(tuKhoa) == null ? danhSach() : db.hoi(new HoKhopTuKhoa(tuKhoa));
     }
 
     @Transactional(readOnly = true)

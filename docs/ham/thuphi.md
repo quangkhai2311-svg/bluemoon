@@ -75,7 +75,7 @@ Danh sách ID:
 - `IdKhoanCuaKy(Long kyThuId)`: dùng trong `khoaHet(KhoanPhaiThu.class, …)`.
 
 Một con số (`Long`):
-- `SoKhoanConNo(Long hoId)`: chỉ chắc chắn khi đang giữ hộ.
+- `SoKhoanConNo(Long hoId)`: số khoản hộ chưa nộp đủ.
 - `SoHoChuaLapDuoc(int nam, int thang, Long khoanThuId)`: hộ thiếu diện tích.
 
 Entity để xem:
@@ -88,7 +88,7 @@ DTO để hiển thị, báo cáo:
 - `LoConThieu(int nam, int thang, Long khoanThuId, LocalDate hanTruoc, String sauMaHo, String sauMaKhoan, Pageable trang)`: như trên, duyệt theo lô sau dòng có hai mã này.
 - `TongConThieu(int nam, int thang, Long khoanThuId, LocalDate hanTruoc)`: `TongHopConThieu` gồm số hộ và tổng tiền.
 - `TinhHinhThu(int nam, Integer thang, Long khoanThuId)`: `List<TinhHinhKy>`; `thang` null là cả năm.
-- `LichSuNop(Pageable trang)`, `LanNopCuaHo(Long hoId)`, `ThongTinLanNop(Long id)`: `List<LanNopDto>`, câu cuối là `Optional`.
+- `LichSuNop(int soDong, long boQua)`, `LanNopCuaHo(Long hoId)`, `ThongTinLanNop(Long id)`: `List<LanNopDto>`, câu cuối là `Optional`.
 - `DongGopCuaDot(Long dotId)`, `DongGopCuaHo(Long hoId)`, `ThongTinDongGop(Long id)`: `List<DongGopDto>`, câu cuối là `Optional`.
 - `LoDongGopCuaDot(Long dotId, LocalDateTime luc, Long sauId, Pageable trang)`: duyệt theo lô.
 - `ThucThuBatBuoc(LocalDateTime tu, LocalDateTime den)`, `ThucThuTuNguyen(LocalDateTime tu, LocalDateTime den)`: `List<DongThongKe>`, tính từ `tu` đến trước `den`.
@@ -101,7 +101,7 @@ Lệnh hàng loạt. Chạy xong thì mọi entity đã nạp trước đó khô
 ## Service
 ### `thuphi.service.NopTienService`
 - `KetQuaGhiNop ghi(NopTienForm f, String nguoiThu)`: `ghiTrung` là true khi trả lại phiếu đã lưu.
-- `LanNopDto huy(Long lanNopId, HuyGiaoDichForm f, String nguoiSua)`, `LanNopDto dieuChinh(Long lanNopId, DieuChinhGiaoDichForm f, String nguoiSua)`: sửa phiếu ghi nhầm.
+- `LanNopDto huy(Long lanNopId, HuyGiaoDichForm f, String nguoiSua)`, `LanNopDto dieuChinh(Long lanNopId, DieuChinhGiaoDichForm f, String nguoiSua)`: sửa phiếu ghi nhầm. Hộ đã đóng thì chỉ Quản trị viên được làm, và khoản đó hiện lại là còn nợ để thu tiếp.
 - `int danhDauDaIn(Long lanNopId)`: số lần đã in.
 - `LanNopDto layLanNopDto(Long id)`: để trả về controller.
 
@@ -118,14 +118,14 @@ Cùng gói. Chỉ người lập trong ngày, hoặc quản trị, được sử
 
 ### `thuphi.service.KhoanThuService`
 - `KhoanThu lay(Long id)`: để xem; 404 nếu không có.
-- `KhoanThu tao(KhoanThuForm f, String nguoiTao)`, `KhoanThu capNhat(Long id, SuaKhoanThuForm f)`: đã có kỳ hoặc đợt thì không đổi tên được.
-- `KhoanThu doiDonGia(Long id, DonGiaForm f, String nguoiDat)`: áp dụng từ một tháng chưa lập kỳ.
+- `KhoanThu tao(KhoanThuForm f, String nguoiTao)`, `KhoanThu capNhat(Long id, SuaKhoanThuForm f)` (có `phienBan` thì đối chiếu với bản đang xem): đã có kỳ hoặc đợt thì không đổi tên được.
+- `KhoanThu doiDonGia(Long id, DonGiaForm f, String nguoiDat)` (có `phienBan` thì đối chiếu với bản đang xem): áp dụng từ một tháng chưa lập kỳ.
 - `DotDongGop moDot(Long khoanThuId, DotDongGopForm f, String nguoiMo)`: chỉ khoản tự nguyện.
 
 ### `thuphi.service.KyThuService`
 - `KyThu lay(Long id)`: để xem; 404 nếu không có.
 - `KetQuaLapKy lapKy(Long khoanThuId, KyThuForm f, String nguoiLap)`, `KetQuaLapKy lapLai(Long kyThuId)`: lập lại chỉ bổ sung hộ chưa có, hộ đã lập giữ nguyên.
-- `void dieuChinhPhaiThu(Long id, DieuChinhPhaiThuForm f)`: sửa số phải thu của một hộ.
+- `void dieuChinhPhaiThu(Long id, DieuChinhPhaiThuForm f)` (có `phienBan` thì đối chiếu với bản đang xem): sửa số phải thu của một hộ. Hộ đã đóng thì chỉ Quản trị viên được làm.
 - `void huyKy(Long kyThuId, HuyGiaoDichForm f)`: chỉ khi chưa chốt và chưa có phiếu.
 - `KyThu chotKy(Long kyThuId, String nguoiChot)`, `KyThu moChotKy(Long kyThuId, String nguoiMo)`: mở lại chỉ dành cho quản trị.
 

@@ -44,11 +44,20 @@ public class GioiHanDangNhap {
 
     public enum KetQua { CHO_PHEP, VUA_CHAN, DANG_CHAN }
 
+    public int toiDaMoiPhut() {
+        return toiDaMoiPhut;
+    }
+
     /** VUA_CHAN chỉ trả về một lần trong mỗi phút, để nơi gọi ghi nhật ký đúng một dòng. */
     public KetQua thu(String khoa) {
+        return thuTheoMuc(khoa, toiDaMoiPhut);
+    }
+
+    public KetQua thuTheoMuc(String khoa, int toiDa) {
+        int muc = Math.max(1, toiDa);
         long lan = dem(khoa);
-        if (lan <= toiDaMoiPhut) return KetQua.CHO_PHEP;
-        return lan == toiDaMoiPhut + 1L ? KetQua.VUA_CHAN : KetQua.DANG_CHAN;
+        if (lan <= muc) return KetQua.CHO_PHEP;
+        return lan == muc + 1L ? KetQua.VUA_CHAN : KetQua.DANG_CHAN;
     }
 
     public void xoa(String khoa) {

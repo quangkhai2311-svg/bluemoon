@@ -1,6 +1,7 @@
 package vn.edu.hust.bluemoon;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assumptions.assumeFalse;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.time.LocalDate;
@@ -21,6 +22,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.jdbc.core.ConnectionCallback;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.authority.AuthorityUtils;
@@ -151,6 +153,8 @@ class ChotSoVaSuaPhieuTest {
 
     @Test
     void haiHoNopCungKyKhongPhaiChoNhau() {
+        // H2 không có khóa đọc: hai người cùng đọc một kỳ phải lần lượt, mỗi lượt vài ms.
+        assumeFalse(jdbc.<Boolean>execute((ConnectionCallback<Boolean>) c -> "H2".equals(c.getMetaData().getDatabaseProductName())));
         tx.executeWithoutResult(s -> {
             nop(0, "200.000", "admin");
             assertThat(chayLuongKhac(() -> nop(1, "300.000", "admin"))).succeedsWithin(java.time.Duration.ofSeconds(2));

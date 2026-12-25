@@ -15,6 +15,8 @@ public final class PhanTrang {
     }
 
     public static Pageable tao(int page, int size) {
-        return PageRequest.of(Math.max(0, page), Math.clamp(size, 1, TOI_DA));
+        int moiTrang = Math.clamp(size, 1, TOI_DA);
+        // Vị trí bắt đầu (trang × cỡ trang) phải vừa kiểu int, nếu không Spring Data ném lỗi.
+        return PageRequest.of(Math.clamp(page, 0, Integer.MAX_VALUE / moiTrang - 1), moiTrang);
     }
 }

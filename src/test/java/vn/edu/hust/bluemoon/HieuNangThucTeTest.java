@@ -1,6 +1,7 @@
 package vn.edu.hust.bluemoon;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import java.math.BigDecimal;
 import java.net.URI;
@@ -17,10 +18,14 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.cache.CacheManager;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.web.bind.annotation.RequestMethod;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping;
 import tools.jackson.databind.ObjectMapper;
 
 /**
@@ -44,6 +49,7 @@ class HieuNangThucTeTest {
     @Autowired JdbcTemplate jdbc;
     @Autowired ObjectMapper mapper;
     @Autowired CacheManager cacheManager;
+    @Autowired @Qualifier("requestMappingHandlerMapping") RequestMappingHandlerMapping anhXa;
 
     HttpClient http;
     String token;
@@ -134,6 +140,38 @@ class HieuNangThucTeTest {
 
         // 2. Đo có mô phỏng mạng Internet (28–38 ms theo ping 1.1.1.1) + đọc trang đĩa SSD miss RAM (2–6 ms)
         chayBenchmark("Mô phỏng thực tế (Internet 28-38ms + SSD I/O 2-6ms)", true);
+    }
+
+    /**
+     * Mở một trang danh sách không được lội qua cả bảng giao dịch: chậm dần theo năm tháng và khi đông người thì kéo mọi màn hình khác chậm theo.
+     * Tự tìm mọi địa chỉ có phân trang nên màn hình mới cũng bị xét. Đếm số dòng CSDL phải đọc nên không phụ thuộc máy nhanh hay chậm.
+     */
+    @Test
+    void moMotTrangKhongDocCaBangGiaoDich() throws Exception {
+        assumeTrue(jdbc.execute((java.sql.Connection c) -> c.getMetaData().getDatabaseProductName()).equals("MySQL"), "chỉ MySQL đếm được số dòng đã đọc");
+        jdbc.execute("analyze table lan_nop, khoan_phai_thu, ky_thu, khoan_thu, ho, can_ho");
+        TreeSet<String> duong = new TreeSet<>();
+        anhXa.getHandlerMethods().forEach((m, ham) -> {
+            if (!m.getMethodsCondition().getMethods().contains(RequestMethod.GET)) return;
+            if (Arrays.stream(ham.getMethodParameters()).noneMatch(p -> p.hasParameterAnnotation(RequestParam.class)
+                    && "size".equals(p.getParameter().getName()))) return;
+            m.getPatternValues().forEach(d -> duong.add(d.replace("/ky-thu/{id}", "/ky-thu/2000001")));
+        });
+        duong.removeIf(d -> d.contains("{"));
+        assertThat(duong).contains("/api/nop-tien", "/api/cong-no", "/api/ho", "/api/ky-thu/2000001");
+        Map<String, Long> quaNhieu = new TreeMap<>();
+        for (String d : duong) {
+            String url = d + "?page=0&size=20" + (d.equals("/api/cong-no") ? "&thang=6&nam=2026" : "");
+            long truoc = soDongDaDoc();
+            assertThat(goiApi(url)).as(url).isEqualTo(200);
+            long doc = soDongDaDoc() - truoc;
+            if (doc > SO_HO * SO_THANG) quaNhieu.put(url, doc);
+        }
+        assertThat(quaNhieu).as("số dòng đọc cho một trang 20 dòng").isEmpty();
+    }
+
+    private long soDongDaDoc() {
+        return jdbc.queryForObject("select sum(count_fetch) from performance_schema.table_io_waits_summary_by_table where object_schema = database()", Long.class);
     }
 
     private void chayBenchmark(String ten, boolean moPhongMangVaDia) throws Exception {

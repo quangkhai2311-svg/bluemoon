@@ -155,6 +155,34 @@ class BienDongHoTest {
         return kyThuService.dsPhaiThu(ky).stream().filter(p -> p.getHo().getId().equals(ho.getId())).findFirst().orElseThrow();
     }
 
+    // ----- Lịch sử cư trú -----
+
+    @Test
+    void lichSuGhiDungHoLoaiNoiDiNoiDenVaNguoiGhi() {
+        jdbc.update("delete from bien_dong");
+        nhanKhauService.chuyenDi(ho.getId(), chau.getId(), CuDanTest.chuyenDi(NAY), "canbo");
+        var den = CuDanTest.nhanKhau("BD03", "Nguyễn Minh Châu", "1990-01-01");
+        den.setNgayChuyenDen(NAY);
+        den.setNoiChuyenTu("Huế");
+        nhanKhauService.chuyenDen(ho.getId(), den, "canbo");
+        bienDongHoService.tachHo(ho.getId(), tach("HBD2", can2, binh, quanHe(binh, null), quanHe(chau, "Con")), "thuky");
+        bienDongHoService.dongHo(ho.getId(), dong(), "truongban");
+        assertThat(lichSu(jdbc)).containsExactly(
+                "BD03 HBD1 CHUYEN_DI " + CuDanTest.chuyenDi(NAY).getNoiChuyenDen() + " canbo",
+                "BD03 HBD1 CHUYEN_DEN Huế canbo",
+                "BD02 HBD1 CHUYEN_DI Tách sang hộ HBD2 thuky", "BD02 HBD2 CHUYEN_DEN Tách từ hộ HBD1 thuky",
+                "BD03 HBD1 CHUYEN_DI Tách sang hộ HBD2 thuky", "BD03 HBD2 CHUYEN_DEN Tách từ hộ HBD1 thuky",
+                "BD01 HBD1 CHUYEN_DI Hải Phòng truongban");
+    }
+
+    /** Mỗi dòng: mã nhân khẩu, mã hộ, loại, địa điểm, người ghi; theo thứ tự ghi. */
+    static List<String> lichSu(JdbcTemplate jdbc) {
+        return jdbc.query("""
+                select n.ma_nhan_khau, h.ma_ho, b.loai, b.dia_diem, b.nguoi_ghi from bien_dong b
+                join nhan_khau n on n.id = b.nhan_khau_id join ho h on h.id = b.ho_id order by b.id""",
+                (r, i) -> String.join(" ", r.getString(1), r.getString(2), r.getString(3), r.getString(4), r.getString(5)));
+    }
+
     // ----- Chủ hộ -----
 
     @Test
@@ -433,5 +461,22 @@ class BienDongHoTest {
             mvc.perform(post("/api/ho/999999999/" + viec).with(quyen(CAN_BO_CU_DAN)).contentType(MediaType.APPLICATION_JSON).content(day))
                     .andExpect(status().isNotFound());
         }
+    }
+
+    /** Mốc là biến động đầu tiên: người đã đi rồi quay lại vẫn không thể sinh sau lần đến đầu. */
+    @Test
+    void khongSuaNgaySinhThanhSauBienDongDauTien() {
+        LocalDate nay = LocalDate.now();
+        jdbc.update("update ho set ngay_lap = ? where id = ?", nay.minusDays(30), ho.getId());
+        var f = CuDanTest.nhanKhau("BD09", "Bé Chín", "2020-01-01");
+        f.setNgayChuyenDen(nay.minusDays(20).toString());
+        Long id = nhanKhauService.chuyenDen(ho.getId(), f, "canbo").getId();
+        nhanKhauService.chuyenDi(ho.getId(), id, CuDanTest.chuyenDi(nay.minusDays(10).toString()), "canbo");
+        f.setNgayChuyenDen(nay.minusDays(5).toString());
+        nhanKhauService.chuyenDen(ho.getId(), f, "canbo");
+        var sua = CuDanTest.nhanKhau("BD09", "Bé Chín", nay.minusDays(19).toString());
+        assertThatThrownBy(() -> nhanKhauService.sua(ho.getId(), id, sua)).hasMessageContaining("Ngày sinh");
+        sua.setNgaySinh(nay.minusDays(20).toString());
+        assertThat(nhanKhauService.sua(ho.getId(), id, sua).getNgaySinh()).isEqualTo(nay.minusDays(20));
     }
 }

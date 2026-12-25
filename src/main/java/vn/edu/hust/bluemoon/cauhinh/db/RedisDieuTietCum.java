@@ -5,6 +5,8 @@ import java.time.Duration;
 import java.util.Collection;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -138,11 +140,21 @@ class RedisDieuTietCum implements DieuTietCum {
     @ConditionalOnProperty(name = "bluemoon.redis.enabled", havingValue = "true")
     static class NgheDeadlockConfig {
 
+        @Bean(destroyMethod = "shutdownNow")
+        ExecutorService redisDeadlockExecutor() {
+            return Executors.newSingleThreadExecutor(r -> {
+                Thread t = new Thread(r, "redis-deadlock-sub");
+                t.setDaemon(true);
+                return t;
+            });
+        }
+
         @Bean
         RedisMessageListenerContainer redisDeadlockListenerContainer(
                 RedisConnectionFactory factory, RedisDieuTietCum cum, DieuTietDeadlock dieuTiet) {
             var container = new RedisMessageListenerContainer();
             container.setConnectionFactory(factory);
+            container.setTaskExecutor(redisDeadlockExecutor());
             container.addMessageListener((tin, mau) ->
                     cum.nhanTin(new String(tin.getBody(), StandardCharsets.UTF_8), dieuTiet), new ChannelTopic(KENH));
             return container;

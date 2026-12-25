@@ -12,6 +12,7 @@ import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
+import vn.edu.hust.bluemoon.thuphi.dto.KhoanTrongKy;
 import vn.edu.hust.bluemoon.thuphi.dto.PhaiThuDto;
 import vn.edu.hust.bluemoon.thuphi.dto.TinhHinhKy;
 import vn.edu.hust.bluemoon.thuphi.dto.TongHopConThieu;
@@ -28,15 +29,15 @@ public interface KhoanPhaiThuRepository extends JpaRepository<KhoanPhaiThu, Long
     @TraLoi(KhoanPhaiThuCuaKy.class)
     List<KhoanPhaiThu> findByKyThuIdOrderByHoMaHoAsc(Long kyThuId);
 
-    @Query("select k from KhoanPhaiThu k where k.kyThu.id = :kyThuId and k.ho.id in :hoIds")
+    @Query("select new vn.edu.hust.bluemoon.thuphi.dto.KhoanTrongKy(k.id, k.ho.id, k.trangThai) from KhoanPhaiThu k where k.kyThu.id = :kyThuId and k.ho.id in :hoIds")
     @TraLoi(KhoanPhaiThuCuaNhomHo.class)
-    List<KhoanPhaiThu> findByKyThuIdAndHoIdIn(Long kyThuId, Collection<Long> hoIds);
+    List<KhoanTrongKy> findByKyThuIdAndHoIdIn(Long kyThuId, Collection<Long> hoIds);
 
     @Query("select k.id from KhoanPhaiThu k where k.kyThu.id = :kyThuId")
     @TraLoi(IdKhoanCuaKy.class)
     List<Long> idCuaKy(Long kyThuId);
 
-    @Query("select count(k) from KhoanPhaiThu k where k.ho.id = :hoId and k.soDaThu < k.soPhaiThu")
+    @Query("select count(k) from KhoanPhaiThu k where k.ho.id = :hoId and (k.soPhaiThu is null or k.soDaThu < k.soPhaiThu)")
     @TraLoi(SoKhoanConNo.class)
     long demConNo(Long hoId);
 
@@ -52,7 +53,7 @@ public interface KhoanPhaiThuRepository extends JpaRepository<KhoanPhaiThu, Long
                 k.id, ky.id, ky.nam, ky.thang, ky.hanNop, kt.maKhoanThu, kt.tenKhoanThu,
                 h.id, h.maHo, c.maCanHo, h.nguoiDaiDien, h.soDienThoai,
                 k.dienTich, k.soPhaiThu, k.soDaThu, k.trangThai, k.lyDo, ky.daChot,
-                k.soTinhBanDau, k.lyDoDieuChinh)
+                k.soTinhBanDau, k.lyDoDieuChinh, k.phienBan)
             from KhoanPhaiThu k join k.ho h join h.canHo c join k.kyThu ky join ky.khoanThu kt
             """;
 
@@ -113,14 +114,14 @@ public interface KhoanPhaiThuRepository extends JpaRepository<KhoanPhaiThu, Long
     @TraLoi(NoTruocKy.class)
     List<KhoanPhaiThu> conNoTruocKy(Long hoId, int nam, int thang);
 
-    /** US-015: tình hình thu từng kỳ; thang, khoanThuId null nghĩa là lấy tất cả. */
+    /** US-015: tình hình thu từng kỳ; thang, khoanThuId null nghĩa là lấy tất cả. Kỳ lập khi chưa có hộ nào vẫn phải hiện ra. */
     @Query("""
             select new vn.edu.hust.bluemoon.thuphi.dto.TinhHinhKy(
-                ky.id, kt.maKhoanThu, kt.tenKhoanThu, ky.nam, ky.thang, ky.donGia, ky.daChot, count(k),
+                ky.id, kt.maKhoanThu, kt.tenKhoanThu, ky.nam, ky.thang, ky.donGia, ky.daChot, count(k.id),
                 sum(case when k.soDaThu >= k.soPhaiThu then 1L else 0L end),
-                sum(case when k.soPhaiThu is null then 1L else 0L end),
+                sum(case when k.id is not null and k.soPhaiThu is null then 1L else 0L end),
                 coalesce(sum(k.soPhaiThu), 0), coalesce(sum(k.soDaThu), 0))
-            from KhoanPhaiThu k join k.kyThu ky join ky.khoanThu kt
+            from KyThu ky join ky.khoanThu kt left join KhoanPhaiThu k on k.kyThu = ky
             where ky.nam = :nam and (:thang is null or ky.thang = :thang) and (:khoanThuId is null or kt.id = :khoanThuId)
             group by ky.id, kt.maKhoanThu, kt.tenKhoanThu, ky.nam, ky.thang, ky.donGia, ky.daChot
             order by ky.thang, kt.maKhoanThu""")

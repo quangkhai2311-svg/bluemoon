@@ -9,13 +9,13 @@ import java.util.HashMap;
 import java.util.Map;
 import vn.edu.hust.bluemoon.chung.NghiepVuException;
 import vn.edu.hust.bluemoon.chung.TenGoi;
-import vn.edu.hust.bluemoon.chung.ThucThe;
+import vn.edu.hust.bluemoon.chung.CoPhienBan;
 
 /** US-008: khoản thu bắt buộc (lập kỳ, tính số phải thu) hoặc tự nguyện (mở đợt đóng góp). */
 @Entity
 @TenGoi("khoản thu")
 @Table(name = "khoan_thu")
-public class KhoanThu implements ThucThe {
+public class KhoanThu implements CoPhienBan {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -58,6 +58,10 @@ public class KhoanThu implements ThucThe {
     @CollectionTable(name = "don_gia_khoan_thu", joinColumns = @JoinColumn(name = "khoan_thu_id"))
     @MapKeyColumn(name = "hieu_luc_tu")
     private Map<LocalDate, MucGia> bangGia = new HashMap<>();
+
+    @Version
+    @Column(name = "phien_ban", nullable = false, columnDefinition = "bigint default 0")
+    private Long phienBan = 0L;
 
     protected KhoanThu() {
     }
@@ -127,4 +131,7 @@ public class KhoanThu implements ThucThe {
     }
 
     public boolean isBatBuoc() { return loai == LoaiKhoanThu.BAT_BUOC; }
+
+    @Override
+    public Long getPhienBan() { return phienBan; }
 }

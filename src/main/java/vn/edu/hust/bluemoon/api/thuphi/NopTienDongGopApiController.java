@@ -8,8 +8,6 @@ import java.util.List;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 import vn.edu.hust.bluemoon.api.ExcelHttp;
-import vn.edu.hust.bluemoon.api.live.HanhDongLive;
-import vn.edu.hust.bluemoon.api.live.LiveService;
 import vn.edu.hust.bluemoon.cauhinh.baomat.YeuCauQuyen;
 import vn.edu.hust.bluemoon.chung.MaGiaoDich;
 import vn.edu.hust.bluemoon.chung.PhanTrang;
@@ -24,7 +22,7 @@ import vn.edu.hust.bluemoon.thuphi.dto.LanNopDto;
 import vn.edu.hust.bluemoon.thuphi.dto.NopTienForm;
 import vn.edu.hust.bluemoon.thuphi.dto.PhaiThuDto;
 import vn.edu.hust.bluemoon.thuphi.entity.DongGop;
-import vn.edu.hust.bluemoon.thuphi.entity.LanNop;
+import vn.edu.hust.bluemoon.thuphi.entity.DotDongGop;
 import vn.edu.hust.bluemoon.thuphi.entity.TrangThaiGiaoDich;
 import vn.edu.hust.bluemoon.thuphi.service.ChungTuService;
 import vn.edu.hust.bluemoon.thuphi.service.ChungTuService.GiayXacNhanDto;
@@ -43,14 +41,12 @@ public class NopTienDongGopApiController {
     private final NopTienService nopTienService;
     private final DongGopService dongGopService;
     private final ChungTuService chungTuService;
-    private final LiveService liveService;
 
     public NopTienDongGopApiController(NopTienService nopTienService, DongGopService dongGopService,
-                                       ChungTuService chungTuService, LiveService liveService) {
+                                       ChungTuService chungTuService) {
         this.nopTienService = nopTienService;
         this.dongGopService = dongGopService;
         this.chungTuService = chungTuService;
-        this.liveService = liveService;
     }
 
     @GetMapping("/nop-tien")
@@ -72,7 +68,6 @@ public class NopTienDongGopApiController {
     @ResponseStatus(HttpStatus.CREATED)
     public KetQuaNopDto ghiNop(@RequestBody NopTienForm form, Principal p) {
         KetQuaGhiNop kq = nopTienService.ghi(form, p.getName());
-        if (!kq.ghiTrung()) liveService.phat(LanNop.class, HanhDongLive.THEM);
         LanNopDto dto = nopTienService.layLanNopDto(kq.lanNop().getId());
         return new KetQuaNopDto(dto, kq.ghiTrung());
     }
@@ -85,14 +80,12 @@ public class NopTienDongGopApiController {
     @PostMapping("/nop-tien/{id}/huy")
     public LanNopDto huyLanNop(@PathVariable Long id, @RequestBody HuyGiaoDichForm form, Principal p) {
         LanNopDto dto = nopTienService.huy(id, form, p.getName());
-        liveService.phat(LanNop.class, HanhDongLive.SUA);
         return dto;
     }
 
     @PostMapping("/nop-tien/{id}/dieu-chinh")
     public LanNopDto dieuChinhLanNop(@PathVariable Long id, @RequestBody DieuChinhGiaoDichForm form, Principal p) {
         LanNopDto dto = nopTienService.dieuChinh(id, form, p.getName());
-        liveService.phat(LanNop.class, HanhDongLive.SUA);
         return dto;
     }
 
@@ -108,7 +101,7 @@ public class NopTienDongGopApiController {
     }
 
     @GetMapping("/dong-gop/dot/{dotId}/xuat")
-    @YeuCauQuyen(doc = DongGop.class, xuat = DongGop.class)
+    @YeuCauQuyen(doc = {DotDongGop.class, DongGop.class}, xuat = DongGop.class)
     public void xuatExcelDot(@PathVariable Long dotId, HttpServletResponse response) throws IOException {
         dongGopService.layDot(dotId); // Trả 404 trước khi bắt đầu ghi tệp.
         String ten = "dong-gop-dot-" + dotId + ".xlsx";
@@ -135,7 +128,6 @@ public class NopTienDongGopApiController {
     @ResponseStatus(HttpStatus.CREATED)
     public KetQuaDongGopDto ghiDongGop(@RequestBody DongGopForm form, Principal p) {
         KetQuaDongGop kq = dongGopService.ghi(form, p.getName());
-        if (!kq.ghiTrung()) liveService.phat(DongGop.class, HanhDongLive.THEM);
         DongGopDto dto = dongGopService.layDongGopDto(kq.dongGop().getId());
         return new KetQuaDongGopDto(dto, kq.ghiTrung());
     }
@@ -143,7 +135,6 @@ public class NopTienDongGopApiController {
     @PostMapping("/dong-gop/{id}/huy")
     public DongGopDto huyDongGop(@PathVariable Long id, @RequestBody HuyGiaoDichForm form, Principal p) {
         DongGopDto dto = dongGopService.huy(id, form, p.getName());
-        liveService.phat(DongGop.class, HanhDongLive.SUA);
         return dto;
     }
 

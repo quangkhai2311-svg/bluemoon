@@ -1,8 +1,10 @@
 import React, { useEffect, useState } from 'react';
 import { PhanTrang, useDanhSach } from './PhanTrang.jsx';
 
+const MAC_DINH = () => true;
+
 /** Ô chọn hộ có tìm kiếm. loc: chỉ hiện những hộ dùng được cho thao tác. */
-export default function ChonHo({ value, onChange, liveTick, disabled, onError, loc = () => true, nhan }) {
+export default function ChonHo({ value, onChange, liveTick, disabled, onError, loc = MAC_DINH, nhan }) {
   const [q, setQ] = useState('');
   const [query, setQuery] = useState('');
   useEffect(() => {
@@ -11,8 +13,8 @@ export default function ChonHo({ value, onChange, liveTick, disabled, onError, l
   }, [q]);
   const data = useDanhSach('/api/ho?q=' + encodeURIComponent(query), liveTick, onError);
   useEffect(() => {
-    if (!disabled && value && data.ready && !data.list.some(h => String(h.id) === value)) onChange('');
-  }, [data.list, data.ready, value, disabled, onChange]);
+    if (!disabled && value && data.ready && !data.list.filter(loc).some(h => String(h.id) === value)) onChange('');
+  }, [data.list, data.ready, value, disabled, onChange, loc]);
   return (
     <>
       <input aria-label="Tìm hộ" placeholder="Tìm mã hộ, căn hộ hoặc tên" value={q}

@@ -12,6 +12,8 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import org.flywaydb.core.Flyway;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -28,9 +30,27 @@ public class ChuyenCsdlCu implements FlywayMigrationStrategy {
 
     private static final Logger log = LoggerFactory.getLogger(ChuyenCsdlCu.class);
     private static final String CU = "cu_";
+    /** Tên khóa của MySQL dùng chung cho cả máy chủ CSDL, nên kèm tên CSDL. */
+    private static final String TEN_KHOA = "LEFT(CONCAT('bluemoon_nang_cap_', DATABASE()), 64)";
+    private static final int CHO_KHOA_GIAY = 300;
     /** Bảng của V1, bảng cha đứng trước bảng con. */
     private static final List<String> BANG = List.of("can_ho", "ho", "nhan_khau", "bien_dong", "tam_tru_tam_vang",
             "khoan_thu", "dot_dong_gop", "ky_thu", "khoan_phai_thu", "lan_nop", "dong_gop", "tai_khoan");
+
+    /**
+     * Bản nâng cấp nào thêm ràng buộc thì khai câu tìm dữ liệu cũ vi phạm ràng buộc đó. CSDL không hoàn tác được lệnh đổi cấu trúc: hỏng giữa
+     * chừng thì sửa dữ liệu xong ứng dụng vẫn không khởi động được. Câu lệnh chỉ dùng cột có từ V1, vì được xét trước mọi bản nâng cấp.
+     */
+    private record DieuKien(String ban, String bang, String loi, String timSai) {}
+
+    private static final List<DieuKien> DIEU_KIEN = List.of(
+            new DieuKien("8", "khoan_phai_thu", "số đã thu âm hoặc vượt số phải thu ở (hộ, tháng/năm)",
+                    "SELECT CONCAT(h.ma_ho, ' ', k.thang, '/', k.nam) FROM khoan_phai_thu p JOIN ho h ON h.id = p.ho_id JOIN ky_thu k ON k.id = p.ky_thu_id"
+                            + " WHERE p.so_da_thu < 0 OR p.so_da_thu > COALESCE(p.so_phai_thu, 0)"),
+            new DieuKien("1", "ho", "căn hộ có nhiều hộ cùng ở",
+                    "SELECT c.ma_can_ho FROM ho h JOIN can_ho c ON c.id = h.can_ho_id GROUP BY c.ma_can_ho HAVING COUNT(*) > 1"),
+            new DieuKien("12", "nhan_khau", "nhiều nhân khẩu chung số CCCD",
+                    "SELECT so_cccd FROM nhan_khau WHERE TRIM(so_cccd) <> '' GROUP BY so_cccd HAVING COUNT(*) > 1"));
 
     @Override
     public void migrate(Flyway flyway) {
@@ -39,13 +59,13 @@ public class ChuyenCsdlCu implements FlywayMigrationStrategy {
             khoa(c);
             try {
                 chuyenNeuCan(c, flyway, lichSu);
+                flyway.migrate();
             } finally {
                 moKhoa(c);
             }
         } catch (SQLException e) {
             throw new IllegalStateException("Không đọc được cấu trúc CSDL", e);
         }
-        flyway.migrate();
     }
 
     private void chuyenNeuCan(Connection c, Flyway flyway, String lichSu) throws SQLException {
@@ -55,29 +75,54 @@ public class ChuyenCsdlCu implements FlywayMigrationStrategy {
                     + CU + "*. Hãy khôi phục bản sao lưu rồi chạy lại.");
         }
         // V1 luôn tạo dong_gop. Có lịch sử mà thiếu bảng này nghĩa là CSDL cũ từng bị baseline nhầm thành V1.
-        if (dangCo.contains("can_ho") && (!dangCo.contains(lichSu) || !dangCo.contains("dong_gop"))) {
-            chuyen(c, flyway, dangCo, lichSu);
+        boolean truocFlyway = dangCo.contains("can_ho") && (!dangCo.contains(lichSu) || !dangCo.contains("dong_gop"));
+        // Bảng của V5: CSDL đã ở bản mới. Chép lại theo cấu trúc V1 sẽ mất các cột thêm sau, như trạng thái phiếu đã hủy.
+        if (truocFlyway && dangCo.contains("nhat_ky_kiem_toan")) {
+            throw new IllegalStateException("CSDL không phải bản cũ nhưng thiếu bảng " + (dangCo.contains(lichSu) ? "dong_gop" : lichSu)
+                    + ", có lẽ do sao chép hoặc khôi phục thiếu. Hãy khôi phục đủ bảng rồi chạy lại. Dữ liệu chưa bị thay đổi.");
+        }
+        xetDuLieu(c, dangCo, truocFlyway ? null
+                : Stream.of(flyway.info().pending()).map(m -> String.valueOf(m.getVersion())).collect(Collectors.toSet()));
+        if (truocFlyway) chuyen(c, flyway, dangCo, lichSu);
+    }
+
+    /** @param sapChay các bản sắp chạy; null là chạy từ đầu */
+    private static void xetDuLieu(Connection c, Set<String> dangCo, Set<String> sapChay) throws SQLException {
+        List<String> sai = new ArrayList<>();
+        for (DieuKien d : DIEU_KIEN) {
+            if (!dangCo.contains(d.bang()) || sapChay != null && !sapChay.contains(d.ban())) continue;
+            List<String> dong = chuoi(c, d.timSai());
+            if (!dong.isEmpty()) sai.add(d.loi() + " " + dong.subList(0, Math.min(20, dong.size())) + (dong.size() > 20 ? " và " + (dong.size() - 20) + " chỗ nữa" : ""));
+        }
+        if (!sai.isEmpty()) {
+            throw new IllegalStateException("Chưa nâng cấp CSDL: " + String.join("; ", sai)
+                    + ". Hãy sửa bằng bản phần mềm cũ rồi chạy lại. Dữ liệu chưa bị thay đổi.");
         }
     }
 
-    /** Khóa của Flyway chưa có tác dụng ở bước này, nên tự khóa để hai máy chủ khởi động cùng lúc không cùng chuyển. */
+    /**
+     * Giữ cho tới khi Flyway chạy xong. Nhả sớm hơn thì máy khởi động sau thấy CSDL mới tạo dở, tưởng là CSDL đời cũ và đổi tên bảng của máy
+     * trước. Tệp H2 chỉ một tiến trình mở được nên không cần.
+     * Hỏi từng đợt 10 giây (nhỏ hơn socketTimeout=15s) để không bị ngắt kết nối sớm khi máy khác đang migrate lâu.
+     */
     private static void khoa(Connection c) throws SQLException {
-        if (!laH2(c) && !List.of("1").equals(chuoi(c, "SELECT GET_LOCK('bluemoon_chuyen_csdl_cu', 10)"))) {
-            throw new IllegalStateException("Máy chủ khác đang chuyển CSDL cũ, hãy khởi động lại sau");
+        if (laH2(c)) return;
+        int moiDotGiay = 10;
+        for (int daCho = 0; daCho < CHO_KHOA_GIAY; daCho += moiDotGiay) {
+            if (List.of("1").equals(chuoi(c, "SELECT GET_LOCK(" + TEN_KHOA + ", " + moiDotGiay + ")"))) return;
         }
+        throw new IllegalStateException("Máy chủ khác đang nâng cấp CSDL đã quá " + CHO_KHOA_GIAY + " giây, hãy khởi động lại sau");
     }
 
-    private static void moKhoa(Connection c) throws SQLException {
-        if (!laH2(c)) chuoi(c, "SELECT RELEASE_LOCK('bluemoon_chuyen_csdl_cu')");
+    private static void moKhoa(Connection c) {
+        try {
+            if (!laH2(c) && !c.isClosed()) chuoi(c, "SELECT RELEASE_LOCK(" + TEN_KHOA + ")");
+        } catch (SQLException e) {
+            log.warn("Không nhả được khóa nâng cấp CSDL (khóa sẽ tự nhả khi đóng kết nối): {}", e.getMessage());
+        }
     }
 
     private void chuyen(Connection c, Flyway flyway, Set<String> dangCo, String lichSu) throws SQLException {
-        // Bản cũ không chặn hai hộ chung một căn, bản mới thì có. Kiểm tra trước khi đổi gì.
-        List<String> trung = chuoi(c, "SELECT c.ma_can_ho FROM ho h JOIN can_ho c ON c.id = h.can_ho_id GROUP BY c.ma_can_ho HAVING COUNT(*) > 1");
-        if (!trung.isEmpty()) {
-            throw new IllegalStateException("Chưa chuyển CSDL cũ: căn hộ có nhiều hộ cùng ở " + trung
-                    + ". Hãy sửa bằng bản phần mềm cũ rồi chạy lại. Dữ liệu chưa bị thay đổi.");
-        }
         String saoLuu = saoLuuH2(c);
         log.warn("CSDL tạo trước khi có Flyway, bắt đầu chuyển sang cấu trúc mới. Bản sao lưu: {}", saoLuu);
         List<String> cu = BANG.stream().filter(dangCo::contains).toList();

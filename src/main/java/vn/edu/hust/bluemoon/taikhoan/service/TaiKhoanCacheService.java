@@ -30,9 +30,12 @@ public class TaiKhoanCacheService implements NguonXacThuc {
     @Override
     @DocHeThong
     @Transactional(readOnly = true)
-    @Cacheable(cacheNames = CacheXacThuc.TEN, key = "#tenDangNhap.toLowerCase()", sync = true)
+    @Cacheable(cacheNames = CacheXacThuc.TEN, key = "#tenDangNhap.toLowerCase(T(java.util.Locale).ROOT)", sync = true)
     public Optional<ThongTinXacThuc> lay(String tenDangNhap) {
-        return db.hoiHeThong(new TaiKhoanTheoTen(tenDangNhap)).map(tk -> {
+        if (tenDangNhap == null || tenDangNhap.isBlank()) return Optional.empty();
+        return db.hoiHeThong(new TaiKhoanTheoTen(tenDangNhap))
+                .filter(tk -> tk.getTenDangNhap().equalsIgnoreCase(tenDangNhap))
+                .map(tk -> {
             VaiTroEntity vt = db.hoiHeThong(new VaiTroTheoMa(tk.getMaVaiTro())).orElse(null);
             String tenVt = vt != null ? vt.getTenVaiTro() : tk.getMaVaiTro();
             // Quản trị tối cao (QUAN_TRI) luôn luôn có toàn quyền *:rwe
@@ -42,7 +45,7 @@ public class TaiKhoanCacheService implements NguonXacThuc {
             return new ThongTinXacThuc(
                     tk.getId(), tk.getTenDangNhap(), tk.getHoTen(),
                     tk.getMaVaiTro(), tenVt, quyenChuoi, tk.isHoatDong(),
-                    tk.getPhienBan() == null ? 0L : tk.getPhienBan(),
+                    tk.getPhienBanXacThuc(),
                     authorities);
         });
     }

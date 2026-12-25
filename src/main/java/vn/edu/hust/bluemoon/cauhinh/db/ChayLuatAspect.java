@@ -8,8 +8,10 @@ import java.lang.reflect.RecordComponent;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.stream.Stream;
 import org.aspectj.lang.ProceedingJoinPoint;
 import org.aspectj.lang.annotation.Around;
@@ -158,13 +160,22 @@ class ChayLuatAspect implements SmartInitializingSingleton {
         return (d, doiSo) -> bean;
     }
 
-    /** Luật của các interface mà record cài đặt đứng trước, rồi tới luật của record, đúng thứ tự viết trong file. */
+    /** Luật của các interface mà record cài đặt (kể cả interface cha, cha trước con) đứng trước, rồi tới luật của record, đúng thứ tự viết trong file. */
     static List<MotLuat> luatCua(Class<? extends Record> boLuat) {
         List<MotLuat> kq = new ArrayList<>();
-        for (Class<?> i : ClassUtils.getAllInterfacesForClass(boLuat)) kq.addAll(luatKhaiO(i));
+        Set<Class<?>> interfaces = new LinkedHashSet<>();
+        gomInterface(boLuat, interfaces);
+        for (Class<?> i : interfaces) kq.addAll(luatKhaiO(i));
         kq.addAll(luatKhaiO(boLuat));
         if (kq.isEmpty()) throw loi(boLuat, "không có hàm @Luat nào");
         return List.copyOf(kq);
+    }
+
+    private static void gomInterface(Class<?> lop, Set<Class<?>> kq) {
+        for (Class<?> i : lop.getInterfaces()) {
+            gomInterface(i, kq);
+            kq.add(i);
+        }
     }
 
     private static List<MotLuat> luatKhaiO(Class<?> lop) {

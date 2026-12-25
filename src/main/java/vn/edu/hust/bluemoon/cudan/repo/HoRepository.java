@@ -3,13 +3,11 @@ package vn.edu.hust.bluemoon.cudan.repo;
 
 import vn.edu.hust.bluemoon.cauhinh.db.TraLoi;
 import vn.edu.hust.bluemoon.cudan.truyvan.HoiCuDan.*;
-import jakarta.persistence.LockModeType;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
-import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import vn.edu.hust.bluemoon.cudan.dto.HoDto;
 import vn.edu.hust.bluemoon.cudan.dto.HoXuatDto;
@@ -63,11 +61,9 @@ public interface HoRepository extends JpaRepository<Ho, Long> {
     @TraLoi(MoiHo.class)
     List<Ho> findAllByOrderByMaHoAsc();
 
-    /** Lô hộ đang ở để lập kỳ thu; khóa đọc tới hết giao dịch để hộ không bị đóng giữa chừng. */
-    @Lock(LockModeType.PESSIMISTIC_READ)
     @Query("select h from Ho h join fetch h.canHo where h.id > :sauId and h.ngayDong is null order by h.id")
-    @TraLoi(LoHoDangOGiuLai.class)
-    List<Ho> khoaDocLoDangO(Long sauId, Pageable pageable);
+    @TraLoi(LoHoDangO.class)
+    List<Ho> loDangO(Long sauId, Pageable pageable);
 
     @Query("""
             select new vn.edu.hust.bluemoon.cudan.dto.HoDto(h.id, h.maHo, c.id, c.maCanHo, c.dienTich, h.nguoiDaiDien, h.soDienThoai, h.ngayLap, h.phienBan, h.chuHo.id, h.ngayDong)
@@ -96,16 +92,6 @@ public interface HoRepository extends JpaRepository<Ho, Long> {
             order by h.maHo""")
     @TraLoi(HoChua.class)
     List<HoDto> timKiemDto(String mau, Pageable pageable);
-
-    /** US-003: tìm theo mã hộ, mã căn hộ hoặc tên người đại diện; mau là chuỗi LIKE đã thoát ký tự đặc biệt. */
-    @Query("""
-            select h from Ho h join fetch h.canHo c
-            where lower(h.maHo) like :mau escape '!'
-               or lower(c.maCanHo) like :mau escape '!'
-               or lower(h.nguoiDaiDien) like :mau escape '!'
-            order by h.maHo""")
-    @TraLoi(HoKhopTuKhoa.class)
-    List<Ho> timKiem(String mau);
 
     @TraLoi(HoCoThat.class)
     @Override

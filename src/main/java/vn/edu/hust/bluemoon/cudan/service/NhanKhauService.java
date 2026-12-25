@@ -11,6 +11,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.validation.annotation.Validated;
 import vn.edu.hust.bluemoon.cauhinh.baomat.YeuCauQuyen;
+import vn.edu.hust.bluemoon.cauhinh.db.CanDong;
 import vn.edu.hust.bluemoon.cauhinh.db.DaLay;
 import vn.edu.hust.bluemoon.cauhinh.db.DbGateway;
 import vn.edu.hust.bluemoon.cauhinh.db.DieuTietTheo;
@@ -52,14 +53,15 @@ public class NhanKhauService {
         return db.hoi(new HoSoNhanKhauCuaHo(hoId, TrangThaiCuTru.DANG_O));
     }
 
-    @YeuCauQuyen(ghi = {NhanKhau.class, BienDong.class})
+    @YeuCauQuyen(ghi = {Ho.class, NhanKhau.class, BienDong.class})
     @TheoLuat(LuatCuDan.ThemNguoi.class)
     @Validated(NhanKhauForm.ThemMoi.class)
     @DieuTietTheo(Ho.class)
     public NhanKhau them(Long hoId, @Valid NhanKhauForm f, String nguoiGhi) {
-        Ho ho = db.lay(canDua(Ho.class, hoId)).mot(Ho.class, hoId);
+        Ho ho = db.lay(giuHo(hoId, f)).mot(Ho.class, hoId);
         NhanKhau nk = db.them(moi(f, ho));
-        soBienDong.ghi(nk, ho, LoaiBienDong.THEM_MOI, LocalDate.now(clock), null, nguoiGhi);
+        nhanLamChuHo(ho, nk);
+        soBienDong.ghi(nk, LoaiBienDong.THEM_MOI, LocalDate.now(clock), null, nguoiGhi);
         return nk;
     }
 
@@ -74,8 +76,9 @@ public class NhanKhauService {
         boolean laChuHo = nhanKhauId.equals(ho.getChuHoId());
         List<String> doi = nk.capNhat(f.getHoTen(), NgayThang.doc(f.getNgaySinh()), f.getGioiTinh(), f.getSoCccd(),
                 laChuHo ? NhanKhau.CHU_HO : f.getQuanHeChuHo());
-        if (doi.isEmpty()) return nk;
         if (laChuHo) ho.doiChuHo(nk);
+        else nhanLamChuHo(ho, nk);
+        if (doi.isEmpty()) return nk;
         nhatKy.ghi("SUA_NHAN_KHAU", nk.getMaNhanKhau(), "Sửa " + String.join(", ", doi));
         return nk;
     }
@@ -84,12 +87,12 @@ public class NhanKhauService {
      * Người chưa có trong hệ thống thì tạo mới; người đã chuyển đi khỏi một hộ khác (cùng mã nhân khẩu)
      * thì chuyển sang hộ này. Người đang ở một hộ phải ghi chuyển đi trước.
      */
-    @YeuCauQuyen(ghi = {NhanKhau.class, BienDong.class})
+    @YeuCauQuyen(ghi = {Ho.class, NhanKhau.class, BienDong.class})
     @TheoLuat(LuatCuDan.ChuyenDen.class)
     @Validated(NhanKhauForm.ChuyenDen.class)
     @DieuTietTheo(Ho.class)
     public NhanKhau chuyenDen(Long hoId, @Valid NhanKhauForm f, String nguoiGhi) {
-        DaLay d = db.lay(canDua(Ho.class, hoId), canSua(NhanKhau.class, new NhanKhauTheoMa(f.getMaNhanKhau())));
+        DaLay d = db.lay(giuHo(hoId, f), canSua(NhanKhau.class, new NhanKhauTheoMa(f.getMaNhanKhau())));
         Ho ho = d.mot(Ho.class, hoId);
         LocalDate ngay = NgayThang.doc(f.getNgayChuyenDen());
         NhanKhau nk;
@@ -99,11 +102,12 @@ public class NhanKhauService {
             nk = d.het(NhanKhau.class).getFirst();
             nk.chuyenDen(ho, f.getQuanHeChuHo());
         }
-        soBienDong.ghi(nk, ho, LoaiBienDong.CHUYEN_DEN, ngay, f.getNoiChuyenTu(), nguoiGhi);
+        nhanLamChuHo(ho, nk);
+        soBienDong.ghi(nk, LoaiBienDong.CHUYEN_DEN, ngay, f.getNoiChuyenTu(), nguoiGhi);
         return nk;
     }
 
-    @YeuCauQuyen(ghi = {NhanKhau.class, BienDong.class, TamTruTamVang.class})
+    @YeuCauQuyen(ghi = {Ho.class, NhanKhau.class, BienDong.class, TamTruTamVang.class})
     @TheoLuat(LuatCuDan.ChuyenDi.class)
     @DieuTietTheo(Ho.class)
     public NhanKhau chuyenDi(Long hoId, Long nhanKhauId, @Valid ChuyenDiForm f, String nguoiGhi) {
@@ -115,9 +119,23 @@ public class NhanKhauService {
         LocalDate ngay = NgayThang.doc(f.getNgayChuyenDi());
         if (nhanKhauId.equals(ho.getChuHoId())) ho.boChuHo();
         nk.chuyenDi();
-        soBienDong.ghi(nk, ho, LoaiBienDong.CHUYEN_DI, ngay, f.getNoiChuyenDen(), nguoiGhi);
+        soBienDong.ghi(nk, LoaiBienDong.CHUYEN_DI, ngay, f.getNoiChuyenDen(), nguoiGhi);
         db.chay(new DungTamTru(List.of(nhanKhauId), hoId, ngay));
         return nk;
+    }
+
+    /** Người khai "Chủ hộ" có thể làm hộ đổi theo, phải nói ngay từ đầu. */
+    private static CanDong<Ho> giuHo(Long hoId, NhanKhauForm f) {
+        return NhanKhau.laChuHo(f.getQuanHeChuHo()) ? canSua(Ho.class, hoId) : canDua(Ho.class, hoId);
+    }
+
+    /** Hộ chưa có chủ hộ mà có người khai "Chủ hộ" thì đó là chủ hộ. Hộ đã có chủ hộ thì luật đã chặn trước đó. */
+    private void nhanLamChuHo(Ho ho, NhanKhau nk) {
+        if (ho.getChuHoId() != null || !NhanKhau.laChuHo(nk.getQuanHeChuHo())) return;
+        String cu = ho.getNguoiDaiDien();
+        nk.datQuanHeChuHo(NhanKhau.CHU_HO);
+        ho.doiChuHo(nk);
+        nhatKy.ghi("DOI_CHU_HO", ho.getMaHo(), "Đổi chủ hộ: " + cu + " -> " + nk.getHoTen() + " (" + nk.getMaNhanKhau() + ")");
     }
 
     private static NhanKhau moi(NhanKhauForm f, Ho ho) {

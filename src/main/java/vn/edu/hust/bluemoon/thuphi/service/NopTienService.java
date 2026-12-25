@@ -70,7 +70,7 @@ public class NopTienService {
 
     @Transactional(readOnly = true)
     public List<LanNopDto> lichSuDto(Pageable pageable) {
-        return db.hoi(new LichSuNop(pageable)).stream().map(quyenSua::voiQuyen).toList();
+        return db.hoi(new LichSuNop(pageable.getPageSize(), pageable.getOffset())).stream().map(quyenSua::voiQuyen).toList();
     }
 
     @Transactional(readOnly = true)

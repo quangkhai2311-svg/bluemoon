@@ -16,7 +16,7 @@ public record ThongBaoPhiDto(
         List<DotTuNguyenTrongThongBao> dotTuNguyen,
         List<NoKyTruoc> noKyTruoc, BigDecimal tongNoKyTruoc, BigDecimal tongCanNop, String tongCanNopBangChu) {
 
-    public record NoKyTruoc(int thang, int nam, String tenKhoanThu, LocalDate hanNop, BigDecimal soConThieu) {}
+    public record NoKyTruoc(Long khoanPhaiThuId, int thang, int nam, String maKhoanThu, String tenKhoanThu, LocalDate hanNop, BigDecimal soConThieu) {}
 
     public record KhoanTrongThongBao(
             Long khoanPhaiThuId, String maKhoanThu, String tenKhoanThu,

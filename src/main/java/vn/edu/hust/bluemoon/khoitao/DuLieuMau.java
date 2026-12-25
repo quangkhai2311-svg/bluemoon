@@ -1,7 +1,8 @@
 package vn.edu.hust.bluemoon.khoitao;
 
 import java.math.BigDecimal;
-import java.util.ArrayList;
+import java.time.Clock;
+import java.time.LocalDate;
 import java.util.List;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -9,26 +10,23 @@ import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.core.annotation.Order;
-import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
-import org.springframework.security.core.authority.SimpleGrantedAuthority;
-import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
+import vn.edu.hust.bluemoon.cauhinh.baomat.PhienHeThong;
 import vn.edu.hust.bluemoon.cauhinh.baomat.QuyenChuoi;
 import vn.edu.hust.bluemoon.cauhinh.db.DbGateway;
 import vn.edu.hust.bluemoon.cauhinh.db.DocHeThong;
+import vn.edu.hust.bluemoon.chung.LoiCsdl;
 import vn.edu.hust.bluemoon.cudan.dto.CanHoForm;
 import vn.edu.hust.bluemoon.cudan.dto.ChuyenDiForm;
-import vn.edu.hust.bluemoon.cudan.dto.DoiChuHoForm;
 import vn.edu.hust.bluemoon.cudan.dto.HoForm;
 import vn.edu.hust.bluemoon.cudan.dto.NhanKhauForm;
-import vn.edu.hust.bluemoon.cudan.dto.QuanHeForm;
 import vn.edu.hust.bluemoon.cudan.dto.TamTruForm;
 import vn.edu.hust.bluemoon.cudan.entity.GioiTinh;
 import vn.edu.hust.bluemoon.cudan.entity.Ho;
 import vn.edu.hust.bluemoon.cudan.entity.LoaiTamTru;
 import vn.edu.hust.bluemoon.cudan.entity.NhanKhau;
-import vn.edu.hust.bluemoon.cudan.service.BienDongHoService;
 import vn.edu.hust.bluemoon.cudan.service.CanHoService;
 import vn.edu.hust.bluemoon.cudan.service.HoService;
 import vn.edu.hust.bluemoon.cudan.service.NhanKhauService;
@@ -70,29 +68,29 @@ public class DuLieuMau implements ApplicationRunner {
     private final CanHoService canHoService;
     private final HoService hoService;
     private final NhanKhauService nhanKhauService;
-    private final BienDongHoService bienDongHoService;
     private final TaiKhoanService taiKhoanService;
     private final KhoanThuService khoanThuService;
     private final KyThuService kyThuService;
     private final NopTienService nopTienService;
     private final TamTruService tamTruService;
     private final DongGopService dongGopService;
+    private final Clock clock;
 
     public DuLieuMau(CanHoService canHoService, HoService hoService,
-                     NhanKhauService nhanKhauService, BienDongHoService bienDongHoService, TaiKhoanService taiKhoanService, DbGateway db,
+                     NhanKhauService nhanKhauService, TaiKhoanService taiKhoanService, DbGateway db,
                      KhoanThuService khoanThuService, KyThuService kyThuService, NopTienService nopTienService,
-                     TamTruService tamTruService, DongGopService dongGopService) {
+                     TamTruService tamTruService, DongGopService dongGopService, Clock clock) {
         this.db = db;
         this.canHoService = canHoService;
         this.hoService = hoService;
         this.nhanKhauService = nhanKhauService;
-        this.bienDongHoService = bienDongHoService;
         this.taiKhoanService = taiKhoanService;
         this.khoanThuService = khoanThuService;
         this.kyThuService = kyThuService;
         this.nopTienService = nopTienService;
         this.tamTruService = tamTruService;
         this.dongGopService = dongGopService;
+        this.clock = clock;
     }
 
     @Override
@@ -100,16 +98,14 @@ public class DuLieuMau implements ApplicationRunner {
     @Transactional
     public void run(ApplicationArguments args) {
         if (db.hoiHeThong(new SoCanHo()) > 0) return;
-        var prev = SecurityContextHolder.getContext();
         try {
-            var ctx = SecurityContextHolder.createEmptyContext();
-            var auth = new UsernamePasswordAuthenticationToken("he-thong", null,
-                    QuyenChuoi.moRongAuthorities(QuyenChuoi.TOAN_QUYEN).stream().map(SimpleGrantedAuthority::new).toList());
-            ctx.setAuthentication(auth);
-            SecurityContextHolder.setContext(ctx);
-            napToanBo();
-        } finally {
-            SecurityContextHolder.setContext(prev);
+            PhienHeThong.chay(QuyenChuoi.TOAN_QUYEN, this::napToanBo);
+        } catch (DataIntegrityViolationException e) {
+            if (LoiCsdl.trungKhoa(e)) {
+                log.info("Máy chủ khác vừa nạp dữ liệu mẫu song song");
+                return;
+            }
+            throw e;
         }
     }
 
@@ -166,8 +162,6 @@ public class DuLieuMau implements ApplicationRunner {
             hf.setNguoiDaiDien(h.nguoi().getFirst().hoTen());
             hf.setSoDienThoai(h.sdt());
             Ho ho = hoService.tao(hf);
-            List<QuanHeForm> thanhVien = new ArrayList<>();
-            Long chuHoId = null;
             for (NguoiMau n : h.nguoi()) {
                 NhanKhauForm nf = new NhanKhauForm();
                 nf.setMaNhanKhau(n.ma());
@@ -175,25 +169,14 @@ public class DuLieuMau implements ApplicationRunner {
                 nf.setNgaySinh(n.ngaySinh());
                 nf.setGioiTinh(n.gt());
                 nf.setQuanHeChuHo(n.quanHe());
-                Long id = nhanKhauService.them(ho.getId(), nf, "admin").getId();
-                if (chuHoId == null) {
-                    chuHoId = id;
-                    continue;
-                }
-                QuanHeForm q = new QuanHeForm();
-                q.setNhanKhauId(id);
-                q.setQuanHe(n.quanHe());
-                thanhVien.add(q);
+                nhanKhauService.them(ho.getId(), nf, "admin");
             }
-            DoiChuHoForm chuHo = new DoiChuHoForm();
-            chuHo.setNhanKhauId(chuHoId);
-            chuHo.setThanhVien(thanhVien);
-            bienDongHoService.doiChuHo(ho.getId(), chuHo);
         }
 
         // vài biến động để trang lịch sử có dữ liệu: con hộ H003 chuyển đi, một người chuyển đến hộ H004.
         // Nhân khẩu vừa thêm mang ngày hôm nay nên biến động cũng phải từ hôm nay trở đi.
-        String homNay = java.time.LocalDate.now().toString();
+        LocalDate homNayD = LocalDate.now(clock);
+        String homNay = homNayD.toString();
         Ho h3 = hoService.danhSach().stream().filter(h -> h.getMaHo().equals("H003")).findFirst().orElseThrow();
         NhanKhau khoa = nhanKhauService.dangO(h3.getId()).stream().filter(n -> n.getMaNhanKhau().equals("NK007")).findFirst().orElseThrow();
         ChuyenDiForm di = new ChuyenDiForm();
@@ -213,7 +196,6 @@ public class DuLieuMau implements ApplicationRunner {
         nhanKhauService.chuyenDen(h4.getId(), den, "canbo");
 
         // tạm vắng: con hộ H001 đi học xa trong học kỳ này (vẫn thuộc hộ H001)
-        java.time.LocalDate homNayD = java.time.LocalDate.parse(homNay);
         Ho h1 = timHo("H001");
         NhanKhau chau = nhanKhauService.dangO(h1.getId()).stream().filter(n -> n.getMaNhanKhau().equals("NK003")).findFirst().orElseThrow();
         TamTruForm tv = new TamTruForm();
@@ -273,13 +255,18 @@ public class DuLieuMau implements ApplicationRunner {
     }
 
     private KhoanThu khoanThu(String ma, String ten, LoaiKhoanThu loai, CachTinh cachTinh, String donGia) {
-        KhoanThuForm f = new KhoanThuForm();
-        f.setMaKhoanThu(ma);
-        f.setTenKhoanThu(ten);
-        f.setLoai(loai);
-        f.setCachTinh(cachTinh);
-        f.setDonGia(donGia);
-        return khoanThuService.tao(f, "canbothu");
+        return khoanThuService.danhSach().stream()
+                .filter(k -> k.getMaKhoanThu().equalsIgnoreCase(ma))
+                .findFirst()
+                .orElseGet(() -> {
+                    KhoanThuForm f = new KhoanThuForm();
+                    f.setMaKhoanThu(ma);
+                    f.setTenKhoanThu(ten);
+                    f.setLoai(loai);
+                    f.setCachTinh(cachTinh);
+                    f.setDonGia(donGia);
+                    return khoanThuService.tao(f, "canbothu");
+                });
     }
 
     private void nop(KyThu ky, String maHo, String soTien, String ghiChu) {

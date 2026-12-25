@@ -25,16 +25,18 @@ body {
 .topbar {
   background: #0f172a;
   color: #fff;
-  padding: 0 24px;
-  height: 56px;
+  padding: 8px 24px;
+  min-height: 56px;
+  flex-wrap: wrap;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 16px;
 }
 .topbar .brand { font-weight: 700; font-size: 18px; letter-spacing: .3px; color: #fff; text-decoration: none; }
-.topbar nav { display: flex; gap: 6px; align-items: center; }
+.topbar nav { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .topbar nav a {
+  white-space: nowrap;
   color: #cbd5e1;
   text-decoration: none;
   padding: 6px 12px;
@@ -65,6 +67,7 @@ body {
   padding: 18px 20px;
   margin-bottom: 18px;
   box-shadow: 0 1px 2px rgba(15,23,42,.04);
+  overflow-x: auto; /* bảng rộng thì cuộn trong khung, không kéo cả trang */
 }
 .card h2 { margin: 0 0 12px; font-size: 16px; }
 
@@ -106,6 +109,7 @@ table { width: 100%; border-collapse: collapse; font-size: 14px; }
 th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--border); }
 th { background: #f8fafc; font-weight: 600; color: #334155; }
 tr:hover td { background: #f8fafc; }
+td.dai { min-width: 220px; overflow-wrap: anywhere; } /* chuỗi dài không có dấu cách: chi tiết nhật ký, chuỗi quyền */
 
 .badge {
   display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 12px; font-weight: 600;
@@ -116,3 +120,13 @@ tr:hover td { background: #f8fafc; }
 
 .login-wrap { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 20px; }
 .login-box { width: 100%; max-width: 380px; }
+
+/* In: có phiếu đang mở thì chỉ in phiếu đó, không in menu, biểu mẫu và các bảng còn lại của trang. */
+@media print {
+  .topbar, .khong-in { display: none !important; }
+  body:has(.khung-in) *:not(.khung-in, .khung-in *, :has(.khung-in)) { display: none !important; }
+  body { background: #fff; }
+  .container { max-width: none; margin: 0; padding: 0; }
+  .card { border: 0 !important; box-shadow: none; padding: 0; overflow: visible; }
+  tr { break-inside: avoid; }
+}

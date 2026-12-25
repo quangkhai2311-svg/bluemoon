@@ -87,8 +87,9 @@ class TraCuuCuDanTest {
         var den = nhanKhauService.chuyenDen(moi, f, "canbo");
         assertThat(traCuuService.traCuu("H001", null, nk.hoTen(), null, 0, 10).getFirst().loai())
                 .isEqualTo("THUONG_TRU");
-        assertThat(traCuuService.traCuuKeyset("H001", null, nk.hoTen(), null, null, 10).getFirst().diaDiem())
-                .isNull();
+        var tepXuat = new java.util.ArrayList<TraCuuNhanKhauDto>();
+        traCuuService.duyet("H001", null, nk.hoTen(), null, tepXuat::add);
+        assertThat(tepXuat.getFirst().diaDiem()).isNull();
         em.flush();
         em.clear(); // lượt xem sau là một phiên khác, phải đọc từ CSDL
         assertThat(tamTruService.cuaHo(nk.hoId())).extracting(TamTruTamVang::getNgayDung).containsExactly(HOM_NAY);

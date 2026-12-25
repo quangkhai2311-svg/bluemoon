@@ -12,9 +12,9 @@ public final class SoTien {
 
     /** Trần cho số tiền một lần ghi (cột DECIMAL(15)): chặn gõ nhầm thừa nhiều chữ số. */
     public static final BigDecimal TOI_DA = new BigDecimal("999999999999");
-    private static final Pattern MAU_DON_VI = Pattern.compile("\\s*[đĐ]$");
-    private static final Pattern MAU_SO_NGUYEN = Pattern.compile("\\d+|\\d{1,3}([.,\\s]\\d{3})+");
-    private static final Pattern MAU_NGAN_CACH = Pattern.compile("[.,\\s]");
+    private static final Pattern MAU_DON_VI = Pattern.compile("[ \\u00A0]*[đĐ]$");
+    private static final Pattern MAU_SO_NGUYEN = Pattern.compile("\\d+|\\d{1,3}([., \\u00A0])\\d{3}(?:\\1\\d{3})*");
+    private static final Pattern MAU_NGAN_CACH = Pattern.compile("[., \\u00A0]");
 
     private SoTien() {
     }
@@ -24,8 +24,9 @@ public final class SoTien {
      * (500.000, 500,000, 500 000). Trả về null nếu không phải số nguyên dương hoặc 0.
      */
     public static BigDecimal doc(String s) {
-        if (s == null) return null;
-        String t = MAU_DON_VI.matcher(s.trim()).replaceFirst("");
+        String sach = Chuoi.chuanHoa(s);
+        if (sach == null) return null;
+        String t = MAU_DON_VI.matcher(sach).replaceFirst("");
         // chỉ coi dấu chấm, phẩy là ngăn cách hàng nghìn khi đứng trước đúng 3 chữ số: "7.5" bị từ chối, không hiểu thành 75
         if (!MAU_SO_NGUYEN.matcher(t).matches()) return null;
         return new BigDecimal(MAU_NGAN_CACH.matcher(t).replaceAll(""));
@@ -44,6 +45,7 @@ public final class SoTien {
     public static String hienThi(BigDecimal x) {
         if (x == null) return "–";
         DecimalFormat f = new DecimalFormat("#,##0", DecimalFormatSymbols.getInstance(Locale.forLanguageTag("vi-VN")));
+        f.setRoundingMode(RoundingMode.HALF_UP);
         return f.format(x) + " đ";
     }
 
@@ -71,16 +73,22 @@ public final class SoTien {
         if (so.signum() == 0) return "Không đồng";
         String chuSo = so.toPlainString();
         StringBuilder sb = new StringBuilder();
+        boolean coTrongBacTy = false;
         for (int i = (chuSo.length() - 1) / 3; i >= 0; i--) {
             int cuoi = chuSo.length() - 3 * i;
             int nhom = Integer.parseInt(chuSo, Math.max(0, cuoi - 3), cuoi, 10);
-            if (nhom == 0) continue;
-            boolean docDu = !sb.isEmpty();
-            if (docDu) sb.append(' ');
-            sb.append(docBaSo(nhom, docDu));
-            String donVi = DON_VI_NHOM[i % 3];
-            if (!donVi.isEmpty()) sb.append(' ').append(donVi);
-            sb.append(" tỷ".repeat(i / 3));
+            if (nhom > 0) {
+                boolean docDu = !sb.isEmpty();
+                if (docDu) sb.append(' ');
+                sb.append(docBaSo(nhom, docDu));
+                String donVi = DON_VI_NHOM[i % 3];
+                if (!donVi.isEmpty()) sb.append(' ').append(donVi);
+                coTrongBacTy = true;
+            }
+            if (i % 3 == 0) {
+                if (coTrongBacTy && i > 0) sb.append(" tỷ".repeat(i / 3));
+                coTrongBacTy = false;
+            }
         }
         return Character.toUpperCase(sb.charAt(0)) + sb.substring(1) + " đồng";
     }

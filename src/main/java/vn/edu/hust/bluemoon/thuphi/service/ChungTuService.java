@@ -18,8 +18,14 @@ public class ChungTuService {
         this.dongGopService = dongGopService;
     }
 
-    private static boolean laBanSao(int soLanIn) {
+    /** Sau khi tăng lượt in: lần 1 là bản gốc, từ lần 2 trở đi là BẢN SAO. */
+    private static boolean laBanSaoSauIn(int soLanIn) {
         return soLanIn > 1;
+    }
+
+    /** Khi mở xem trước để in: phiếu đã từng được in ít nhất 1 lần thì mọi bản in tiếp theo đều là BẢN SAO. */
+    private static boolean laBanSaoKhiXem(int soLanIn) {
+        return soLanIn >= 1;
     }
 
     // Chứng từ cũ không có tên chụp lúc thu chỉ hiện mã đăng nhập đã lưu.
@@ -35,12 +41,12 @@ public class ChungTuService {
                 l.tenKhoanThu() + " (Kỳ " + l.thang() + "/" + l.nam() + ")",
                 l.soTien(), SoTien.bangChuTrenPhieu(l.soTien()), l.nguoiNop(),
                 tenNguoiThu(l.tenNguoiThu(), l.nguoiThu()), l.thoiDiem(), l.ghiChu(),
-                l.hinhThuc(), l.tenHinhThuc(), l.trangThai(), l.lyDoHuy(), l.soLanIn(), laBanSao(l.soLanIn()));
+                l.hinhThuc(), l.tenHinhThuc(), l.trangThai(), l.lyDoHuy(), l.soLanIn(), laBanSaoKhiXem(l.soLanIn()));
     }
 
     public KetQuaInDto inXacNhanNopTien(Long id) {
         int soLanIn = nopTienService.danhDauDaIn(id);
-        return new KetQuaInDto(soLanIn, laBanSao(soLanIn));
+        return new KetQuaInDto(soLanIn, laBanSaoSauIn(soLanIn));
     }
 
     public GiayXacNhanDto xacNhanDongGop(Long id) {
@@ -51,12 +57,12 @@ public class ChungTuService {
                 d.tenKhoanThu() + " — " + d.tenDot(),
                 d.soTien(), SoTien.bangChuTrenPhieu(d.soTien()), d.nguoiDong(),
                 tenNguoiThu(d.tenNguoiThu(), d.nguoiThu()), d.thoiDiem(), d.ghiChu(),
-                d.hinhThuc(), d.tenHinhThuc(), d.trangThai(), d.lyDoHuy(), d.soLanIn(), laBanSao(d.soLanIn()));
+                d.hinhThuc(), d.tenHinhThuc(), d.trangThai(), d.lyDoHuy(), d.soLanIn(), laBanSaoKhiXem(d.soLanIn()));
     }
 
     public KetQuaInDto inXacNhanDongGop(Long id) {
         int soLanIn = dongGopService.danhDauDaIn(id);
-        return new KetQuaInDto(soLanIn, laBanSao(soLanIn));
+        return new KetQuaInDto(soLanIn, laBanSaoSauIn(soLanIn));
     }
 
     public record KetQuaInDto(int soLanIn, boolean laBanSao) {}

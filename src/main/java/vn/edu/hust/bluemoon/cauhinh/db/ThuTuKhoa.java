@@ -7,6 +7,7 @@ import jakarta.persistence.metamodel.EntityType;
 import jakarta.persistence.metamodel.SingularAttribute;
 import java.lang.reflect.Field;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -14,6 +15,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
@@ -39,6 +41,8 @@ public class ThuTuKhoa implements Comparator<Class<? extends ThucThe>> {
     private final Map<String, Integer> bac = new HashMap<>();
     private final Map<Class<?>, List<Cha>> khoaCung = new HashMap<>();
     private final Map<String, Integer> viTri = new HashMap<>();
+    private final Map<Class<?>, List<Cha>> moiCha = new HashMap<>();
+    private final Map<Class<?>, List<Cha>> chaDungTruoc = new ConcurrentHashMap<>();
 
     /** Dòng cha phải lo cùng khi khóa dòng con. */
     record Cha(Class<? extends ThucThe> loai, Field truong, boolean ghi) {
@@ -58,6 +62,10 @@ public class ThuTuKhoa implements Comparator<Class<? extends ThucThe>> {
             for (SingularAttribute<?, ?> a : e.getSingularAttributes()) {
                 if (a.getPersistentAttributeType() != PersistentAttributeType.MANY_TO_ONE) continue;
                 if (!a.isOptional()) cuaBang.add(a.getJavaType());
+                if (a.getJavaMember() instanceof Field f) {
+                    f.setAccessible(true);
+                    moiCha.computeIfAbsent(e.getJavaType(), k -> new ArrayList<>()).add(new Cha(a.getJavaType().asSubclass(ThucThe.class), f, false));
+                }
                 if (a.getJavaMember() instanceof Field f && f.isAnnotationPresent(KhoaCung.class)) {
                     khoaCung.computeIfAbsent(e.getJavaType(), k -> new ArrayList<>()).add(docKhoaCung(f));
                 }
@@ -108,6 +116,39 @@ public class ThuTuKhoa implements Comparator<Class<? extends ThucThe>> {
         return v;
     }
 
+    boolean coBang(String ten) {
+        return viTri.containsKey(ten);
+    }
+
+    static boolean chuaKhoaGi() {
+        ThaoTac t = DANG_CHAY.get();
+        return t != null && t.bang.isEmpty();
+    }
+
+    /** Null khi không ở trong hàm service có khai bảng ghi. */
+    static KinhNghiem kinhNghiem() {
+        ThaoTac t = DANG_CHAY.get();
+        return t == null ? null : t.kinhNghiem;
+    }
+
+    /** Quan hệ trỏ tới bảng đứng trước trong thứ tự khóa. */
+    List<Cha> chaDungTruoc(Class<? extends ThucThe> loai) {
+        return chaDungTruoc.computeIfAbsent(loai, k -> moiCha.getOrDefault(loai, List.of()).stream()
+                .filter(c -> c.loai() != loai && compare(c.loai(), loai) < 0).toList());
+    }
+
+    /** Các bảng mà thao tác đang chạy khai là sẽ ghi. */
+    static List<String> bangSeGhi() {
+        ThaoTac t = DANG_CHAY.get();
+        return t == null ? List.of() : t.bangSeGhi;
+    }
+
+    /** Các bảng đã làm những lần chạy trước của chính thao tác này phải bỏ dở. */
+    static Set<String> bangTungXungDot() {
+        ThaoTac t = DANG_CHAY.get();
+        return t == null ? Set.of() : t.bangTungXungDot;
+    }
+
     List<Cha> khoaCung(Class<?> loai) {
         return khoaCung.getOrDefault(loai, List.of());
     }
@@ -120,6 +161,23 @@ public class ThuTuKhoa implements Comparator<Class<? extends ThucThe>> {
         private int soDong;
         private String bangCuoi;
         private boolean khoaBoSung;
+        private List<String> bangSeGhi = List.of();
+        private KinhNghiem kinhNghiem;
+        private Set<String> bangTungXungDot = Set.of();
+
+        void tungXungDot(Set<String> bang) {
+            bangTungXungDot = bang;
+        }
+
+        void theo(List<String> bangSeGhi, KinhNghiem kinhNghiem) {
+            this.bangSeGhi = bangSeGhi;
+            this.kinhNghiem = kinhNghiem;
+        }
+
+        /** Lần chạy này vừa hỏng vì giẫm lên người khác. */
+        void hong() {
+            if (kinhNghiem != null) kinhNghiem.hong();
+        }
 
         void batKhoaBoSung() {
             khoaBoSung = true;

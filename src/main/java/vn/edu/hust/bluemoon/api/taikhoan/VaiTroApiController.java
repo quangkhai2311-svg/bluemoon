@@ -3,8 +3,6 @@ package vn.edu.hust.bluemoon.api.taikhoan;
 import java.util.List;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
-import vn.edu.hust.bluemoon.api.live.HanhDongLive;
-import vn.edu.hust.bluemoon.api.live.LiveService;
 import vn.edu.hust.bluemoon.taikhoan.dto.VaiTroRequest;
 import vn.edu.hust.bluemoon.taikhoan.entity.VaiTroEntity;
 import vn.edu.hust.bluemoon.taikhoan.service.VaiTroService;
@@ -15,11 +13,9 @@ import vn.edu.hust.bluemoon.taikhoan.service.VaiTroService;
 public class VaiTroApiController {
 
     private final VaiTroService vaiTroService;
-    private final LiveService liveService;
 
-    public VaiTroApiController(VaiTroService vaiTroService, LiveService liveService) {
+    public VaiTroApiController(VaiTroService vaiTroService) {
         this.vaiTroService = vaiTroService;
-        this.liveService = liveService;
     }
 
     @GetMapping
@@ -31,14 +27,12 @@ public class VaiTroApiController {
     @ResponseStatus(HttpStatus.CREATED)
     public VaiTroDto tao(@RequestBody VaiTroRequest req) {
         VaiTroEntity vt = vaiTroService.tao(req);
-        liveService.phat(VaiTroEntity.class, HanhDongLive.THEM);
         return VaiTroDto.tu(vt);
     }
 
     @PutMapping("/{id}")
     public VaiTroDto capNhat(@PathVariable Long id, @RequestBody VaiTroRequest req) {
         VaiTroEntity vt = vaiTroService.capNhat(id, req);
-        liveService.phat(VaiTroEntity.class, HanhDongLive.SUA);
         return VaiTroDto.tu(vt);
     }
 

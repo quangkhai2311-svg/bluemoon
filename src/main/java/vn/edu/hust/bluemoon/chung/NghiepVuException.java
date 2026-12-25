@@ -1,5 +1,6 @@
 package vn.edu.hust.bluemoon.chung;
 
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
@@ -10,7 +11,7 @@ public class NghiepVuException extends RuntimeException {
 
     public NghiepVuException(Map<String, String> loi) {
         super(String.join("; ", loi.values()));
-        this.loi = Map.copyOf(new LinkedHashMap<>(loi));
+        this.loi = Collections.unmodifiableMap(new LinkedHashMap<>(loi));
     }
 
     public NghiepVuException(String truong, String thongBao) {

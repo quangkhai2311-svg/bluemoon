@@ -10,8 +10,6 @@ import java.util.Map;
 import java.util.stream.Stream;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
-import vn.edu.hust.bluemoon.api.live.HanhDongLive;
-import vn.edu.hust.bluemoon.api.live.LiveService;
 import vn.edu.hust.bluemoon.chung.PhanTrang;
 import vn.edu.hust.bluemoon.thuphi.dto.DieuChinhPhaiThuForm;
 import vn.edu.hust.bluemoon.thuphi.dto.DonGiaForm;
@@ -42,14 +40,11 @@ public class KhoanThuApiController {
 
     private final KhoanThuService khoanThuService;
     private final KyThuService kyThuService;
-    private final LiveService liveService;
     private final Clock clock;
 
-    public KhoanThuApiController(KhoanThuService khoanThuService, KyThuService kyThuService,
-                                 LiveService liveService, Clock clock) {
+    public KhoanThuApiController(KhoanThuService khoanThuService, KyThuService kyThuService, Clock clock) {
         this.khoanThuService = khoanThuService;
         this.kyThuService = kyThuService;
-        this.liveService = liveService;
         this.clock = clock;
     }
 
@@ -62,21 +57,18 @@ public class KhoanThuApiController {
     @ResponseStatus(HttpStatus.CREATED)
     public KhoanThuDto tao(@RequestBody KhoanThuForm form, Principal p) {
         KhoanThu k = khoanThuService.tao(form, p.getName());
-        liveService.phat(KhoanThu.class, HanhDongLive.THEM);
         return dto(k);
     }
 
     @PutMapping("/khoan-thu/{id}")
     public KhoanThuDto capNhat(@PathVariable Long id, @RequestBody SuaKhoanThuForm form) {
         KhoanThu k = khoanThuService.capNhat(id, form);
-        liveService.phat(KhoanThu.class, HanhDongLive.SUA);
         return dto(k);
     }
 
     @PostMapping("/khoan-thu/{id}/don-gia")
     public KhoanThuDto doiDonGia(@PathVariable Long id, @RequestBody DonGiaForm form, Principal p) {
         KhoanThu k = khoanThuService.doiDonGia(id, form, p.getName());
-        liveService.phat(KhoanThu.class, HanhDongLive.SUA);
         return dto(k);
     }
 
@@ -90,14 +82,12 @@ public class KhoanThuApiController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void huyKy(@PathVariable Long id, @RequestBody HuyGiaoDichForm form) {
         kyThuService.huyKy(id, form);
-        liveService.phat(KyThu.class, HanhDongLive.SUA);
     }
 
     @PostMapping("/phai-thu/{id}/dieu-chinh")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void dieuChinhPhaiThu(@PathVariable Long id, @RequestBody DieuChinhPhaiThuForm form) {
         kyThuService.dieuChinhPhaiThu(id, form);
-        liveService.phat(KyThu.class, HanhDongLive.SUA);
     }
 
     @GetMapping("/khoan-thu/{id}")
@@ -114,7 +104,6 @@ public class KhoanThuApiController {
     @ResponseStatus(HttpStatus.CREATED)
     public DotDto moDot(@PathVariable Long id, @RequestBody DotDongGopForm form, Principal p) {
         DotDongGop dot = khoanThuService.moDot(id, form, p.getName());
-        liveService.phat(DotDongGop.class, HanhDongLive.THEM);
         return DotDto.tu(dot);
     }
 
@@ -122,7 +111,6 @@ public class KhoanThuApiController {
     @ResponseStatus(HttpStatus.CREATED)
     public KetQuaLapKyDto lapKy(@PathVariable Long id, @RequestBody KyThuForm form, Principal p) {
         KetQuaLapKy kq = kyThuService.lapKy(id, form, p.getName());
-        liveService.phat(KyThu.class, HanhDongLive.LAP_KY);
         return KetQuaLapKyDto.tu(kq);
     }
 
@@ -138,33 +126,30 @@ public class KhoanThuApiController {
     @PostMapping("/ky-thu/{id}/lap-lai")
     public KetQuaLapKyDto lapLai(@PathVariable Long id) {
         KetQuaLapKy kq = kyThuService.lapLai(id);
-        liveService.phat(KyThu.class, HanhDongLive.LAP_LAI);
         return KetQuaLapKyDto.tu(kq);
     }
 
     @PostMapping("/ky-thu/{id}/chot")
     public KyThuDto chotKy(@PathVariable Long id, Principal p) {
         KyThu ky = kyThuService.chotKy(id, p.getName());
-        liveService.phat(KyThu.class, HanhDongLive.SUA);
         return KyThuDto.tu(ky);
     }
 
     @PostMapping("/ky-thu/{id}/mo-chot")
     public KyThuDto moChotKy(@PathVariable Long id, Principal p) {
         KyThu ky = kyThuService.moChotKy(id, p.getName());
-        liveService.phat(KyThu.class, HanhDongLive.SUA);
         return KyThuDto.tu(ky);
     }
 
     public record KhoanThuDto(Long id, String maKhoanThu, String tenKhoanThu, String loai, String tenLoai,
                               String cachTinh, String tenCachTinh, BigDecimal donGia, String ghiChu,
-                              String nguoiTao, LocalDateTime thoiDiemTao, boolean ngungApDung) {
+                              String nguoiTao, LocalDateTime thoiDiemTao, boolean ngungApDung, Long phienBan) {
         static KhoanThuDto tu(KhoanThu k, LocalDate homNay) {
             return new KhoanThuDto(k.getId(), k.getMaKhoanThu(), k.getTenKhoanThu(),
                     k.getLoai().name(), k.getLoai().getTen(),
                     k.getCachTinh() == null ? null : k.getCachTinh().name(),
                     k.getCachTinh() == null ? null : k.getCachTinh().getTen(),
-                    k.donGiaTai(homNay), k.getGhiChu(), k.getNguoiTao(), k.getThoiDiemTao(), k.isNgungApDung());
+                    k.donGiaTai(homNay), k.getGhiChu(), k.getNguoiTao(), k.getThoiDiemTao(), k.isNgungApDung(), k.getPhienBan());
         }
     }
 

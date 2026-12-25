@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { useTrangBaoCao } from '../PhanTrang.jsx';
+import { useLanCuoi, useTrangBaoCao } from '../PhanTrang.jsx';
 import { apiDownload, apiFetch, formatTien } from '../api.js';
 
 function pathFor(thang, nam, khoanThuId, chiQuaHan) {
@@ -9,7 +9,7 @@ function pathFor(thang, nam, khoanThuId, chiQuaHan) {
   return `/api/cong-no?${params}`;
 }
 
-export default function CongNoPage({ liveTick, khoanThuTick }) {
+export default function CongNoPage({ coQuyenXuat, coQuyenThongBao = true, liveTick, khoanThuTick }) {
   const now = new Date();
   const [thang, setThang] = useState(now.getMonth() + 1);
   const [nam, setNam] = useState(now.getFullYear());
@@ -18,7 +18,8 @@ export default function CongNoPage({ liveTick, khoanThuTick }) {
   const [khoanThus, setKhoanThus] = useState([]);
   const [thongBao, setThongBao] = useState(null);
   const [err, setErr] = useState('');
-  const { data, page, hasNext, load, changePage } =
+  const hoiPhieu = useLanCuoi();
+  const { data, path, page, hasNext, load, changePage } =
     useTrangBaoCao(pathFor(thang, nam, khoanThuId, chiQuaHan), liveTick, 'ds', setErr);
 
   useEffect(() => {
@@ -30,43 +31,42 @@ export default function CongNoPage({ liveTick, khoanThuTick }) {
   }, [khoanThuTick]);
 
   const moThongBaoPhi = async (hoId) => {
+    const conMoi = hoiPhieu();
     setErr('');
+    setThongBao(null);
     try {
       const tb = await apiFetch(`/api/thong-bao-phi/ho/${hoId}?thang=${data?.thang || thang}&nam=${data?.nam || nam}`);
-      setThongBao(tb);
+      if (conMoi()) setThongBao(tb);
     } catch (e) {
-      setErr(e.message);
+      if (conMoi()) setErr(e.message);
     }
   };
 
   const xuatExcel = async () => {
     setErr('');
     try {
-      const params = new URLSearchParams({ thang: data?.thang || thang, nam: data?.nam || nam });
-      if (khoanThuId) params.set('khoanThuId', khoanThuId);
-      if (chiQuaHan) params.set('chiQuaHan', 'true');
-      await apiDownload(`/api/cong-no/xuat?${params}`, `cong-no-${data?.nam || nam}-${data?.thang || thang}.xlsx`);
+      // Xuất đúng bảng đang hiện, kể cả khi người dùng đang chọn dở hoặc vừa lọc mà chưa có kết quả.
+      const loc = new URLSearchParams(path.split('?')[1]);
+      await apiDownload(`/api/cong-no/xuat?${loc}`, `cong-no-${loc.get('nam')}-${loc.get('thang')}.xlsx`);
     } catch (e) {
       setErr(e.message);
     }
   };
 
-  const homNayIso = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
-
   return (
     <div>
       <div className="page-header">
         <h1>Hộ còn thiếu theo kỳ (US-014)</h1>
-        <button type="button" onClick={xuatExcel}>Xuất Excel (.xlsx)</button>
+        {coQuyenXuat && <button type="button" disabled={!path} onClick={xuatExcel}>Xuất Excel (.xlsx)</button>}
       </div>
 
       {err && <div className="alert error">{err}</div>}
 
       {thongBao && (
-        <div className="card" style={{ border: '2px solid #0284c7' }}>
+        <div className="card khung-in" style={{ border: '2px solid #0284c7' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
             <h2>Phiếu thông báo phí kỳ {thongBao.thang}/{thongBao.nam} — Hộ {thongBao.maHo} ({thongBao.maCanHo})</h2>
-            <div style={{ display: 'flex', gap: 8 }}>
+            <div className="khong-in" style={{ display: 'flex', gap: 8 }}>
               <button type="button" className="sm" onClick={() => window.print()}>In thông báo phí</button>
               <button type="button" className="secondary sm" onClick={() => setThongBao(null)}>Đóng</button>
             </div>
@@ -120,8 +120,8 @@ export default function CongNoPage({ liveTick, khoanThuTick }) {
               <strong>Còn nợ các kỳ trước:</strong>
               <ul style={{ margin: '6px 0 6px 18px' }}>
                 {thongBao.noKyTruoc.map((n) => (
-                  <li key={`${n.nam}-${n.thang}-${n.tenKhoanThu}`}>
-                    Tháng {n.thang}/{n.nam}, {n.tenKhoanThu}: {formatTien(n.soConThieu)}
+                  <li key={n.khoanPhaiThuId}>
+                    Tháng {n.thang}/{n.nam}, {n.tenKhoanThu} ({n.maKhoanThu}): {formatTien(n.soConThieu)}
                   </li>
                 ))}
               </ul>
@@ -147,11 +147,11 @@ export default function CongNoPage({ liveTick, khoanThuTick }) {
           <div className="grid-2">
             <div className="field">
               <label>Tháng</label>
-              <input type="number" min="1" max="12" value={thang} onChange={(e) => setThang(Number(e.target.value))} />
+              <input type="number" min="1" max="12" required value={thang} onChange={(e) => setThang(e.target.value)} />
             </div>
             <div className="field">
               <label>Năm</label>
-              <input type="number" min="2000" max="2100" value={nam} onChange={(e) => setNam(Number(e.target.value))} />
+              <input type="number" min="2000" max="2100" required value={nam} onChange={(e) => setNam(e.target.value)} />
             </div>
             <div className="field">
               <label>Khoản thu bắt buộc</label>
@@ -212,12 +212,12 @@ export default function CongNoPage({ liveTick, khoanThuTick }) {
                     <th>Phải thu</th>
                     <th>Đã thu</th>
                     <th>Còn thiếu</th>
-                    <th>Thông báo</th>
+                    {coQuyenThongBao && <th>Thông báo</th>}
                   </tr>
                 </thead>
                 <tbody>
                   {data.ds.map((p) => {
-                    const quaHan = p.hanNop && p.hanNop < homNayIso;
+                    const quaHan = p.hanNop && p.hanNop < data.homNay;
                     return (
                       <tr key={p.id}>
                         <td><strong>{p.maHo}</strong> ({p.nguoiDaiDien})</td>
@@ -231,11 +231,13 @@ export default function CongNoPage({ liveTick, khoanThuTick }) {
                         <td>{formatTien(p.soPhaiThu)}</td>
                         <td>{formatTien(p.soDaThu)}</td>
                         <td><strong>{formatTien(p.soConThieu)}</strong></td>
-                        <td>
-                          <button type="button" className="secondary sm" onClick={() => moThongBaoPhi(p.hoId)}>
-                            Thông báo phí
-                          </button>
-                        </td>
+                        {coQuyenThongBao && (
+                          <td>
+                            <button type="button" className="secondary sm" onClick={() => moThongBaoPhi(p.hoId)}>
+                              Thông báo phí
+                            </button>
+                          </td>
+                        )}
                       </tr>
                     );
                   })}

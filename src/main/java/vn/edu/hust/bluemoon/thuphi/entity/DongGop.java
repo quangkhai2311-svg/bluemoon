@@ -128,8 +128,8 @@ public class DongGop implements ThucThe {
 
     /** US-011: gửi lại cùng một phiên thì trả phiếu đã lưu, miễn là mọi thông tin khớp và phiếu đó chưa bị hủy. */
     public DongGop guiLai(DongGop moi) {
-        if (isDaHuy()) throw new NghiepVuException("chung", "Phiên giao dịch này đã bị hủy trước đó, hãy mở form mới để ghi lại");
         if (!cungNoiDung(moi)) throw new XungDotMaPhienException();
+        if (isDaHuy()) throw new NghiepVuException("chung", "Phiên giao dịch này đã bị hủy trước đó, hãy mở form mới để ghi lại");
         return this;
     }
 

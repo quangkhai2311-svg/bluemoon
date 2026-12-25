@@ -2,10 +2,11 @@ import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { PhanTrang, useDanhSach } from '../PhanTrang.jsx';
 import { apiDownload, apiFetch } from '../api.js';
+import { useMotLan } from '../motLan.js';
 
 const EMPTY = { maHo: '', canHoId: '', nguoiDaiDien: '', soDienThoai: '' };
 
-export default function HoListPage({ coQuyenSua, coQuyenXuat, liveTick }) {
+export default function HoListPage({ coQuyenSua, coQuyenXemCanHo = true, coQuyenXuat, coQuyenChiTiet = true, liveTick }) {
   const [kieu, setKieu] = useState('CHUA');
   const [query, setQuery] = useState('');
   const [q, setQ] = useState('');
@@ -13,9 +14,10 @@ export default function HoListPage({ coQuyenSua, coQuyenXuat, liveTick }) {
   const [msg, setMsg] = useState('');
   const [err, setErr] = useState('');
   const [fieldErr, setFieldErr] = useState({});
+  const [dangGui, motLan] = useMotLan();
 
   const data = useDanhSach('/api/ho' + query, liveTick, setErr);
-  const canHo = useDanhSach(coQuyenSua ? '/api/can-ho' : null, liveTick, setErr);
+  const canHo = useDanhSach(coQuyenSua && coQuyenXemCanHo ? '/api/can-ho' : null, liveTick, setErr);
   const { list } = data;
 
   function search(e) {
@@ -33,35 +35,37 @@ export default function HoListPage({ coQuyenSua, coQuyenXuat, liveTick }) {
     }
   };
 
-  const submit = async (e) => {
+  const submit = (e) => {
     e.preventDefault();
-    setMsg('');
-    setErr('');
-    setFieldErr({});
-    try {
-      const created = await apiFetch('/api/ho', {
-        method: 'POST',
-        body: JSON.stringify({
-          maHo: form.maHo,
-          canHoId: form.canHoId ? Number(form.canHoId) : null,
-          nguoiDaiDien: form.nguoiDaiDien,
-          soDienThoai: form.soDienThoai,
-        }),
-      });
-      setMsg(`Đã thêm hộ ${created.maHo}`);
-      setForm(EMPTY);
-      data.reload();
-    } catch (e2) {
-      setErr(e2.message);
-      setFieldErr(e2.loi || {});
-    }
+    return motLan(async () => {
+      setMsg('');
+      setErr('');
+      setFieldErr({});
+      try {
+        const created = await apiFetch('/api/ho', {
+          method: 'POST',
+          body: JSON.stringify({
+            maHo: form.maHo,
+            canHoId: form.canHoId ? Number(form.canHoId) : null,
+            nguoiDaiDien: form.nguoiDaiDien,
+            soDienThoai: form.soDienThoai,
+          }),
+        });
+        setMsg(`Đã thêm hộ ${created.maHo}`);
+        setForm(EMPTY);
+        data.reload();
+      } catch (e2) {
+        setErr(e2.message);
+        setFieldErr(e2.loi || {});
+      }
+    });
   };
 
   return (
     <div>
       <div className="page-header">
         <h1>Quản lý hộ gia đình (US-002)</h1>
-        <form onSubmit={search} style={{ display: 'flex', gap: 8 }}>
+        <form onSubmit={search} style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
           <select aria-label="Kiểu tìm" value={kieu} onChange={e => setKieu(e.target.value)}>
             <option value="CHUA">Tìm tất cả</option>
             <option value="DUNG_MA">Đúng mã hộ</option>
@@ -81,7 +85,7 @@ export default function HoListPage({ coQuyenSua, coQuyenXuat, liveTick }) {
       {msg && <div className="alert success">{msg}</div>}
       {err && <div className="alert error">{err}</div>}
 
-      {coQuyenSua && (
+      {coQuyenSua && coQuyenXemCanHo && (
         <div className="card">
           <h2>Thêm hộ mới</h2>
           <form onSubmit={submit}>
@@ -114,7 +118,7 @@ export default function HoListPage({ coQuyenSua, coQuyenXuat, liveTick }) {
               </div>
             </div>
             <div className="actions">
-              <button type="submit">Thêm hộ</button>
+              <button type="submit" disabled={dangGui}>Thêm hộ</button>
             </div>
           </form>
         </div>
@@ -129,7 +133,7 @@ export default function HoListPage({ coQuyenSua, coQuyenXuat, liveTick }) {
               <th>Diện tích</th>
               <th>Người đại diện</th>
               <th>Điện thoại</th>
-              <th>Chi tiết</th>
+              {coQuyenChiTiet && <th>Chi tiết</th>}
             </tr>
           </thead>
           <tbody>
@@ -140,10 +144,10 @@ export default function HoListPage({ coQuyenSua, coQuyenXuat, liveTick }) {
                 <td>{h.dienTich} m²</td>
                 <td>{h.nguoiDaiDien}</td>
                 <td>{h.soDienThoai || '—'}</td>
-                <td><Link className="btn secondary sm" to={`/ho/${h.id}`}>Nhân khẩu &amp; biến động</Link></td>
+                {coQuyenChiTiet && <td><Link className="btn secondary sm" to={`/ho/${h.id}`}>Nhân khẩu &amp; biến động</Link></td>}
               </tr>
             ))}
-            {list.length === 0 && (
+            {data.trong && (
               <tr><td colSpan={6} style={{ color: '#64748b' }}>Không tìm thấy hộ nào.</td></tr>
             )}
           </tbody>

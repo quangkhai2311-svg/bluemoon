@@ -4,12 +4,13 @@ import { apiFetch, formatTien } from '../api.js';
 const thangCua = (ngay) => `${Number(ngay.slice(5, 7))}/${ngay.slice(0, 4)}`;
 
 /** Lịch sử đơn giá, đổi giá theo tháng, sửa ghi chú và ngừng khoản thu. */
-export default function DonGiaKhoanThu({ chiTiet, coQuyenSua, onXong }) {
+export default function DonGiaKhoanThu({ chiTiet, coQuyenSua, coQuyenDoiGia = coQuyenSua, onXong }) {
   const k = chiTiet.khoanThu;
   const bangGia = chiTiet.bangGia || [];
   const now = new Date();
   const [gia, setGia] = useState({ thang: now.getMonth() + 1, nam: now.getFullYear(), donGia: '' });
   const [sua, setSua] = useState({ tenKhoanThu: k.tenKhoanThu, ghiChu: k.ghiChu || '' });
+  const [phienBanSua, setPhienBanSua] = useState(k.phienBan); // bản mà ô tên và ghi chú được điền từ đó; màn hình tự làm mới thì ô vẫn là bản cũ
   const [loi, setLoi] = useState({});
   const [saving, setSaving] = useState(false);
 
@@ -18,7 +19,8 @@ export default function DonGiaKhoanThu({ chiTiet, coQuyenSua, onXong }) {
     setSaving(true);
     setLoi({});
     try {
-      await apiFetch(url, { method, body: JSON.stringify(body) });
+      const moi = await apiFetch(url, { method, body: JSON.stringify(body) });
+      setPhienBanSua(cu => (cu === body.phienBan ? moi.phienBan : cu));
       onXong(thongBao);
     } catch (e) {
       setLoi(e.loi && Object.keys(e.loi).length ? e.loi : { chung: e.message });
@@ -27,7 +29,7 @@ export default function DonGiaKhoanThu({ chiTiet, coQuyenSua, onXong }) {
     }
   };
   const luuThongTin = (ngungApDung, thongBao) =>
-    gui(`/api/khoan-thu/${k.id}`, 'PUT', { ...sua, ngungApDung }, thongBao);
+    gui(`/api/khoan-thu/${k.id}`, 'PUT', { ...sua, ngungApDung, phienBan: phienBanSua }, thongBao);
 
   return (
     <div style={{ marginBottom: 16 }}>
@@ -47,11 +49,11 @@ export default function DonGiaKhoanThu({ chiTiet, coQuyenSua, onXong }) {
               ))}
             </tbody>
           </table>
-          {coQuyenSua && (
+          {coQuyenDoiGia && (
             <form style={{ marginTop: 12 }} onSubmit={(e) => {
               e.preventDefault();
               gui(`/api/khoan-thu/${k.id}/don-gia`, 'POST',
-                { thang: Number(gia.thang), nam: Number(gia.nam), donGia: gia.donGia },
+                { thang: Number(gia.thang), nam: Number(gia.nam), donGia: gia.donGia, phienBan: k.phienBan },
                 `Đơn giá mới áp dụng từ kỳ tháng ${gia.thang}/${gia.nam}, các kỳ đã lập không đổi`);
             }}>
               <div className="grid-2">

@@ -69,6 +69,11 @@ class RbacDongVaRollbackTest {
         cacheManager.getCacheNames().forEach(n -> cacheManager.getCache(n).clear());
     }
 
+    /** Nhìn thẳng vào bảng, không qua DbGateway: lúc này không còn ai đăng nhập. */
+    private int soDong(String bang) {
+        return jdbc.queryForObject("select count(*) from " + bang, Integer.class);
+    }
+
     private String login(String user, String pass) throws Exception {
         MvcResult r = mvc.perform(post("/api/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -156,8 +161,8 @@ class RbacDongVaRollbackTest {
         // Kiểm tra ngoài transaction: Bước 1 (can_ho RB001) đã bị ROLLBACK sạch, không có dòng nào trong DB!
         SecurityContextHolder.clearContext();
         vn.edu.hust.bluemoon.cauhinh.baomat.BoKiemTraQuyen.donDepLuong();
-        assertThat(dbGateway.hoi(new MaCanHoDaCo("RB001"))).isFalse();
-        assertThat(MoCong.doc(dbGateway, Ho.class, () -> hoRepo.count())).isZero();
+        assertThat(soDong("can_ho where ma_can_ho = 'RB001'")).isZero();
+        assertThat(soDong("ho")).isZero();
     }
 
     @Test
@@ -177,7 +182,7 @@ class RbacDongVaRollbackTest {
 
         SecurityContextHolder.clearContext();
         vn.edu.hust.bluemoon.cauhinh.baomat.BoKiemTraQuyen.donDepLuong();
-        assertThat(dbGateway.hoi(new MaCanHoDaCo("EXP01"))).isFalse();
+        assertThat(soDong("can_ho where ma_can_ho = 'EXP01'")).isZero();
     }
 
     @Test
@@ -221,8 +226,8 @@ class RbacDongVaRollbackTest {
 
         SecurityContextHolder.clearContext();
         vn.edu.hust.bluemoon.cauhinh.baomat.BoKiemTraQuyen.donDepLuong();
-        assertThat(dbGateway.hoi(new MaCanHoDaCo("GW001"))).isFalse();
-        assertThat(MoCong.doc(dbGateway, Ho.class, () -> hoRepo.count())).isZero();
+        assertThat(soDong("can_ho where ma_can_ho = 'GW001'")).isZero();
+        assertThat(soDong("ho")).isZero();
     }
 
     @Test
@@ -241,7 +246,7 @@ class RbacDongVaRollbackTest {
 
         SecurityContextHolder.clearContext();
         vn.edu.hust.bluemoon.cauhinh.baomat.BoKiemTraQuyen.donDepLuong();
-        assertThat(dbGateway.hoi(new MaCanHoDaCo("DOC_SAVE"))).isFalse();
+        assertThat(soDong("can_ho where ma_can_ho = 'DOC_SAVE'")).isZero();
     }
 
     @Autowired KhoanPhaiThuBatchRepository batch;

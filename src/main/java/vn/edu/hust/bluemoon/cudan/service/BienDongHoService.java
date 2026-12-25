@@ -81,8 +81,7 @@ public class BienDongHoService {
         Ho moi = db.them(new Ho(f.getMaHo(), d.mot(CanHo.class, f.getCanHoId()), chuHoMoi.getHoTen(), f.getSoDienThoai(), ngay));
         for (NhanKhau n : d.het(NhanKhau.class)) {
             if (quanHe.containsKey(n.getId())) {
-                soBienDong.chuyenHo(n, moi, quanHe.get(n.getId()), ngay,
-                        "Tách sang hộ " + moi.getMaHo(), "Tách từ hộ " + cu.getMaHo(), nguoiGhi);
+                soBienDong.tachSang(n, moi, quanHe.get(n.getId()), ngay, nguoiGhi);
             }
         }
         moi.doiChuHo(chuHoMoi);
@@ -103,7 +102,7 @@ public class BienDongHoService {
         LocalDate ngay = NgayThang.doc(f.getNgayDong());
         for (NhanKhau n : conO) {
             n.chuyenDi();
-            soBienDong.ghi(n, ho, LoaiBienDong.CHUYEN_DI, ngay, f.getNoiChuyenDen(), nguoiGhi);
+            soBienDong.ghi(n, LoaiBienDong.CHUYEN_DI, ngay, f.getNoiChuyenDen(), nguoiGhi);
         }
         ho.dong(ngay);
         nhatKyService.ghi("DONG_HO", ho.getMaHo(), "Đóng hộ từ " + ngay.format(NgayThang.HIEN_THI)

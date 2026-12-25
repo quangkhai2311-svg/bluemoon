@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { apiFetch } from '../api.js';
+import { apiFetch, setToken } from '../api.js';
+import { useMotLan } from '../motLan.js';
 
 export default function CaNhanPage({ onProfileUpdated }) {
   const [info, setInfo] = useState(null);
@@ -8,6 +9,7 @@ export default function CaNhanPage({ onProfileUpdated }) {
   const [msg, setMsg] = useState('');
   const [err, setErr] = useState('');
   const [fieldErr, setFieldErr] = useState({});
+  const [dangGui, motLan] = useMotLan();
 
   useEffect(() => {
     apiFetch('/api/ca-nhan')
@@ -18,35 +20,43 @@ export default function CaNhanPage({ onProfileUpdated }) {
       .catch((e) => setErr(e.message));
   }, []);
 
-  const luuThongTin = async (e) => {
+  const luuThongTin = (e) => {
     e.preventDefault();
-    setMsg('');
-    setErr('');
-    setFieldErr({});
-    try {
-      const updated = await apiFetch('/api/ca-nhan/thong-tin', { method: 'PUT', body: JSON.stringify(ttForm) });
-      setInfo(updated);
-      setMsg('Đã cập nhật thông tin cá nhân');
-      onProfileUpdated?.();
-    } catch (e2) {
-      setErr(e2.message);
-      setFieldErr(e2.loi || {});
-    }
+    return motLan(async () => {
+      setMsg('');
+      setErr('');
+      setFieldErr({});
+      try {
+        const updated = await apiFetch('/api/ca-nhan/thong-tin', { method: 'PUT', body: JSON.stringify(ttForm) });
+        setInfo(updated);
+        setMsg('Đã cập nhật thông tin cá nhân');
+        onProfileUpdated?.();
+      } catch (e2) {
+        setErr(e2.message);
+        setFieldErr(e2.loi || {});
+      }
+    });
   };
 
-  const doiMatKhau = async (e) => {
+  const doiMatKhau = (e) => {
     e.preventDefault();
-    setMsg('');
-    setErr('');
-    setFieldErr({});
-    try {
-      const res = await apiFetch('/api/ca-nhan/mat-khau', { method: 'PUT', body: JSON.stringify(mkForm) });
-      setMsg(res.thongBao || 'Đã đổi mật khẩu');
-      setMkForm({ matKhauCu: '', matKhauMoi: '', nhapLai: '' });
-    } catch (e2) {
-      setErr(e2.message);
-      setFieldErr(e2.loi || {});
-    }
+    return motLan(async () => {
+      setMsg('');
+      setErr('');
+      setFieldErr({});
+      try {
+        const res = await apiFetch('/api/ca-nhan/mat-khau', { method: 'PUT', body: JSON.stringify(mkForm) });
+        if (res.token) {
+          setToken(res.token);
+          window.dispatchEvent(new Event('bluemoon:token-changed'));
+        }
+        setMsg(res.thongBao || 'Đã đổi mật khẩu');
+        setMkForm({ matKhauCu: '', matKhauMoi: '', nhapLai: '' });
+      } catch (e2) {
+        setErr(e2.message);
+        setFieldErr(e2.loi || {});
+      }
+    });
   };
 
   if (!info) return <div className="card">{err ? <div className="alert error">{err}</div> : 'Đang tải...'}</div>;
@@ -81,7 +91,7 @@ export default function CaNhanPage({ onProfileUpdated }) {
             </div>
           </div>
           <div className="actions">
-            <button type="submit">Lưu thông tin</button>
+            <button type="submit" disabled={dangGui}>Lưu thông tin</button>
           </div>
         </form>
       </div>
@@ -107,7 +117,7 @@ export default function CaNhanPage({ onProfileUpdated }) {
             </div>
           </div>
           <div className="actions">
-            <button type="submit">Đổi mật khẩu</button>
+            <button type="submit" disabled={dangGui}>Đổi mật khẩu</button>
           </div>
         </form>
       </div>

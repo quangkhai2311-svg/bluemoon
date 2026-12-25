@@ -11,6 +11,7 @@ import org.springframework.core.annotation.Order;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
+import vn.edu.hust.bluemoon.cauhinh.baomat.PhienHeThong;
 import vn.edu.hust.bluemoon.cauhinh.db.DbGateway;
 import vn.edu.hust.bluemoon.cauhinh.db.DocHeThong;
 import vn.edu.hust.bluemoon.taikhoan.dto.MatKhauHopLe;
@@ -50,6 +51,10 @@ public class KhoiTaoQuanTri implements ApplicationRunner {
     @Override
     @DocHeThong
     public void run(ApplicationArguments args) {
+        PhienHeThong.chay("tai_khoan:rw", this::khoiTao);
+    }
+
+    private void khoiTao() {
         if (db.hoi(new SoTaiKhoan()) > 0) {
             canhBaoMatKhauCu();
             return;

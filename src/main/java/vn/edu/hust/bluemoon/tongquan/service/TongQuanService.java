@@ -2,6 +2,7 @@ package vn.edu.hust.bluemoon.tongquan.service;
 
 import org.springframework.cache.annotation.Cacheable;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 import vn.edu.hust.bluemoon.cauhinh.db.DbGateway;
 import vn.edu.hust.bluemoon.cauhinh.db.DocHeThong;
@@ -26,7 +27,7 @@ public class TongQuanService {
     }
 
     @DocHeThong
-    @Transactional(readOnly = true)
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     @Cacheable(cacheNames = CacheTongQuan.TEN, key = "'mac-dinh'", sync = true)
     public TongQuanDto lay() {
         return new TongQuanDto(

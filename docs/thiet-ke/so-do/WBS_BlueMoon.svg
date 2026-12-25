@@ -205,7 +205,7 @@
 <polygon fill="none" stroke="#6b7280" points="353.62,0 353.62,-102 502.38,-102 502.38,0 353.62,0"/>
 <text xml:space="preserve" text-anchor="start" x="358.62" y="-87.25" font-family="Arial" font-size="10.00">3.1 Kiến trúc, biểu đồ gói</text>
 <text xml:space="preserve" text-anchor="start" x="358.62" y="-67.25" font-family="Arial" font-size="10.00">3.2 Lớp, trình tự</text>
-<text xml:space="preserve" text-anchor="start" x="358.62" y="-47.25" font-family="Arial" font-size="10.00">3.3 CSDL 12 bảng</text>
+<text xml:space="preserve" text-anchor="start" x="358.62" y="-47.25" font-family="Arial" font-size="10.00">3.3 CSDL 16 bảng</text>
 <text xml:space="preserve" text-anchor="start" x="358.62" y="-27.25" font-family="Arial" font-size="10.00">3.4 Giao diện, chuyển màn hình</text>
 <text xml:space="preserve" text-anchor="start" x="358.62" y="-7.25" font-family="Arial" font-size="10.00">3.5 Triển khai</text>
 </g>

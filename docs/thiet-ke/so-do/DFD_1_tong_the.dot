@@ -9,8 +9,8 @@ p3 [label=<<table border="0" cellspacing="0" cellpadding="3"><tr><td><b>3.0</b><
 p5 [label=<<table border="0" cellspacing="0" cellpadding="3"><tr><td><b>5.0</b></td></tr><hr/><tr><td>Xác thực và<br/>quản lý tài khoản</td></tr></table>>];
 node [shape=record, style="filled", fillcolor="#F4F8FB", color="#6B7280"];
 d1 [label="{D1|can_ho}"]; d2 [label="{D2|ho}"]; d3 [label="{D3|nhan_khau, bien_dong,\ntam_tru_tam_vang}"];
-d4 [label="{D4|khoan_thu, dot_dong_gop}"]; d5 [label="{D5|ky_thu, khoan_phai_thu}"];
-d6 [label="{D6|lan_nop}"]; d7 [label="{D7|dong_gop}"]; d8 [label="{D8|tai_khoan}"];
+d4 [label="{D4|khoan_thu, don_gia_khoan_thu,\ndot_dong_gop}"]; d5 [label="{D5|ky_thu, khoan_phai_thu}"];
+d6 [label="{D6|lan_nop}"]; d7 [label="{D7|dong_gop}"]; d8 [label="{D8|tai_khoan, vai_tro,\nnhat_ky_kiem_toan}"];
 {rank=same; cd; tp; tq; qt;}
 {rank=same; p1; p2; p3; p5;}
 {rank=same; d1; d2; d3; d4; d5; d6; d7; d8;}

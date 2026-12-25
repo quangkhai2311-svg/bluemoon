@@ -1,10 +1,10 @@
 digraph G { fontname="Arial"; fontsize=11; bgcolor="white"; pad=0.2; rankdir=LR; nodesep=0.18; ranksep=0.45; node [fontname="Arial", fontsize=10, color="#1F3A5F", penwidth=1.2]; edge [fontname="Arial", fontsize=9, color="#1F3A5F", arrowsize=0.7];
 node [shape=box, style="rounded,filled", fillcolor="#F4F8FB", fontsize=9];
 dn [label="LoginPage\n(Đăng nhập)"]; tc [label="DashboardPage\n(menu theo quyền perm:bảng:r|w|e)", fillcolor="#DCEBF5"];
-ch [label="CanHoPage\n(Căn hộ)"]; ho [label="HoListPage\n(tìm, thêm hộ)"]; hoct [label="HoDetailPage\n(nhân khẩu, biến động,\ntạm trú, tạm vắng)"]; tra [label="TraCuuPage\n(Tra cứu cư dân)"]; xls1 [label="Tệp .xlsx", shape=note];
-kt [label="KhoanThuPage\n(khoản thu, lập kỳ, mở đợt)"]; nt [label="NopTienPage\n(ghi nộp, ghi đóng góp)", fillcolor="#DCEBF5"]; xn [label="Phiếu xác nhận\n(In / Lưu PDF)"];
-cn [label="CongNoPage\n(Hộ còn thiếu)"]; tk [label="ThongKePage\n(Thống kê thực thu)"]; xls2 [label="Tệp .xlsx", shape=note]; taik [label="TaiKhoanPage\n(tài khoản, vai trò)"]; canhan [label="CaNhanPage\n(Thông tin cá nhân)"];
+ch [label="CanHoPage\n(Căn hộ)"]; ho [label="HoListPage\n(tìm, thêm hộ)"]; hoct [label="HoDetailPage\n(nhân khẩu, biến động, tạm trú,\nđổi chủ hộ, tách, nhập, đóng hộ)"]; tra [label="TraCuuPage\n(Tra cứu cư dân)"]; xls1 [label="Tệp .xlsx", shape=note];
+kt [label="KhoanThuPage\n(khoản thu, đơn giá, lập kỳ,\nchốt sổ, mở đợt)"]; nt [label="NopTienPage\n(ghi nộp, đóng góp,\nhủy, điều chỉnh phiếu)", fillcolor="#DCEBF5"]; xn [label="Phiếu xác nhận\n(In / Lưu PDF)"];
+cn [label="CongNoPage\n(Hộ còn thiếu)"]; tk [label="ThongKePage\n(Thống kê thực thu)"]; xls2 [label="Tệp .xlsx", shape=note]; taik [label="TaiKhoanPage\n(tài khoản, vai trò)"]; canhan [label="CaNhanPage\n(Thông tin cá nhân)"]; nk [label="NhatKyPage\n(Nhật ký kiểm toán)"]; tbp [label="Phiếu thông báo phí\n(In)"];
 dn -> tc [label="JWT hợp lệ"]; tc -> ch; tc -> ho -> hoct; tc -> tra; tra -> xls1 [label="Xuất Excel (nhan_khau:e)"]; tc -> kt;
 tc -> nt; nt -> xn [label="Xem phiếu"]; nt -> nt [label="lỗi 400: báo dưới ô"];
-tc -> cn; tc -> tk; tk -> xls2 [label="Xuất Excel (lan_nop:e, dong_gop:e)"]; tc -> taik; tc -> canhan; tc -> dn [label="401 / Đăng xuất", style=dashed];
+tc -> cn; cn -> tbp; tc -> nk; tc -> tk; tk -> xls2 [label="Xuất Excel (lan_nop:e, dong_gop:e)"]; tc -> taik; tc -> canhan; tc -> dn [label="401 / Đăng xuất", style=dashed];
 }

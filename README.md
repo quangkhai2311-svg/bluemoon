@@ -10,19 +10,26 @@ Phiên bản hiện tại: **Sprint 3 (14/12 – 25/12/2026)**, bản bàn giao 
 
 ## Công nghệ
 
-- Java 21, Spring Boot 4 (Web MVC, Security, Data JPA), Thymeleaf
+- Máy chủ: Java 21, Spring Boot 4 (REST API, Security với JWT, Data JPA), Flyway; cache Caffeine, thêm Redis khi chạy nhiều máy
+- Giao diện: React 19, Vite (thư mục `frontend/`)
 - CSDL: H2 lưu ra file khi chạy thử, MySQL khi triển khai
-- Kiểm thử: JUnit 5, Spring Security Test (MockMvc); GitHub Actions chạy `mvn test` mỗi lần push và mỗi Pull Request
+- Kiểm thử: JUnit 5, Spring Security Test (MockMvc), Vitest; GitHub Actions chạy test trên H2, MySQL + Redis, Docker và giao diện
 
 ## Chạy thử
 
-Cần JDK 21 trở lên và Maven 3.9 trở lên (hoặc mở project bằng IntelliJ IDEA).
+Cần JDK 21 trở lên, Maven 3.9 trở lên và Node.js 22. Cửa sổ thứ nhất chạy máy chủ (cổng 8080, chỉ có API):
 
 ```bash
 mvn spring-boot:run
 ```
 
-Mở http://localhost:8080. Lần chạy đầu, hệ thống tự tạo tài khoản quản trị `admin` với mật khẩu ngẫu nhiên, in ra màn hình **một lần**; đăng nhập rồi đổi ngay.
+Cửa sổ thứ hai chạy giao diện:
+
+```bash
+cd frontend && npm install && npm run dev
+```
+
+Mở http://localhost:5173. Muốn một tệp jar có sẵn giao diện thì dùng gói cài đặt ở mục "Cài trên máy Windows của BQT". Lần chạy đầu, hệ thống tự tạo tài khoản quản trị `admin` với mật khẩu ngẫu nhiên, in ra màn hình **một lần**; đăng nhập rồi đổi ngay.
 Muốn tự chọn mật khẩu thì đặt biến môi trường `BLUEMOON_ADMIN_PASSWORD` (8–64 ký tự) trước lần chạy đầu. Dữ liệu chạy thử nằm trong thư mục `data/`; xóa thư mục này để làm lại từ đầu.
 
 ### Chạy bản demo (có dữ liệu giả lập)
@@ -72,17 +79,24 @@ Chạy hằng ngày lúc 2 giờ sáng bằng cron: `0 2 * * * /duong-dan/bluemo
 mvn test
 ```
 
+```bash
+cd frontend && npm test
+```
+
+Kết quả của từng tiêu chí chấp nhận: [docs/kiem-thu/Ma_tran_AC_Test.md](docs/kiem-thu/Ma_tran_AC_Test.md).
+
 ## Vai trò và quyền
 
-| Vai trò | Xem, tra cứu cư dân | Sửa cư dân | Xuất danh sách cư dân | Xem thu phí, công nợ, thống kê | Lập khoản thu, kỳ thu | Ghi nộp tiền, đóng góp, xuất xác nhận | Quản trị tài khoản |
-|---|---|---|---|---|---|---|---|
-| Quản trị viên | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
-| Cán bộ cư dân | ✓ | ✓ | ✓ | | | | |
-| Cán bộ thu phí | ✓ | | | ✓ | ✓ | | |
-| Thủ quỹ | ✓ | | | ✓ | | ✓ | |
-| Chỉ xem | ✓ | | | ✓ | | | |
+| Vai trò | Xem, tra cứu cư dân | Sửa cư dân | Xuất danh sách cư dân | Xem thu phí, công nợ, thống kê | Lập khoản thu, kỳ thu | Ghi nộp tiền, đóng góp, xuất xác nhận, xuất thống kê | Quản trị tài khoản | Xuất hộ còn thiếu | Mở lại kỳ đã chốt |
+|---|---|---|---|---|---|---|---|---|---|
+| Quản trị viên | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| Cán bộ cư dân | ✓ | ✓ | ✓ | | | | | | |
+| Cán bộ thu phí | ✓ | | | ✓ | ✓ | | | | |
+| Thủ quỹ | ✓ | | | ✓ | | ✓ | | | |
+| Chỉ xem | ✓ | | | ✓ | | | | | |
 
 Người lập khoản thu, kỳ thu và người ghi nhận tiền là hai vai trò khác nhau để kiểm soát chéo.
+Bảng này được `GoiApiNgauNhienTest` đọc và so với API đang chạy. Tệp hộ còn thiếu có số điện thoại nên mặc định chỉ Quản trị viên xuất; giao cho vai trò khác bằng quyền `khoan_phai_thu:e`.
 Xuất danh sách cư dân ra file chỉ dành cho người có nhiệm vụ (NFR-003). Mọi vai trò đều tự đổi được mật khẩu, họ tên, số điện thoại ở trang **Thông tin cá nhân**.
 
 ## User Story và test tương ứng
@@ -93,22 +107,22 @@ Xuất danh sách cư dân ra file chỉ dành cho người có nhiệm vụ (NF
 | US-002 | Thêm hộ gắn căn hộ và người đại diện | `CuDanTest.US002_Ho` |
 | US-004 | Thêm nhân khẩu vào hộ | `CuDanTest.US004_NhanKhau` |
 | US-005 | Ghi chuyển đến, chuyển đi, lịch sử biến động | `CuDanTest.US005_BienDong` |
-| US-016 | Đăng nhập | `BaoMatTest.US016_DangNhap` |
-| US-017 | Đăng ký tài khoản, phân quyền, khóa tài khoản | `BaoMatTest.US017_TaiKhoanPhanQuyen` |
+| US-016 | Đăng nhập | `Sprint1ApiTest` |
+| US-017 | Đăng ký tài khoản, phân quyền, khóa tài khoản | `Sprint1ApiTest`, `RbacDongVaRollbackTest` |
 | US-003 | Tìm, sửa hộ (AC5: hiệu năng NFR-002) | `CuDanTest.US003_TimSuaHo`, `HieuNangTest` |
 | US-006 | Tạm trú, tạm vắng có thời hạn | `CuDanTest.US006_TamTruTamVang` |
 | US-008 | Khoản thu bắt buộc / tự nguyện, đợt đóng góp | `ThuPhiTest.US008_KhoanThu` |
 | US-009 | Lập kỳ, tính số phải thu | `ThuPhiTest.US009_LapKy`, `ThuPhiTest.US001_AC3_KyDaLapKhongDoi` |
 | US-010 | Ghi lần nộp (AC4: lỗi giữa chừng không ghi gì) | `ThuPhiTest.US010_GhiNop`, `GiaoDichNopTienTest` |
-| US-011 | Lưu lại cùng lần nộp không ghi thêm | `ThuPhiTest.US011_ChongGhiTrung`, `GiaoDichNopTienTest`, `ThuPhiWebTest` |
+| US-011 | Lưu lại cùng lần nộp không ghi thêm | `ThuPhiTest.US011_ChongGhiTrung`, `GiaoDichNopTienTest` |
 | US-007 | Tra cứu, xuất danh sách hộ, nhân khẩu, tạm trú, tạm vắng | `TraCuuCuDanTest.US007_TraCuuXuatDanhSach`, `TraCuuCuDanTest.QuyenXuat` |
 | US-012 | Ghi đóng góp tự nguyện theo đợt | `DongGopTest.US012_DongGop` |
-| US-013 | Xuất xác nhận giao dịch | `XacNhanWebTest.US013_XuatXacNhan` |
+| US-013 | Xuất xác nhận giao dịch | `HoiQuyThuPhiTest`, `Sprint23ApiTest` |
 | US-014 | Lọc hộ còn thiếu theo kỳ (AC4: hiệu năng NFR-002) | `CongNoThongKeTest.US014_LocHoConThieu`, `HieuNangTest` |
 | US-015 | Thống kê thực thu theo khoản, khoảng thời gian | `CongNoThongKeTest.US015_ThongKeThucThu` |
 | US-018 | Đổi mật khẩu, sửa thông tin cá nhân | `CaNhanTest.US018_DoiMatKhauThongTinCaNhan` |
 
-Mỗi test được đặt tên theo tiêu chí chấp nhận, ví dụ `AC2_tuChoiMaTrung`. Ngoài AC còn có test bổ sung: phân quyền thu phí theo vai trò (`ThuPhiWebTest.PhanQuyen`),
+Mỗi test được đặt tên theo tiêu chí chấp nhận, ví dụ `AC2_tuChoiMaTrung`. Ngoài AC còn có test bổ sung: phân quyền của mọi API theo vai trò (`GoiApiNgauNhienTest`),
 hai lần lưu đến cùng lúc, đơn giá gõ sai định dạng, ngày biến động không được trước biến động gần nhất, dữ liệu demo nạp được.
 
 `HieuNangTest` nạp 500 hộ và 12.000 lần nộp rồi đo 100 lần tìm hộ, lọc hộ còn thiếu, thống kê thực thu, xem khoản phải thu của hộ
@@ -148,6 +162,7 @@ mvn test "-Dspring.datasource.url=jdbc:mysql://localhost:3306/bluemoon_test?crea
 - Chuyển đến và chuyển đi áp dụng ngay, ngày hiệu lực không được sau hôm nay.
   Chuyển đi dừng cả các đợt chưa kết thúc của hộ đó nên vai trò tùy chỉnh cần quyền
   `tam_tru_tam_vang:w` cùng với quyền cập nhật nhân khẩu và biến động.
+- Cách viết thêm nghiệp vụ: xem [CLAUDE.md](CLAUDE.md) và [docs/ham](docs/ham/).
 - GET `/api/ho` mặc định tìm chuỗi con. Dùng `kieu=DUNG_MA` hoặc `kieu=DAU_MA` để tìm theo mã hộ.
 - Lập kỳ dùng JDBC batch tối đa 200 hộ mỗi lô, cùng giao dịch với JPA. Kiểm thử hồi quy trong
   `HoiQuyThuPhiTest` chạy hai API lập kỳ đồng thời và kiểm tra rollback qua nhiều lô.
@@ -156,13 +171,17 @@ mvn test "-Dspring.datasource.url=jdbc:mysql://localhost:3306/bluemoon_test?crea
 
 ```
 src/main/java/vn/edu/hust/bluemoon/
-  cauhinh/   cấu hình bảo mật, đồng hồ hệ thống
-  chung/     kiểm tra dữ liệu, lỗi nghiệp vụ, trang chung
+  api/       REST controller, đổi lỗi thành JSON, kênh cập nhật trực tiếp (SSE)
+  cauhinh/   phần lõi: db/ (DbGateway), baomat/ (JWT, quyền), cache/
+  chung/     tiện ích, ràng buộc nhập liệu
   cudan/     căn hộ, hộ, nhân khẩu, biến động, tạm trú, tạm vắng, tra cứu và xuất danh sách (E1)
   thuphi/    khoản thu, đợt đóng góp, kỳ thu, số phải thu, lần nộp, đóng góp, xác nhận, công nợ, thống kê (E2, E3, E4)
-  taikhoan/  tài khoản, vai trò, quyền, đăng nhập, thông tin cá nhân (E5)
-src/main/resources/templates/   giao diện Thymeleaf
-src/test/java/...               test theo AC
+  taikhoan/  tài khoản, vai trò, quyền, đăng nhập, thông tin cá nhân, nhật ký (E5)
+  tongquan/  số liệu trang chủ
+  khoitao/   dữ liệu demo
+src/main/resources/db/migration/   lược đồ CSDL (Flyway)
+src/test/java/...                  test theo AC
+frontend/                          giao diện React và test Vitest
 ```
 
 ## Quy ước làm việc

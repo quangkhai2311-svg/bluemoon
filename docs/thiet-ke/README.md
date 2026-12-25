@@ -3,10 +3,13 @@
 | Tệp | Nội dung |
 |---|---|
 | [UserStory_ViTriCode.md](UserStory_ViTriCode.md) | Truy vết 18 user story → controller, service, repository, màn hình, test (có số dòng, bấm để mở) |
+| [../kiem-thu/Ma_tran_AC_Test.md](../kiem-thu/Ma_tran_AC_Test.md) | Ma trận 60 tiêu chí chấp nhận → test tự động, sinh từ kết quả chạy test |
 | [CauTruc_UserStory.md](CauTruc_UserStory.md) | 18 sơ đồ cấu trúc mã theo user story (giao diện → controller → service → repository → bảng), dò từ mã nguồn, để rà soát |
 | [CauTruc_Code.md](CauTruc_Code.md) | Sơ đồ cấu trúc toàn bộ mã: mức lớp, luồng một request, từng hàm theo package (đọc/ghi bảng qua DbGateway, cache, RAM, hàm không còn đường gọi), để rà soát |
 | [so-do/](so-do/) | DFD mức 0/1/2, WBS (theo sprint và theo sản phẩm), biểu đồ trạng thái, biểu đồ hoạt động (PNG + SVG + nguồn `.dot`) |
 | [../bao-cao/hinh/](../bao-cao/hinh/) | Các biểu đồ UML đã dùng trong báo cáo (use case, lớp, trình tự, gói, thành phần, triển khai, ERD…) |
+
+> `CauTruc_UserStory.md` và `CauTruc_Code.md` được dò từ mã ngày 22/12/2026, trước khi DbGateway đổi sang câu hỏi (`db.hoi`, `db.lay`), nên chưa khớp với mã hiện tại. Các sơ đồ còn lại đã cập nhật ngày 25/12/2026.
 
 Sinh lại sau khi sửa mã hoặc sơ đồ (cần Graphviz `dot`, chạy từ gốc repo):
 
@@ -26,7 +29,7 @@ python3 docs/thiet-ke/ve_cau_truc_code.py
 | Trình tự | Ghi nộp phí UC-011 | [H5_1](../bao-cao/hinh/H5_1_trinh_tu_uc011.png) |
 | Lớp | Lớp phân tích (thực thể) | [H5_2](../bao-cao/hinh/H5_2_lop_phan_tich.png) |
 | Lớp | Lớp thiết kế nhóm thu phí | [H6_3](../bao-cao/hinh/H6_3_lop_thiet_ke_thu_phi.png) |
-| Trạng thái | KhoanPhaiThu, NhanKhau, TaiKhoan | [TT_trang_thai](so-do/TT_trang_thai.png) |
+| Trạng thái | KhoanPhaiThu, KyThu, LanNop/DongGop, Ho, NhanKhau, TaiKhoan | [TT_trang_thai](so-do/TT_trang_thai.png) |
 | Gói | Các gói Java | [H6_2](../bao-cao/hinh/H6_2_goi.png) |
 | Thành phần | Kiến trúc thành phần | [H6_1](../bao-cao/hinh/H6_1_thanh_phan.png) |
 | Triển khai | Máy Ban quản trị, trình duyệt, CSDL | [H6_7](../bao-cao/hinh/H6_7_trien_khai.png) |
@@ -36,10 +39,10 @@ python3 docs/thiet-ke/ve_cau_truc_code.py
 | Sơ đồ | Tệp |
 |---|---|
 | DFD mức 0 – biểu đồ ngữ cảnh | [DFD_0_ngu_canh](so-do/DFD_0_ngu_canh.png) |
-| DFD mức 1 – 5 tiến trình, 8 kho dữ liệu (12 bảng) | [DFD_1_tong_the](so-do/DFD_1_tong_the.png) |
+| DFD mức 1 – 5 tiến trình, 8 kho dữ liệu (15 bảng nghiệp vụ) | [DFD_1_tong_the](so-do/DFD_1_tong_the.png) |
 | DFD mức 2 – phân rã 3.0 Ghi nhận thu tiền | [DFD_2_ghi_nhan_thu_tien](so-do/DFD_2_ghi_nhan_thu_tien.png) |
 | ERD khái niệm | [H5_3](../bao-cao/hinh/H5_3_erd_khai_niem.png) |
-| Lược đồ CSDL (12 bảng) | [H6_4](../bao-cao/hinh/H6_4_luoc_do_csdl.png) |
+| Lược đồ CSDL (16 bảng, Flyway V1 … V15) | [H6_4](../bao-cao/hinh/H6_4_luoc_do_csdl.png) |
 
 ## 3. Quản lý dự án và giao diện
 

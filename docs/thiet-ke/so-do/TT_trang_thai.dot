@@ -1,7 +1,7 @@
-digraph G { fontname="Arial"; fontsize=11; bgcolor="white"; pad=0.25; labelloc=t; fontsize=14; fontcolor="#1F3A5F"; label="Biểu đồ trạng thái (UML) – Khoản phải thu, Nhân khẩu, Tài khoản\n ";
+digraph G { fontname="Arial"; fontsize=11; bgcolor="white"; pad=0.25; labelloc=t; fontsize=14; fontcolor="#1F3A5F"; label="Biểu đồ trạng thái (UML) – Khoản phải thu, Kỳ thu, Phiếu thu, Hộ, Nhân khẩu, Tài khoản\n ";
 rankdir=LR; nodesep=0.45; ranksep=0.7; compound=true; node [fontname="Arial", fontsize=10, color="#1F3A5F", penwidth=1.2]; edge [fontname="Arial", fontsize=8.5, color="#1F3A5F", fontcolor="#333333", arrowsize=0.7];
 node [shape=box, style="rounded,filled", fillcolor="#F4F8FB", margin="0.15,0.08"];
-subgraph cluster_kpt { label="KhoanPhaiThu (thuphi/KhoanPhaiThu.java)"; style="rounded,dashed"; color="#6B7280"; fontcolor="#1F3A5F"; fontsize=11;
+subgraph cluster_kpt { label="KhoanPhaiThu (thuphi/entity/KhoanPhaiThu.java)"; style="rounded,dashed"; color="#6B7280"; fontcolor="#1F3A5F"; fontsize=11;
   s0 [shape=circle, label="", width=0.2, style=filled, fillcolor="#1F3A5F"];
   clap [label="Chưa lập được\n(soPhaiThu = null, có lý do)"];
   thieu [label="Đã lập – còn thiếu\n0 ≤ soDaThu < soPhaiThu"];
@@ -11,9 +11,26 @@ subgraph cluster_kpt { label="KhoanPhaiThu (thuphi/KhoanPhaiThu.java)"; style="r
   clap -> thieu [label="lập lại kỳ\n[đã bổ sung diện tích]"];
   thieu -> thieu [label="ghi nộp [số tiền < còn thiếu]"];
   thieu -> du [label="ghi nộp\n[số tiền = còn thiếu]"];
+  du -> thieu [label="hủy phiếu [kỳ chưa chốt]"];
+  thieu -> du [label="điều chỉnh giảm, miễn\n[số mới = đã thu]"];
   du -> du [label="ghi nộp / từ chối\n\"đã nộp đủ\"", color="#B91C1C", fontcolor="#B91C1C"];
 }
-subgraph cluster_nk { label="NhanKhau (cudan/NhanKhau.java)"; style="rounded,dashed"; color="#6B7280"; fontcolor="#1F3A5F"; fontsize=11;
+subgraph cluster_ky { label="KyThu (thuphi/entity/KyThu.java)"; style="rounded,dashed"; color="#6B7280"; fontcolor="#1F3A5F"; fontsize=11;
+  k0 [shape=circle, label="", width=0.2, style=filled, fillcolor="#1F3A5F"];
+  kmo [label="Đang mở\n(thu, sửa, hủy phiếu được)"]; kchot [label="Đã chốt sổ\n(không đổi được phiếu nào)"]; k1 [shape=doublecircle, label="", width=0.14, style=filled, fillcolor="#1F3A5F"];
+  k0 -> kmo [label="lập kỳ"]; kmo -> kchot [label="chốt sổ"]; kchot -> kmo [label="mở chốt\n[Quản trị viên]"]; kmo -> k1 [label="hủy kỳ lập nhầm\n[chưa có phiếu thu]"];
+}
+subgraph cluster_ph { label="LanNop, DongGop (thuphi/entity)"; style="rounded,dashed"; color="#6B7280"; fontcolor="#1F3A5F"; fontsize=11;
+  l0 [shape=circle, label="", width=0.2, style=filled, fillcolor="#1F3A5F"];
+  hl [label="Hợp lệ"]; dh [label="Đã hủy\n(giữ lại phiếu, có lý do)"];
+  l0 -> hl [label="ghi nộp, đóng góp"]; hl -> hl [label="in phiếu / bản sao", style=dashed]; hl -> dh [label="hủy, hoặc điều chỉnh\n(sinh phiếu mới thay thế)"];
+}
+subgraph cluster_ho { label="Ho (cudan/entity/Ho.java)"; style="rounded,dashed"; color="#6B7280"; fontcolor="#1F3A5F"; fontsize=11;
+  h0 [shape=circle, label="", width=0.2, style=filled, fillcolor="#1F3A5F"];
+  hmo [label="Đang ở"]; hd2 [label="Đã đóng\n(chỉ xem lại lịch sử)"];
+  h0 -> hmo [label="thêm hộ / tách hộ"]; hmo -> hd2 [label="đóng hộ, nhập vào hộ khác\n[không còn nợ]"];
+}
+subgraph cluster_nk { label="NhanKhau (cudan/entity/NhanKhau.java)"; style="rounded,dashed"; color="#6B7280"; fontcolor="#1F3A5F"; fontsize=11;
   n0 [shape=circle, label="", width=0.2, style=filled, fillcolor="#1F3A5F"];
   o [label="Đang ở"]; di [label="Đã chuyển đi"];
   n0 -> o [label="thêm nhân khẩu /\nchuyển đến"];
@@ -21,7 +38,7 @@ subgraph cluster_nk { label="NhanKhau (cudan/NhanKhau.java)"; style="rounded,das
   di -> o [label="chuyển đến lại\n(cùng mã nhân khẩu)"];
   o -> o [label="tạm trú / tạm vắng\n(trạng thái phụ theo ngày)", style=dashed];
 }
-subgraph cluster_tk { label="TaiKhoan (taikhoan/TaiKhoan.java)"; style="rounded,dashed"; color="#6B7280"; fontcolor="#1F3A5F"; fontsize=11;
+subgraph cluster_tk { label="TaiKhoan (taikhoan/entity/TaiKhoan.java)"; style="rounded,dashed"; color="#6B7280"; fontcolor="#1F3A5F"; fontsize=11;
   t0 [shape=circle, label="", width=0.2, style=filled, fillcolor="#1F3A5F"];
   hd [label="Hoạt động"]; kh [label="Bị khóa\n(không đăng nhập được)"];
   t0 -> hd [label="quản trị viên đăng ký"];

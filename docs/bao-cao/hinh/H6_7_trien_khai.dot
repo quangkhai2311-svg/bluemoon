@@ -7,7 +7,7 @@ subgraph cluster_may { label="«device» Máy chủ BQT – Docker Compose (dock
   my [label="«container» mysql:8.4\nCSDL bluemoon (Flyway)", shape=cylinder];
   rd [label="«container» redis:7\ncache + Pub/Sub SSE", shape=cylinder]; }
 subgraph cluster_dev { label="Chạy thử trên một máy (không Docker)"; style="rounded,dashed"; color="#6B7280"; fontcolor="#1F3A5F";
-  jar [label="«artifact» bluemoon.jar\nH2 ./data/bluemoon.mv.db", shape=box, style="rounded,filled", fillcolor="#F4F8FB"];
+  jar [label="«artifact» bluemoon.jar\n(đóng gói -Pstandalone: kèm giao diện)\nH2 ./data/bluemoon.mv.db", shape=box, style="rounded,filled", fillcolor="#F4F8FB"];
   vite [label="«artifact» npm run dev\n(Vite :5173, proxy /api)", shape=note]; }
 br -> ng [label="HTTP :80"]; ng -> app [label="HTTP :8080"]; app -> my [label="JDBC :3306"]; app -> rd [label=":6379"];
 vite -> jar [label="/api → :8080", style=dashed];

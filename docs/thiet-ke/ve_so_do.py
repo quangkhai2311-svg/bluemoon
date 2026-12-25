@@ -68,8 +68,8 @@ p3 [label={proc("3.0", "Ghi nhận thu tiền")}]; p4 [label={proc("4.0", "Theo 
 p5 [label={proc("5.0", "Xác thực và<br/>quản lý tài khoản")}];
 node [{STORE}];
 d1 [label="{{D1|can_ho}}"]; d2 [label="{{D2|ho}}"]; d3 [label="{{D3|nhan_khau, bien_dong,\\ntam_tru_tam_vang}}"];
-d4 [label="{{D4|khoan_thu, dot_dong_gop}}"]; d5 [label="{{D5|ky_thu, khoan_phai_thu}}"];
-d6 [label="{{D6|lan_nop}}"]; d7 [label="{{D7|dong_gop}}"]; d8 [label="{{D8|tai_khoan}}"];
+d4 [label="{{D4|khoan_thu, don_gia_khoan_thu,\\ndot_dong_gop}}"]; d5 [label="{{D5|ky_thu, khoan_phai_thu}}"];
+d6 [label="{{D6|lan_nop}}"]; d7 [label="{{D7|dong_gop}}"]; d8 [label="{{D8|tai_khoan, vai_tro,\\nnhat_ky_kiem_toan}}"];
 {{rank=same; cd; tp; tq; qt;}}
 {{rank=same; p1; p2; p3; p5;}}
 {{rank=same; d1; d2; d3; d4; d5; d6; d7; d8;}}
@@ -149,7 +149,7 @@ WBS = [
                              "1.5 Quy ước Git, PR, CI"]),
     ("2", "Phân tích yêu cầu", ["2.1 Thu thập 20 yêu cầu thô", "2.2 5 epic, 10 feature", "2.3 18 user story, 60 AC",
                                 "2.4 Use case, đặc tả UC-011", "2.5 Yêu cầu phi chức năng"]),
-    ("3", "Thiết kế", ["3.1 Kiến trúc, biểu đồ gói", "3.2 Lớp, trình tự", "3.3 CSDL 12 bảng",
+    ("3", "Thiết kế", ["3.1 Kiến trúc, biểu đồ gói", "3.2 Lớp, trình tự", "3.3 CSDL 16 bảng",
                        "3.4 Giao diện, chuyển màn hình", "3.5 Triển khai"]),
     ("4", "Xây dựng (58 SP)", ["4.1 E1 Cư dân: US-001…007 (21 SP)", "4.2 E2 Khoản thu, kỳ thu: US-008, 009 (8 SP)",
                                "4.3 E3 Thu phí: US-010…013 (12 SP)", "4.4 E4 Công nợ, thống kê: US-014, 015 (8 SP)",
@@ -221,10 +221,10 @@ ve_wbs("WBS_theo_sprint", "WBS – Cấu trúc phân rã công việc theo sprin
 
 # ---------------------------------------------------------------- Biểu đồ trạng thái
 ST = f'shape=box, style="rounded,filled", fillcolor="{PALE}", margin="0.15,0.08"'
-dot("TT_trang_thai", f'''digraph G {{ {G} {TT} label="Biểu đồ trạng thái (UML) – Khoản phải thu, Nhân khẩu, Tài khoản\\n ";
+dot("TT_trang_thai", f'''digraph G {{ {G} {TT} label="Biểu đồ trạng thái (UML) – Khoản phải thu, Kỳ thu, Phiếu thu, Hộ, Nhân khẩu, Tài khoản\\n ";
 rankdir=LR; nodesep=0.45; ranksep=0.7; compound=true; {N} {E}
 node [{ST}];
-subgraph cluster_kpt {{ label="KhoanPhaiThu (thuphi/KhoanPhaiThu.java)"; style="rounded,dashed"; color="{GREY}"; fontcolor="{NAVY}"; fontsize=11;
+subgraph cluster_kpt {{ label="KhoanPhaiThu (thuphi/entity/KhoanPhaiThu.java)"; style="rounded,dashed"; color="{GREY}"; fontcolor="{NAVY}"; fontsize=11;
   s0 [shape=circle, label="", width=0.2, style=filled, fillcolor="{NAVY}"];
   clap [label="Chưa lập được\\n(soPhaiThu = null, có lý do)"];
   thieu [label="Đã lập – còn thiếu\\n0 ≤ soDaThu < soPhaiThu"];
@@ -234,9 +234,26 @@ subgraph cluster_kpt {{ label="KhoanPhaiThu (thuphi/KhoanPhaiThu.java)"; style="
   clap -> thieu [label="lập lại kỳ\\n[đã bổ sung diện tích]"];
   thieu -> thieu [label="ghi nộp [số tiền < còn thiếu]"];
   thieu -> du [label="ghi nộp\\n[số tiền = còn thiếu]"];
+  du -> thieu [label="hủy phiếu [kỳ chưa chốt]"];
+  thieu -> du [label="điều chỉnh giảm, miễn\\n[số mới = đã thu]"];
   du -> du [label="ghi nộp / từ chối\\n\\"đã nộp đủ\\"", color="{RED}", fontcolor="{RED}"];
 }}
-subgraph cluster_nk {{ label="NhanKhau (cudan/NhanKhau.java)"; style="rounded,dashed"; color="{GREY}"; fontcolor="{NAVY}"; fontsize=11;
+subgraph cluster_ky {{ label="KyThu (thuphi/entity/KyThu.java)"; style="rounded,dashed"; color="{GREY}"; fontcolor="{NAVY}"; fontsize=11;
+  k0 [shape=circle, label="", width=0.2, style=filled, fillcolor="{NAVY}"];
+  kmo [label="Đang mở\\n(thu, sửa, hủy phiếu được)"]; kchot [label="Đã chốt sổ\\n(không đổi được phiếu nào)"]; k1 [shape=doublecircle, label="", width=0.14, style=filled, fillcolor="{NAVY}"];
+  k0 -> kmo [label="lập kỳ"]; kmo -> kchot [label="chốt sổ"]; kchot -> kmo [label="mở chốt\\n[Quản trị viên]"]; kmo -> k1 [label="hủy kỳ lập nhầm\\n[chưa có phiếu thu]"];
+}}
+subgraph cluster_ph {{ label="LanNop, DongGop (thuphi/entity)"; style="rounded,dashed"; color="{GREY}"; fontcolor="{NAVY}"; fontsize=11;
+  l0 [shape=circle, label="", width=0.2, style=filled, fillcolor="{NAVY}"];
+  hl [label="Hợp lệ"]; dh [label="Đã hủy\\n(giữ lại phiếu, có lý do)"];
+  l0 -> hl [label="ghi nộp, đóng góp"]; hl -> hl [label="in phiếu / bản sao", style=dashed]; hl -> dh [label="hủy, hoặc điều chỉnh\\n(sinh phiếu mới thay thế)"];
+}}
+subgraph cluster_ho {{ label="Ho (cudan/entity/Ho.java)"; style="rounded,dashed"; color="{GREY}"; fontcolor="{NAVY}"; fontsize=11;
+  h0 [shape=circle, label="", width=0.2, style=filled, fillcolor="{NAVY}"];
+  hmo [label="Đang ở"]; hd2 [label="Đã đóng\\n(chỉ xem lại lịch sử)"];
+  h0 -> hmo [label="thêm hộ / tách hộ"]; hmo -> hd2 [label="đóng hộ, nhập vào hộ khác\\n[không còn nợ]"];
+}}
+subgraph cluster_nk {{ label="NhanKhau (cudan/entity/NhanKhau.java)"; style="rounded,dashed"; color="{GREY}"; fontcolor="{NAVY}"; fontsize=11;
   n0 [shape=circle, label="", width=0.2, style=filled, fillcolor="{NAVY}"];
   o [label="Đang ở"]; di [label="Đã chuyển đi"];
   n0 -> o [label="thêm nhân khẩu /\\nchuyển đến"];
@@ -244,7 +261,7 @@ subgraph cluster_nk {{ label="NhanKhau (cudan/NhanKhau.java)"; style="rounded,da
   di -> o [label="chuyển đến lại\\n(cùng mã nhân khẩu)"];
   o -> o [label="tạm trú / tạm vắng\\n(trạng thái phụ theo ngày)", style=dashed];
 }}
-subgraph cluster_tk {{ label="TaiKhoan (taikhoan/TaiKhoan.java)"; style="rounded,dashed"; color="{GREY}"; fontcolor="{NAVY}"; fontsize=11;
+subgraph cluster_tk {{ label="TaiKhoan (taikhoan/entity/TaiKhoan.java)"; style="rounded,dashed"; color="{GREY}"; fontcolor="{NAVY}"; fontsize=11;
   t0 [shape=circle, label="", width=0.2, style=filled, fillcolor="{NAVY}"];
   hd [label="Hoạt động"]; kh [label="Bị khóa\\n(không đăng nhập được)"];
   t0 -> hd [label="quản trị viên đăng ký"];
@@ -257,7 +274,7 @@ subgraph cluster_tk {{ label="TaiKhoan (taikhoan/TaiKhoan.java)"; style="rounded
 # ---------------------------------------------------------------- Biểu đồ hoạt động ghi nộp
 ACT = f'shape=box, style="rounded,filled", fillcolor="{PALE}", margin="0.15,0.06"'
 DEC = f'shape=diamond, style="filled", fillcolor="{LIGHT}", fontsize=9, margin="0.02,0.02"'
-dot("HD_ghi_nop_phi", f'''digraph G {{ {G} {TT} label="Biểu đồ hoạt động (UML) – UC-011 Ghi nhận nộp phí\\n(NopTienController → NopTienService.ghi)\\n ";
+dot("HD_ghi_nop_phi", f'''digraph G {{ {G} {TT} label="Biểu đồ hoạt động (UML) – UC-011 Ghi nhận nộp phí\\n(NopTienDongGopApiController → NopTienService.ghi)\\n ";
 rankdir=TB; newrank=true; nodesep=0.35; ranksep=0.3; {N} {E}
 node [{ACT}];
 subgraph cluster_tq {{ label="Thủ quỹ"; style="rounded"; color="{GREY}"; fontcolor="{NAVY}"; fontsize=12;
@@ -266,12 +283,12 @@ subgraph cluster_tq {{ label="Thủ quỹ"; style="rounded"; color="{GREY}"; fon
   a3 [label="Nhập số tiền, người nộp,\\nghi chú; bấm Lưu"];
   a9 [label="Xem phiếu NT-…"];
   dx [{DEC}, label="In xác\\nnhận?"];
-  a10 [label="Xuất giấy xác nhận\\n(XacNhanController)"];
+  a10 [label="Xuất giấy xác nhận\\n(ChungTuService)"];
   en [shape=doublecircle, label="", width=0.16, style=filled, fillcolor="{NAVY}"];
 }}
 subgraph cluster_ht {{ label="Hệ thống"; style="rounded,filled"; fillcolor="#FAFAFA"; color="{GREY}"; fontcolor="{NAVY}"; fontsize=12;
   a2 [label="Sinh mã phiên UUID,\\nđiền sẵn số còn thiếu"];
-  a4 [label="Khóa dòng khoản phải thu\\n(khoaDeGhi)"];
+  a4 [label="Khóa dòng khoản phải thu\\n(db.layDeSua)"];
   d1 [{DEC}, label="Mã phiên\\nđã có?"];
   a5 [label="Báo \\"đã được lưu trước đó\\",\\nhiện lại phiếu cũ", fillcolor="#FDF3E1", color="{ACC}"];
   d2 [{DEC}, label="Số tiền > 0\\nvà ≤ còn thiếu?"];

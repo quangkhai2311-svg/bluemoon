@@ -127,7 +127,7 @@ public class KyThuService {
         long soHoLapDuoc = 0, soHoThieuDienTich = 0;
         BigDecimal tong = BigDecimal.ZERO;
         for (SoHoTheoDienTich nhom : db.hoi(new SoHoTheoTungDienTich())) {
-            BigDecimal tien = soTien(k.getCachTinh(), donGia, nhom.dienTich());
+            BigDecimal tien = k.getCachTinh().soPhaiThu(donGia, nhom.dienTich());
             if (tien == null) {
                 soHoThieuDienTich += nhom.soHo();
             } else {
@@ -160,7 +160,7 @@ public class KyThuService {
                 KhoanTrongKy cu = daCo.get(ho.id());
                 if (cu != null && cu.daLap()) continue;
                 if (ky.isDaChot() && cu == null) continue;
-                BigDecimal tien = ky.isDaChot() ? null : soTien(ky.getCachTinh(), ky.getDonGia(), ho.dienTich());
+                BigDecimal tien = ky.isDaChot() ? null : ky.getCachTinh().soPhaiThu(ky.getDonGia(), ho.dienTich());
                 if (tien == null) {
                     soHoThieuDienTich++;
                     if (canThieuDienTich.size() < 20) canThieuDienTich.add(ho.maCanHo());
@@ -281,8 +281,8 @@ public class KyThuService {
                     giuNguyen++;
                     continue;
                 }
-                BigDecimal dienTich = cachTinh == CachTinh.THEO_HO ? null : ho.dienTich();
-                KetQuaTinh ketQuaTinh = KhoanPhaiThu.tinhChoHo(kyId, ho.id(), ho.maCanHo(), dienTich, soTien(cachTinh, donGia, dienTich));
+                BigDecimal dienTich = cachTinh.dienTichApDung(ho.dienTich());
+                KetQuaTinh ketQuaTinh = KhoanPhaiThu.tinhChoHo(kyId, ho.id(), ho.maCanHo(), dienTich, cachTinh.soPhaiThu(donGia, dienTich));
                 if (ketQuaTinh.daLap()) lapMoi++;
                 else chuaLapDuoc++;
                 if (daCo == null) moi.add(ketQuaTinh);
@@ -298,11 +298,5 @@ public class KyThuService {
 
         KyThu kyKetQua = db.tim(KyThu.class, kyId);
         return new KetQuaLapKy(kyKetQua, kyMoi, lapMoi, chuaLapDuoc, giuNguyen);
-    }
-
-    /** Null khi tính theo diện tích mà căn hộ chưa có diện tích. */
-    private static BigDecimal soTien(CachTinh cachTinh, BigDecimal donGia, BigDecimal dienTich) {
-        if (cachTinh == CachTinh.THEO_HO) return SoTien.lamTron(donGia);
-        return dienTich == null || dienTich.signum() <= 0 ? null : SoTien.lamTron(dienTich.multiply(donGia));
     }
 }

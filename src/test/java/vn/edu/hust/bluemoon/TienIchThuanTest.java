@@ -11,6 +11,7 @@ import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.NullAndEmptySource;
 import org.junit.jupiter.params.provider.ValueSource;
 import vn.edu.hust.bluemoon.cauhinh.baomat.QuyenChuoi;
+import vn.edu.hust.bluemoon.thuphi.entity.CachTinh;
 import vn.edu.hust.bluemoon.chung.Chuoi;
 import vn.edu.hust.bluemoon.chung.NgayThang;
 import vn.edu.hust.bluemoon.chung.NghiepVuException;
@@ -165,5 +166,36 @@ class TienIchThuanTest {
         BigDecimal tong = new BigDecimal("10000000000000000001");
         assertThat(SoTien.bangChuTong(tong)).isEqualTo("Mười tỷ tỷ không trăm linh một đồng");
         assertThatThrownBy(() -> SoTien.bangChuTrenPhieu(tong)).isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    void moiCachTinhMangDungCongThucCuaNo() {
+        BigDecimal gia = new BigDecimal("7000");
+        assertThat(CachTinh.THEO_DIEN_TICH.soPhaiThu(gia, new BigDecimal("75.5"))).isEqualByComparingTo("528500");
+        assertThat(CachTinh.THEO_DIEN_TICH.soPhaiThu(new BigDecimal("3"), new BigDecimal("0.5"))).as("1,5 đ làm tròn lên").isEqualByComparingTo("2");
+        for (String thieu : new String[] {null, "0", "-1"}) {
+            BigDecimal dienTich = thieu == null ? null : new BigDecimal(thieu);
+            assertThat(CachTinh.THEO_DIEN_TICH.soPhaiThu(gia, dienTich)).as("diện tích " + thieu + " thì chưa tính được, không phải 0 đ").isNull();
+            assertThat(CachTinh.THEO_HO.soPhaiThu(gia, dienTich)).as("theo hộ không cần diện tích").isEqualByComparingTo(gia);
+        }
+        assertThat(CachTinh.THEO_HO.dienTichApDung(BigDecimal.TEN)).isNull();
+        assertThat(CachTinh.THEO_DIEN_TICH.dienTichApDung(BigDecimal.TEN)).isEqualTo(BigDecimal.TEN);
+    }
+
+    /** Đối chiếu với phép tính bằng số nguyên, viết riêng, trên số ngẫu nhiên. */
+    @Test
+    void soPhaiThuKhopPhepTinhSoNguyenTrenDuLieuNgauNhien() {
+        var r = new java.util.Random(20261226);
+        for (int i = 0; i < 20_000; i++) {
+            long gia = r.nextLong(1, 1_000_000), phanTram = r.nextLong(1, 100_000); // diện tích có hai chữ số lẻ
+            BigDecimal dienTich = BigDecimal.valueOf(phanTram, 2);
+            long mongDoi = (gia * phanTram + 50) / 100;
+            for (CachTinh c : CachTinh.values()) {
+                BigDecimal tien = c.soPhaiThu(BigDecimal.valueOf(gia), dienTich);
+                assertThat(tien.scale()).as("tiền là số nguyên đồng").isZero();
+                assertThat(tien.longValueExact()).as("%s, %d đ, %s m²", c, gia, dienTich)
+                        .isEqualTo(c == CachTinh.THEO_HO ? gia : mongDoi);
+            }
+        }
     }
 }

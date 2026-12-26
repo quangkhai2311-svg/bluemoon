@@ -45,8 +45,8 @@ don(ws, 3)
 ws.cell(1, 7, "Màn hình UI .jsx (tạo mới)")
 ws.cell(1, 10, "Báo cáo kiểm thử")
 MOT = [KHAI, "quangkhai2311-svg (tên commit: tqk)", RIENG.get("email") or "[Email]", "Thành viên duy nhất: PO, Scrum Master, BA, Dev backend, Dev giao diện, Tester",
-       42, 77, 14, 16, 104, 1,
-       "Làm toàn bộ dự án: 20 yêu cầu thô, 18 user story, 60 AC; 258 tệp Java, 14 trang React; 601 test máy chủ, 192 test giao diện; "
+       43, 77, 14, 16, 104, 1,
+       "Làm toàn bộ dự án: 20 yêu cầu thô, 18 user story, 60 AC; 259 tệp Java, 14 trang React; 603 test máy chủ, 192 test giao diện; "
        "Docker, CI, tài liệu. Phần có AI hỗ trợ khai ở Phụ lục A của báo cáo (AI-001 … AI-016)"]
 for c, x in enumerate(MOT, start=1):
     ws.cell(2, c, x)
@@ -80,8 +80,8 @@ PR = [
      "eb774d7, a96aec8, 2292610, 827f8f3, 39c251c", "BUG-030, BUG-036 … BUG-043"),
     ("Không qua PR", "2026-12-26", "efa8a27", "Tách các lớp dài, đặt lại tên cho rõ nghĩa, tách luật theo từng service, bỏ code lặp; giữ nguyên hành vi", 6,
      "8565cf7, 82f3f29, c63ad6c, f6e2023, a312a0b, efa8a27", "Quy tắc thiết kế; rà soát mã"),
-    ("Không qua PR", "2026-12-26", "–", "Làm lại giao diện, trang Vai trò, phân trang 20 dòng; test hiệu năng chạy riêng trên CI; nối từng lỗi với test; gõ mã để chọn căn hộ; video demo mới", 4,
-     "0a3b982, c7d6432, 10e7e8d và commit cuối trên main", "BUG-044 … BUG-046; US-017; NFR-002"),
+    ("Không qua PR", "2026-12-26", "–", "Làm lại giao diện, trang Vai trò, phân trang 20 dòng; test hiệu năng chạy riêng trên CI; nối từng lỗi với test; gõ mã để chọn căn hộ; video demo mới; công thức tính phí theo mẫu Strategy", 5,
+     "0a3b982, c7d6432, 10e7e8d, 0125ef0 và commit cuối trên main", "BUG-044 … BUG-046; US-017; NFR-002"),
 ]
 don(ws, len(PR) + 1)
 for i, d in enumerate(PR, start=2):
@@ -115,10 +115,10 @@ D = {
     "Component Diagram": (1, 1, "Kèm biểu đồ gói Hình 6.2", "docs/bao-cao/hinh/H6_1_thanh_phan.png, H6_2_goi.png"),
     "Deployment Diagram": (1, 1, "Docker Compose: nginx, 2 máy chủ ứng dụng, MySQL, Redis", "docs/bao-cao/hinh/H6_7_trien_khai.png"),
     "Database ERD": (2, 2, "ERD khái niệm; lược đồ vật lý 16 bảng, đọc từ CSDL sau khi chạy Flyway V1 … V15", "docs/bao-cao/hinh/H5_3_erd_khai_niem.png, H6_4_luoc_do_csdl.png"),
-    "Test": (None, None, "H2: 601 test máy chủ (590 đạt, 11 bỏ qua, 0 hỏng) và 192 test giao diện đạt. MySQL 8.4 + Redis 7: 602 test, 601 đạt, 1 bỏ qua, 0 hỏng. Nên xem trước: hiệu năng NFR-002, 100/100 lần dưới 2 giây",
+    "Test": (None, None, "H2: 603 test máy chủ (592 đạt, 11 bỏ qua, 0 hỏng) và 192 test giao diện đạt. MySQL 8.4 + Redis 7: 604 test, 603 đạt, 1 bỏ qua, 0 hỏng. Nên xem trước: hiệu năng NFR-002, 100/100 lần dưới 2 giây",
              "docs/kiem-thu/Test_tieu_bieu.md; src/test/java; frontend/src/__tests__"),
     "Test plan": (1, 1, "Phạm vi, mức kiểm thử, môi trường, tiêu chí bắt đầu và kết thúc", BC + " (mục 8.1, Bảng 8.1)"),
-    "Functional test case": (473, 471, "Đơn vị 163, chức năng 188, API 122. 2 test bỏ qua trên H2 vì cần MySQL hoặc chỉ chạy khi yêu cầu", "src/test/java; docs/kiem-thu/Ma_tran_AC_Test.xlsx"),
+    "Functional test case": (475, 473, "Đơn vị 165, chức năng 188, API 122. 2 test bỏ qua trên H2 vì cần MySQL hoặc chỉ chạy khi yêu cầu", "src/test/java; docs/kiem-thu/Ma_tran_AC_Test.xlsx"),
     "UI test case": (192, 192, "Vitest, Testing Library; 19 tệp", "frontend/src/__tests__"),
     "Integration test case": (128, 119, "Đồng thời, giao dịch, cache, nâng cấp CSDL, hiệu năng. 9 test bỏ qua trên H2 vì cần Redis thật, cần MySQL hoặc chỉ chạy khi yêu cầu", "src/test/java"),
     "Test scenario": (5, 5, "KB-01 … KB-05 đã viết, đã thử trên trình duyệt hoặc bằng test. UAT lần 2 chạy bằng script ngày 25/12: 20/20 bước đạt", BC + " (Bảng 8.4); docs/kiem-thu/UAT_lan_2_ket_qua.txt"),
@@ -134,8 +134,8 @@ D = {
     "MVC Architecture": (1, 1, "REST controller → service → DbGateway → repository; giao diện React tách riêng. KienTrucTest canh không gọi vượt tầng",
                          "docs/bao-cao/hinh/H6_1_thanh_phan.png; src/test/java/vn/edu/hust/bluemoon/KienTrucTest.java"),
     "Repository": (15, 15, "14 interface Spring Data JPA và 1 lớp ghi theo lô; mỗi hàm trả lời một câu hỏi (@TraLoi)", "src/main/java/vn/edu/hust/bluemoon/*/repo"),
-    "Strategy": (1, 0, "Chưa áp dụng: chỉ có hai cách tính (theo diện tích, theo hộ) nên đang rẽ nhánh trong KyThuService. Dự kiến ở v2.0",
-                 "src/main/java/vn/edu/hust/bluemoon/thuphi/entity/CachTinh.java"),
+    "Strategy": (1, 1, "Mỗi cách tính (theo diện tích, theo hộ) mang một CongThuc riêng; KyThuService lập kỳ và xem trước không rẽ nhánh theo cách tính. Làm ngày 26/12, sau khi viết báo cáo",
+                 "src/main/java/vn/edu/hust/bluemoon/thuphi/entity/CongThuc.java; CachTinh.java; TienIchThuanTest.java"),
     "Observer": (1, 1, "Sau khi commit, BaoDaLuu phát sự kiện DaLuu; LiveService (@EventListener) đẩy SSE để màn hình khác tải lại",
                  "cauhinh/db/BaoDaLuu.java; api/live/LiveService.java"),
     "Increment cuối": (1, 1, "Bản 0.3.0-sprint3 trên nhánh main, đủ 18 user story. Chưa gắn tag v0.3.0", REPO),

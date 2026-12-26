@@ -22,7 +22,7 @@ public final class XuatExcel {
 
     @FunctionalInterface
     public interface DongWriter {
-        void ghi(List<Object> dong) throws IOException;
+        void ghi(List<Object> giaTriCacO) throws IOException;
     }
 
     @FunctionalInterface
@@ -77,7 +77,7 @@ public final class XuatExcel {
             w.write("<worksheet xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><sheetData>");
             ghiDongXml(w, 1, tieuDe, true);
             int[] soDong = {2};
-            nguonDong.cungCap(dong -> ghiDongXml(w, soDong[0]++, dong, false));
+            nguonDong.cungCap(giaTriCacO -> ghiDongXml(w, soDong[0]++, giaTriCacO, false));
             w.write("</sheetData></worksheet>");
             w.flush();
             zip.closeEntry();
@@ -138,8 +138,8 @@ public final class XuatExcel {
         while (t.startsWith("'")) t = t.substring(1).trim();
         while (t.endsWith("'")) t = t.substring(0, t.length() - 1).trim();
         if (t.length() > 31) {
-            int cat = Character.isHighSurrogate(t.charAt(30)) ? 30 : 31;
-            t = t.substring(0, cat).trim();
+            int viTriCat = Character.isHighSurrogate(t.charAt(30)) ? 30 : 31;
+            t = t.substring(0, viTriCat).trim();
             while (t.endsWith("'")) t = t.substring(0, t.length() - 1).trim();
         }
         if (t.isEmpty() || "history".equalsIgnoreCase(t)) return "Sheet1";

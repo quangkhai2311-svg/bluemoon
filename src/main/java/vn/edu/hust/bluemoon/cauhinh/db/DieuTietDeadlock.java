@@ -60,7 +60,7 @@ public class DieuTietDeadlock {
     static final Luot KHONG_XEP_HANG = () -> { };
 
     private static final class Bang {
-        final Deque<Instant> moc = new ArrayDeque<>();
+        final Deque<Instant> cacLanDeadlock = new ArrayDeque<>();
         final HangDoiUuTien hang = new HangDoiUuTien();
         boolean xepHang;
     }
@@ -152,8 +152,8 @@ public class DieuTietDeadlock {
         for (String ten : dsBang) {
             Bang b = theoBang.computeIfAbsent(ten, k -> new Bang());
             synchronized (b) {
-                if (b.moc.size() == SO_MOC_TOI_DA) b.moc.removeFirst();
-                b.moc.addLast(clock.instant());
+                if (b.cacLanDeadlock.size() == SO_MOC_TOI_DA) b.cacLanDeadlock.removeFirst();
+                b.cacLanDeadlock.addLast(clock.instant());
             }
         }
     }
@@ -182,13 +182,13 @@ public class DieuTietDeadlock {
     }
 
     private double tinhDiem(Bang b) {
-        Instant nay = clock.instant();
-        Instant cuNhat = nay.minus(Duration.ofHours(CUA_SO.getLast().gio()));
-        while (!b.moc.isEmpty() && !b.moc.getFirst().isAfter(cuNhat)) b.moc.removeFirst();
+        Instant bayGio = clock.instant();
+        Instant cuNhat = bayGio.minus(Duration.ofHours(CUA_SO.getLast().gio()));
+        while (!b.cacLanDeadlock.isEmpty() && !b.cacLanDeadlock.getFirst().isAfter(cuNhat)) b.cacLanDeadlock.removeFirst();
         double diem = 0;
         for (CuaSo c : CUA_SO) {
-            Instant tu = nay.minus(Duration.ofHours(c.gio()));
-            diem += c.trongSo() * b.moc.stream().filter(m -> m.isAfter(tu)).count() / c.gio();
+            Instant tu = bayGio.minus(Duration.ofHours(c.gio()));
+            diem += c.trongSo() * b.cacLanDeadlock.stream().filter(m -> m.isAfter(tu)).count() / c.gio();
         }
         return diem;
     }
@@ -201,24 +201,24 @@ public class DieuTietDeadlock {
      * @param tuLuc  {@link System#nanoTime()} lúc thao tác bắt đầu, trước mọi lần chạy lại, để người bị rollback không mất điểm chờ
      */
     public Luot xepHang(Collection<String> dsBang, int uuTien, long tuLuc) {
-        List<String> nong = dsBang.stream().filter(this::dangXepHang).sorted().toList();
-        if (nong.isEmpty() || theoBang.values().stream().anyMatch(b -> b.hang.luongNayDangGiu())) return KHONG_XEP_HANG;
-        return vaoHang(nong, uuTien, tuLuc, ten -> theoBang.get(ten).hang);
+        List<String> bangTranhChap = dsBang.stream().filter(this::dangXepHang).sorted().toList();
+        if (bangTranhChap.isEmpty() || theoBang.values().stream().anyMatch(b -> b.hang.luongNayDangGiu())) return KHONG_XEP_HANG;
+        return vaoHang(bangTranhChap, uuTien, tuLuc, ten -> theoBang.get(ten).hang);
     }
 
-    private Luot vaoHang(List<String> nong, int uuTien, long tuLuc,
+    private Luot vaoHang(List<String> bangTranhChap, int uuTien, long tuLuc,
                           Function<String, HangDoiUuTien> timHang) {
         List<Luot> daGiu = new ArrayList<>();
-        long moc = tuLuc - TimeUnit.MILLISECONDS.toNanos(uuTien * MS_MOI_DIEM);
+        long mocUuTien = tuLuc - TimeUnit.MILLISECONDS.toNanos(uuTien * MS_MOI_DIEM);
         long han = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(CHO_TOI_DA_MS);
         try {
-            for (String ten : nong) {
+            for (String ten : bangTranhChap) {
                 HangDoiUuTien hang = timHang.apply(ten);
-                boolean toiLuot = hang.vao(moc, han);
+                boolean toiLuot = hang.vao(mocUuTien, han);
                 if (toiLuot) {
                     daGiu.add(hang::ra);
                     // Mỗi máy chỉ có một người đứng chờ lượt của cả cụm.
-                    Luot luotCum = cum == DieuTietCum.MOT_MAY ? KHONG_XEP_HANG : choLuotCum(ten, moc, han);
+                    Luot luotCum = cum == DieuTietCum.MOT_MAY ? KHONG_XEP_HANG : choLuotCum(ten, mocUuTien, han);
                     toiLuot = luotCum != null;
                     if (toiLuot) daGiu.add(luotCum);
                 }
@@ -237,17 +237,17 @@ public class DieuTietDeadlock {
     }
 
     /** Null khi hết giờ chờ. */
-    private Luot choLuotCum(String ten, long moc, long han) throws InterruptedException {
-        String the = UUID.randomUUID().toString();
+    private Luot choLuotCum(String ten, long mocUuTien, long han) throws InterruptedException {
+        String maThe = UUID.randomUUID().toString();
         Luot luot = null;
         try {
             while (true) {
-                luot = cum.thuGiu(ten, the, TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - moc));
+                luot = cum.thuGiu(ten, maThe, TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - mocUuTien));
                 if (luot != null || System.nanoTime() >= han) return luot;
                 Thread.sleep(ThreadLocalRandom.current().nextInt(10, 40));
             }
         } finally {
-            if (luot == null) cum.thoiCho(ten, the);
+            if (luot == null) cum.thoiCho(ten, maThe);
         }
     }
 }

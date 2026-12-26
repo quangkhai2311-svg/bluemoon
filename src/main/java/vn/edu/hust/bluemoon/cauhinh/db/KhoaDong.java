@@ -41,20 +41,20 @@ class KhoaDong {
         }
     }
 
-    Long idCua(Object dong) {
-        return (Long) entityManager.getEntityManagerFactory().getPersistenceUnitUtil().getIdentifier(dong);
+    Long idCua(Object dongDuLieu) {
+        return (Long) entityManager.getEntityManagerFactory().getPersistenceUnitUtil().getIdentifier(dongDuLieu);
     }
 
     /** Lấy trạng thái mới nhất đã commit mà không khóa. Dòng đang giữ khóa thì đã mới và có thể đang sửa dở. */
-    void docLai(Class<? extends ThucThe> loai, Object dong) {
-        boolean daNap = entityManager.getEntityManagerFactory().getPersistenceUnitUtil().isLoaded(dong);
-        Object hienTai = entityManager.find(loai, idCua(dong));
+    void docLai(Class<? extends ThucThe> loai, Object dongDuLieu) {
+        boolean daNap = entityManager.getEntityManagerFactory().getPersistenceUnitUtil().isLoaded(dongDuLieu);
+        Object hienTai = entityManager.find(loai, idCua(dongDuLieu));
         if (daNap && !dangGiuKhoa(hienTai, LockMode.PESSIMISTIC_READ)) {
             entityManager.flush();
             entityManager.refresh(hienTai);
         }
         KiemTraCuoi cuoi = KiemTraCuoi.hienTai();
-        if (cuoi != null) cuoi.coiNhuGiu(loai, idCua(dong));
+        if (cuoi != null) cuoi.coiNhuGiu(loai, idCua(dongDuLieu));
     }
 
     /**
@@ -65,27 +65,27 @@ class KhoaDong {
      */
     @SuppressWarnings("unchecked")
     <T extends ThucThe> Optional<T> timVaKhoa(Class<T> type, Object id, LockModeType kieu) {
-        T dong = entityManager.getReference(type, id);
-        if (!entityManager.getEntityManagerFactory().getPersistenceUnitUtil().isLoaded(dong)) {
+        T dongDuLieu = entityManager.getReference(type, id);
+        if (!entityManager.getEntityManagerFactory().getPersistenceUnitUtil().isLoaded(dongDuLieu)) {
             return Optional.ofNullable((T) Hibernate.unproxy(entityManager.find(type, id, kieu, TUY_CHON_KHOA)));
         }
-        if (dangGiuKhoa(dong, kieu == LockModeType.PESSIMISTIC_WRITE ? LockMode.PESSIMISTIC_WRITE : LockMode.PESSIMISTIC_READ)) {
-            return Optional.of((T) Hibernate.unproxy(dong));
+        if (dangGiuKhoa(dongDuLieu, kieu == LockModeType.PESSIMISTIC_WRITE ? LockMode.PESSIMISTIC_WRITE : LockMode.PESSIMISTIC_READ)) {
+            return Optional.of((T) Hibernate.unproxy(dongDuLieu));
         }
         // refresh bỏ thay đổi đang chờ, nên đẩy xuống trước. ChanSuaChuaKhoa từ chối nếu có dòng bị sửa khi chưa khóa.
         entityManager.flush();
         try {
-            entityManager.refresh(dong, kieu, TUY_CHON_KHOA);
+            entityManager.refresh(dongDuLieu, kieu, TUY_CHON_KHOA);
         } catch (EntityNotFoundException e) {
             // JPA đã đánh dấu giao dịch phải rollback, nên phải báo lỗi chứ không coi như rỗng để làm tiếp.
             throw DaLay.khongTimThay(type);
         }
-        return Optional.of((T) Hibernate.unproxy(dong));
+        return Optional.of((T) Hibernate.unproxy(dongDuLieu));
     }
 
     /** WRITE: giao dịch này đã INSERT/UPDATE dòng, CSDL đã giữ khóa ghi. */
-    private boolean dangGiuKhoa(Object dong, LockMode can) {
-        return duKhoa(entityManager.unwrap(Session.class).getCurrentLockMode(dong), can);
+    private boolean dangGiuKhoa(Object dongDuLieu, LockMode can) {
+        return duKhoa(entityManager.unwrap(Session.class).getCurrentLockMode(dongDuLieu), can);
     }
 
     static boolean duKhoa(LockMode khoa, LockMode can) {

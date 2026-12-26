@@ -15,15 +15,15 @@ import vn.edu.hust.bluemoon.chung.ThucThe;
 /** Các dòng đã khóa và mang dữ liệu mới nhất, trả về từ {@link DbGateway#lay}. */
 public final class DaLay {
 
-    private final Map<Class<?>, TreeMap<Long, ThucThe>> dong = new HashMap<>();
+    private final Map<Class<?>, TreeMap<Long, ThucThe>> dongTheoBang = new HashMap<>();
     private final Set<ThucThe> suaDuoc = Collections.newSetFromMap(new IdentityHashMap<>());
 
     void themBang(Class<?> loai) {
-        dong.computeIfAbsent(loai, k -> new TreeMap<>());
+        dongTheoBang.computeIfAbsent(loai, k -> new TreeMap<>());
     }
 
     void them(Class<?> loai, Long id, ThucThe d, boolean deSua) {
-        dong.get(loai).put(id, d);
+        dongTheoBang.get(loai).put(id, d);
         if (deSua) suaDuoc.add(d);
     }
 
@@ -49,7 +49,7 @@ public final class DaLay {
     }
 
     private TreeMap<Long, ThucThe> cua(Class<?> loai) {
-        TreeMap<Long, ThucThe> kq = dong.get(loai);
+        TreeMap<Long, ThucThe> kq = dongTheoBang.get(loai);
         if (kq == null) throw new IllegalStateException("Chưa yêu cầu bảng " + loai.getSimpleName() + " trong db.lay(...)");
         return kq;
     }

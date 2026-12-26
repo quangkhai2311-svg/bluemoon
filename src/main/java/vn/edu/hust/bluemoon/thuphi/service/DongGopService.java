@@ -19,7 +19,7 @@ import vn.edu.hust.bluemoon.cauhinh.db.DieuTietTheo;
 import vn.edu.hust.bluemoon.cauhinh.db.TheoLuat;
 import vn.edu.hust.bluemoon.cauhinh.db.UuTien;
 import vn.edu.hust.bluemoon.chung.KhongTimThayException;
-import vn.edu.hust.bluemoon.chung.NhanDong;
+import vn.edu.hust.bluemoon.chung.NhanTungDong;
 import vn.edu.hust.bluemoon.chung.PhanTrang;
 import vn.edu.hust.bluemoon.chung.SoTien;
 import vn.edu.hust.bluemoon.cudan.entity.Ho;
@@ -78,15 +78,15 @@ public class DongGopService {
 
     /** Cùng thứ tự với chi tiết đợt. Tổng lấy từ đúng các lô đã gửi trong một snapshot. */
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
-    public <E extends Exception> BigDecimal duyetDot(Long dotId, NhanDong<DongGopDto, E> nhanDong) throws E {
+    public <E extends Exception> BigDecimal duyetDot(Long dotId, NhanTungDong<DongGopDto, E> nhanTungDong) throws E {
         BigDecimal tong = BigDecimal.ZERO;
         DongGopDto sau = null;
         while (true) {
-            var lo = loCuaDot(dotId, sau);
-            for (var dong : lo) nhanDong.nhan(dong);
-            tong = tong.add(tongHopLe(lo));
-            if (lo.size() < PhanTrang.KICH_THUOC_LO) return tong;
-            sau = lo.getLast();
+            var motLo = loCuaDot(dotId, sau);
+            for (var dongDuLieu : motLo) nhanTungDong.nhan(dongDuLieu);
+            tong = tong.add(tongHopLe(motLo));
+            if (motLo.size() < PhanTrang.KICH_THUOC_LO) return tong;
+            sau = motLo.getLast();
         }
     }
 
@@ -134,7 +134,7 @@ public class DongGopService {
         // Lưu lại cùng một form (bấm Lưu hai lần, bấm Back rồi Lưu) không ghi thêm.
         Optional<DongGop> daLuu = db.hoi(new DongGopTheoMaPhien(f.getMaPhien()));
         if (daLuu.isPresent()) return new KetQuaDongGop(daLuu.get().guiLai(moi), true);
-        return new KetQuaDongGop(db.them(dot.nhan(moi, moi.getThoiDiem().toLocalDate())), false);
+        return new KetQuaDongGop(db.them(dot.nhanDongGopMoi(moi, moi.getThoiDiem().toLocalDate())), false);
     }
 
     /** Hủy phiếu đóng góp ghi nhầm: không xóa cứng, bắt buộc lý do, tự động loại khỏi tổng thu đợt & thống kê. */

@@ -38,8 +38,8 @@ public class NhatKyKiemToan implements ChiThem {
         this.doiTuong = doiTuong;
         int max = BangEntity.doDaiCot(NhatKyKiemToan.class, "chiTiet");
         if (chiTiet != null && chiTiet.length() > max) {
-            int cat = Character.isHighSurrogate(chiTiet.charAt(max - 1)) ? max - 1 : max;
-            this.chiTiet = chiTiet.substring(0, cat);
+            int viTriCat = Character.isHighSurrogate(chiTiet.charAt(max - 1)) ? max - 1 : max;
+            this.chiTiet = chiTiet.substring(0, viTriCat);
         } else {
             this.chiTiet = chiTiet;
         }

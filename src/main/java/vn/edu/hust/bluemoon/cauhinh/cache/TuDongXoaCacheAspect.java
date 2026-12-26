@@ -36,7 +36,7 @@ public class TuDongXoaCacheAspect {
     public void sauKhiGhi(DbGateway.DaGhi thayDoi) {
         for (KhaiBaoCache k : khaiBao) {
             KhaiBaoCache.LuatXoa luat = k.xoaKhi().get(thayDoi.bang());
-            String khoa = luat == null ? null : luat.khoa(thayDoi.dong(), thayDoi.capNhat());
+            String khoa = luat == null ? null : luat.khoa(thayDoi.dongDuLieu(), thayDoi.capNhat());
             Cache cache = khoa == null ? null : cacheManager.getCache(k.ten());
             if (cache == null) continue;
             Muc muc = new Muc(cache, khoa);
@@ -45,11 +45,11 @@ public class TuDongXoaCacheAspect {
         }
     }
 
-    private static Cho cuaGiaoDich() {
-        for (TransactionSynchronization s : TransactionSynchronizationManager.getSynchronizations()) if (s instanceof Cho cho) return cho;
-        Cho cho = new Cho();
-        TransactionSynchronizationManager.registerSynchronization(cho);
-        return cho;
+    private static ChoXoaCache cuaGiaoDich() {
+        for (TransactionSynchronization s : TransactionSynchronizationManager.getSynchronizations()) if (s instanceof ChoXoaCache choXoaCache) return choXoaCache;
+        ChoXoaCache choXoaCache = new ChoXoaCache();
+        TransactionSynchronizationManager.registerSynchronization(choXoaCache);
+        return choXoaCache;
     }
 
     private record Muc(Cache cache, String khoa) {
@@ -68,7 +68,7 @@ public class TuDongXoaCacheAspect {
         }
     }
 
-    private static final class Cho implements TransactionSynchronization, Ordered {
+    private static final class ChoXoaCache implements TransactionSynchronization, Ordered {
         private final Set<Muc> cacMuc = new LinkedHashSet<>();
         private boolean daXuLy;
 

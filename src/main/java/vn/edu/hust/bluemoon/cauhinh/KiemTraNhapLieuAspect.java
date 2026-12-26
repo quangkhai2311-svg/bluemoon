@@ -81,25 +81,25 @@ public class KiemTraNhapLieuAspect {
     }
 
     private CachKiemTra phanTich(Method m, Class<?> lop) {
-        Method that = AopUtils.getMostSpecificMethod(m, lop);
-        MethodDescriptor moTa = validator.getConstraintsForClass(that.getDeclaringClass())
-                .getConstraintsForMethod(that.getName(), that.getParameterTypes());
+        Method hamThat = AopUtils.getMostSpecificMethod(m, lop);
+        MethodDescriptor moTa = validator.getConstraintsForClass(hamThat.getDeclaringClass())
+                .getConstraintsForMethod(hamThat.getName(), hamThat.getParameterTypes());
         if (moTa == null || !moTa.hasConstrainedParameters()) return new CachKiemTra(null, null);
-        Validated nhom = that.getAnnotation(Validated.class);
-        return new CachKiemTra(that, nhom == null ? new Class<?>[0] : nhom.value());
+        Validated nhom = hamThat.getAnnotation(Validated.class);
+        return new CachKiemTra(hamThat, nhom == null ? new Class<?>[0] : nhom.value());
     }
 
     /**
      * Đường dẫn "tao.f.maHo" thành "maHo", "loc.thang" thành "thang", "tach.f.thanhVien[0].quanHe" thành "thanhVien[0].quanHe".
      * Phần tử null trong danh sách báo ở chính danh sách.
      */
-    private static String tenTruong(Path duong, Parameter[] thamSo) {
-        String[] nut = StreamSupport.stream(duong.spliterator(), false).map(Object::toString).toArray(String[]::new);
-        if (nut.length == 2) {
-            boolean caForm = Stream.of(thamSo).anyMatch(p -> p.getName().equals(nut[1]) && p.isAnnotationPresent(Valid.class));
-            return caForm ? "chung" : nut[1];
+    private static String tenTruong(Path duongDan, Parameter[] thamSo) {
+        String[] cacDoan = StreamSupport.stream(duongDan.spliterator(), false).map(Object::toString).toArray(String[]::new);
+        if (cacDoan.length == 2) {
+            boolean caForm = Stream.of(thamSo).anyMatch(p -> p.getName().equals(cacDoan[1]) && p.isAnnotationPresent(Valid.class));
+            return caForm ? "chung" : cacDoan[1];
         }
-        String ten = String.join(".", java.util.Arrays.copyOfRange(nut, 2, nut.length));
+        String ten = String.join(".", java.util.Arrays.copyOfRange(cacDoan, 2, cacDoan.length));
         return ten.replaceFirst("(\\[\\d+])?\\.?<list element>$", "");
     }
 }

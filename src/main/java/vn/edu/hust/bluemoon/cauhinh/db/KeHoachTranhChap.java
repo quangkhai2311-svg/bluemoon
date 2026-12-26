@@ -12,30 +12,30 @@ record KeHoachTranhChap(String bang, Method getter, int coSo, boolean themMotCha
     static KeHoachTranhChap lap(Method ham, ThuTuKhoa thuTu) {
         DieuTietTheo nhom = ham.getAnnotation(DieuTietTheo.class);
         if (ham.getParameterCount() == 0) throw new IllegalStateException("Thiếu ID: " + ham);
-        Class<?> dau = ham.getParameterTypes()[0];
+        Class<?> kieuThamSoDau = ham.getParameterTypes()[0];
         Method getter = null;
         if (!nhom.getter().isEmpty()) {
             try {
-                getter = dau.getMethod(nhom.getter());
+                getter = kieuThamSoDau.getMethod(nhom.getter());
             } catch (NoSuchMethodException e) {
                 throw new IllegalStateException("Không đọc được ID: " + ham, e);
             }
         }
-        if ((getter == null ? dau : getter.getReturnType()) != Long.class) {
+        if ((getter == null ? kieuThamSoDau : getter.getReturnType()) != Long.class) {
             throw new IllegalStateException("ID cần là Long: " + ham);
         }
-        Set<Class<?>> dong = new HashSet<>();
-        Set<Class<?>> doc = new HashSet<>();
-        themCha(nhom.value(), thuTu, dong, doc);
-        return new KeHoachTranhChap(BangEntity.tenBang(nhom.value()), getter, dong.size() + doc.size(),
-                doc.size() == 1 && dong.size() <= 2);
+        Set<Class<?>> bangKhoaGhi = new HashSet<>();
+        Set<Class<?>> bangKhoaDoc = new HashSet<>();
+        themCha(nhom.value(), thuTu, bangKhoaGhi, bangKhoaDoc);
+        return new KeHoachTranhChap(BangEntity.tenBang(nhom.value()), getter, bangKhoaGhi.size() + bangKhoaDoc.size(),
+                bangKhoaDoc.size() == 1 && bangKhoaGhi.size() <= 2);
     }
 
-    private static void themCha(Class<? extends ThucThe> loai, ThuTuKhoa thuTu, Set<Class<?>> dong, Set<Class<?>> doc) {
-        if (!dong.add(loai)) return;
+    private static void themCha(Class<? extends ThucThe> loai, ThuTuKhoa thuTu, Set<Class<?>> bangKhoaGhi, Set<Class<?>> bangKhoaDoc) {
+        if (!bangKhoaGhi.add(loai)) return;
         for (var cha : thuTu.khoaCung(loai)) {
-            if (cha.ghi()) themCha(cha.loai(), thuTu, dong, doc);
-            else doc.add(cha.loai());
+            if (cha.ghi()) themCha(cha.loai(), thuTu, bangKhoaGhi, bangKhoaDoc);
+            else bangKhoaDoc.add(cha.loai());
         }
     }
 

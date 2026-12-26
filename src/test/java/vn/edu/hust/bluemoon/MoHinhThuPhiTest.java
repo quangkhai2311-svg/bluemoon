@@ -28,7 +28,7 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import vn.edu.hust.bluemoon.taikhoan.service.NhatKyKiemToanService;
 import vn.edu.hust.bluemoon.cauhinh.baomat.QuyenChuoi;
 import vn.edu.hust.bluemoon.chung.NghiepVuException;
-import vn.edu.hust.bluemoon.cudan.dto.DongHoForm;
+import vn.edu.hust.bluemoon.cudan.dto.NgungHoatDongHoForm;
 import vn.edu.hust.bluemoon.cudan.service.BienDongHoService;
 import vn.edu.hust.bluemoon.cudan.service.CanHoService;
 import vn.edu.hust.bluemoon.cudan.service.HoService;
@@ -306,9 +306,9 @@ class MoHinhThuPhiTest extends MoHinhNgauNhien {
     private void dongHo() {
         Ho h = chon(cacHo, x -> !x.dong && cacNo.stream().noneMatch(n -> n.ho == x && (n.phaiThu == null || n.conThieu() > 0)));
         String vi = h.dong ? "đã đóng" : cacNo.stream().anyMatch(n -> n.ho == h && (n.phaiThu == null || n.conThieu() > 0)) ? "còn nợ" : null;
-        var f = new DongHoForm();
+        var f = new NgungHoatDongHoForm();
         f.setNgayDong(nay().toString());
-        if (buoc("dongHo", h.ma, vi, () -> bienDongHoService.dongHo(h.id, f, toi)) != null) h.dong = true;
+        if (buoc("dongHo", h.ma, vi, () -> bienDongHoService.ngungHoatDongHo(h.id, f, toi)) != null) h.dong = true;
     }
 
     private void moDot() {

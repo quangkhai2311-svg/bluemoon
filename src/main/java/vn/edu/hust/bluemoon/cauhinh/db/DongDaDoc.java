@@ -24,24 +24,24 @@ final class DongDaDoc {
 
     private static final Map<Class<?>, List<String>> TRUONG = new ConcurrentHashMap<>();
 
-    record DaNap(ThucThe dong, Map<String, Object> giaTri, int sauLenhGhi, int thuTu) {}
+    record DaNap(ThucThe dongDuLieu, Map<String, Object> giaTri, int sauLenhGhi, int thuTu) {}
 
     private final EntityManager em;
     private final ThuTuKhoa thuTu;
-    private final CongDangGiu cong;
+    private final CongDangGiu congDangGiu;
     private final Map<Class<? extends ThucThe>, TreeMap<Long, DaNap>> daNap = new HashMap<>();
     private final Map<Class<? extends ThucThe>, TreeMap<Long, DaNap>> xemTruocKhiGiu = new HashMap<>();
     private final Map<Class<? extends ThucThe>, TreeSet<Long>> coiNhuGiu = new HashMap<>();
     private int soDaNap;
 
-    DongDaDoc(EntityManager em, ThuTuKhoa thuTu, CongDangGiu cong) {
+    DongDaDoc(EntityManager em, ThuTuKhoa thuTu, CongDangGiu congDangGiu) {
         this.em = em;
         this.thuTu = thuTu;
-        this.cong = cong;
+        this.congDangGiu = congDangGiu;
     }
 
     /** Mốc để {@link #vuaGiu} phân biệt dòng nạp trước và sau lúc này. */
-    int moc() {
+    int mocHienTai() {
         return soDaNap;
     }
 
@@ -50,13 +50,13 @@ final class DongDaDoc {
     }
 
     /** Hibernate vừa nạp một dòng. Giữ lại giá trị lúc nạp để so, vì bảng không phải lúc nào cũng có cột phiên bản. */
-    void them(ThucThe dong, Long id, Object[] giaTri, String[] ten, int soLenhGhi) {
-        Class<? extends ThucThe> loai = Hibernate.getClass(dong).asSubclass(ThucThe.class);
+    void them(ThucThe dongDuLieu, Long id, Object[] giaTri, String[] ten, int soLenhGhi) {
+        Class<? extends ThucThe> loai = Hibernate.getClass(dongDuLieu).asSubclass(ThucThe.class);
         if (ThuTuKhoa.dangGiu(BangEntity.tenBang(loai), id)) return;
         List<String> truong = truongCua(loai);
         Map<String, Object> m = new HashMap<>();
         for (int i = 0; i < ten.length; i++) if (truong.contains(ten[i])) m.put(ten[i], giaTriTruong(giaTri[i]));
-        daNap.computeIfAbsent(loai, k -> new TreeMap<>()).putIfAbsent(id, new DaNap(dong, m, soLenhGhi, soDaNap++));
+        daNap.computeIfAbsent(loai, k -> new TreeMap<>()).putIfAbsent(id, new DaNap(dongDuLieu, m, soLenhGhi, soDaNap++));
     }
 
     /**
@@ -75,7 +75,7 @@ final class DongDaDoc {
         daNap.forEach((loai, m) -> {
             TreeMap<Long, DaNap> daXem = new TreeMap<>();
             m.entrySet().removeIf(d -> {
-                if (!dangGiu(loai, d.getKey(), d.getValue().dong())) return false;
+                if (!dangGiu(loai, d.getKey(), d.getValue().dongDuLieu())) return false;
                 if (d.getValue().thuTu() < moc) daXem.put(d.getKey(), d.getValue());
                 return true;
             });
@@ -85,10 +85,10 @@ final class DongDaDoc {
         });
     }
 
-    private boolean dangGiu(Class<? extends ThucThe> loai, Long id, Object dong) {
+    private boolean dangGiu(Class<? extends ThucThe> loai, Long id, Object dongDuLieu) {
         if (ThuTuKhoa.dangGiu(BangEntity.tenBang(loai), id) || coiNhuGiu.getOrDefault(loai, new TreeSet<>()).contains(id)) return true;
         Session s = em.unwrap(Session.class);
-        return s.contains(dong) && KhoaDong.duKhoa(s.getCurrentLockMode(dong), LockMode.PESSIMISTIC_READ);
+        return s.contains(dongDuLieu) && KhoaDong.duKhoa(s.getCurrentLockMode(dongDuLieu), LockMode.PESSIMISTIC_READ);
     }
 
     /** So những dòng đã xem trước khi được giữ. */
@@ -106,16 +106,16 @@ final class DongDaDoc {
      */
     Map<Class<? extends ThucThe>, TreeMap<Long, DaNap>> kiem(boolean daXacNhan, int soLenhGhi) {
         vuaGiu(0, daXacNhan); // còn sót thì là dòng nạp khi đã giữ, không cần so
-        var can = new TreeMap<Class<? extends ThucThe>, TreeMap<Long, DaNap>>(thuTu);
+        var dongCanXet = new TreeMap<Class<? extends ThucThe>, TreeMap<Long, DaNap>>(thuTu);
         daNap.forEach((loai, m) -> {
             if (daXacNhan) m.values().removeIf(d -> d.sauLenhGhi() == soLenhGhi);
-            if (!m.isEmpty()) can.put(loai, new TreeMap<>(m));
+            if (!m.isEmpty()) dongCanXet.put(loai, new TreeMap<>(m));
         });
         daNap.clear();
-        if (ThuTuKhoa.kinhNghiem() != null) ThuTuKhoa.kinhNghiem().docKhongGiu(can.keySet());
+        if (ThuTuKhoa.kinhNghiem() != null) ThuTuKhoa.kinhNghiem().docKhongGiu(dongCanXet.keySet());
         Map<Class<? extends ThucThe>, TreeMap<Long, DaNap>> theoCong = new LinkedHashMap<>();
-        can.forEach((loai, m) -> {
-            if (m.size() > KiemTraCuoi.SO_DONG_TOI_DA || cong.giuRieng(BangEntity.tenBang(loai))) theoCong.put(loai, m);
+        dongCanXet.forEach((loai, m) -> {
+            if (m.size() > KiemTraCuoi.SO_DONG_TOI_DA || congDangGiu.giuRieng(BangEntity.tenBang(loai))) theoCong.put(loai, m);
             else soVoiHienTai(loai, m, true);
         });
         return theoCong;
@@ -133,11 +133,11 @@ final class DongDaDoc {
         String cot = truong.stream().map(t -> ", d." + t + (kieu.getSingularAttribute(t).isAssociation() ? ".id" : "")).collect(Collectors.joining());
         List<Long> ids = List.copyOf(cu.keySet());
         for (int i = 0; i < ids.size(); i += KiemTraCuoi.SO_DONG_TOI_DA) {
-            List<Long> lo = ids.subList(i, Math.min(ids.size(), i + KiemTraCuoi.SO_DONG_TOI_DA));
+            List<Long> motLo = ids.subList(i, Math.min(ids.size(), i + KiemTraCuoi.SO_DONG_TOI_DA));
             Map<Long, Object[]> moi = em.createQuery("select d.id" + cot + " from " + loai.getSimpleName() + " d where d.id in :ids order by d.id", Object[].class)
-                    .setLockMode(khoa ? LockModeType.PESSIMISTIC_READ : LockModeType.NONE).setParameter("ids", lo).setFlushMode(FlushModeType.COMMIT).getResultStream()
+                    .setLockMode(khoa ? LockModeType.PESSIMISTIC_READ : LockModeType.NONE).setParameter("ids", motLo).setFlushMode(FlushModeType.COMMIT).getResultStream()
                     .collect(Collectors.toMap(d -> (Long) d[0], d -> d));
-            for (Long id : lo) {
+            for (Long id : motLo) {
                 Object[] d = moi.get(id);
                 if (d == null) throw biDoi(loai, id, "đã bị xóa");
                 for (int j = 0; j < truong.size(); j++) {

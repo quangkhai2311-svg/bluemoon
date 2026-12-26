@@ -43,7 +43,7 @@ public class CacheConfig {
     }
 
     static CacheMotTang taoCaffeineCache(KhaiBaoCache k, KhaiBaoCache.ThoiHan han) {
-        return taoCaffeineCache(k.ten(), k.toiDa(), han.ghi(), han.lech(), han.nghi(), Ticker.systemTicker(), k.bang());
+        return taoCaffeineCache(k.ten(), k.toiDa(), han.sauKhiGhi(), han.lechNgauNhien(), han.sauKhiNghi(), Ticker.systemTicker(), k.bang());
     }
 
     /**
@@ -103,7 +103,7 @@ public class CacheConfig {
             return chot.lay(key, () -> get(key), nguon, () -> {
                 long dot = chot.dot();
                 var moi = chot.nap(nguon);
-                if (moi.duocCat()) chot.cat(dot, key, () -> super.put(key, moi.giaTri()));
+                if (moi.duocLuu()) chot.luuNeuConHopLe(dot, key, () -> super.put(key, moi.giaTri()));
                 return moi.giaTri();
             });
         }
@@ -115,7 +115,7 @@ public class CacheConfig {
 
         @Override
         public void put(Object key, Object value) {
-            chot.cat(chot.dot(), key, () -> super.put(key, value));
+            chot.luuNeuConHopLe(chot.dot(), key, () -> super.put(key, value));
         }
 
         @Override

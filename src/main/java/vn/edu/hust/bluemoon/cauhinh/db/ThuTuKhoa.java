@@ -38,7 +38,7 @@ public class ThuTuKhoa implements Comparator<Class<? extends ThucThe>> {
     private static final Logger log = LoggerFactory.getLogger(ThuTuKhoa.class);
     private static final ThreadLocal<ThaoTac> DANG_CHAY = new ThreadLocal<>();
 
-    private final Map<String, Integer> bac = new HashMap<>();
+    private final Map<String, Integer> bacTheoBang = new HashMap<>();
     private final Map<Class<?>, List<Cha>> khoaCung = new HashMap<>();
     private final Map<String, Integer> viTri = new HashMap<>();
     private final Map<Class<?>, List<Cha>> moiCha = new HashMap<>();
@@ -72,8 +72,8 @@ public class ThuTuKhoa implements Comparator<Class<? extends ThucThe>> {
             }
         }
         for (Class<?> loai : cha.keySet()) tinhBac(loai, cha, new LinkedHashSet<>());
-        List<String> thuTu = bac.keySet().stream()
-                .sorted(Comparator.<String>comparingInt(bac::get).thenComparing(Comparator.reverseOrder())).toList();
+        List<String> thuTu = bacTheoBang.keySet().stream()
+                .sorted(Comparator.<String>comparingInt(bacTheoBang::get).thenComparing(Comparator.reverseOrder())).toList();
         for (String bang : thuTu) viTri.put(bang, viTri.size());
         log.info("Thứ tự khóa: {}", thuTu);
     }
@@ -89,20 +89,20 @@ public class ThuTuKhoa implements Comparator<Class<? extends ThucThe>> {
 
     private int tinhBac(Class<?> loai, Map<Class<?>, Set<Class<?>>> cha, Set<Class<?>> dangXet) {
         String bang = BangEntity.tenBang(loai.asSubclass(ThucThe.class));
-        Integer daCo = bac.get(bang);
+        Integer daCo = bacTheoBang.get(bang);
         if (daCo != null) return daCo;
         if (!dangXet.add(loai)) {
             throw new IllegalStateException("Quan hệ bắt buộc bị vòng, không xếp được thứ tự khóa: " + dangXet);
         }
-        int cao = 0;
-        for (Class<?> c : cha.getOrDefault(loai, Set.of())) cao = Math.max(cao, tinhBac(c, cha, dangXet) + 1);
+        int bacCaoNhat = 0;
+        for (Class<?> c : cha.getOrDefault(loai, Set.of())) bacCaoNhat = Math.max(bacCaoNhat, tinhBac(c, cha, dangXet) + 1);
         dangXet.remove(loai);
-        bac.put(bang, cao);
-        return cao;
+        bacTheoBang.put(bang, bacCaoNhat);
+        return bacCaoNhat;
     }
 
-    public int bac(Class<? extends ThucThe> loai) {
-        return bac.get(BangEntity.tenBang(loai));
+    public int bacCuaBang(Class<? extends ThucThe> loai) {
+        return bacTheoBang.get(BangEntity.tenBang(loai));
     }
 
     @Override
@@ -157,8 +157,8 @@ public class ThuTuKhoa implements Comparator<Class<? extends ThucThe>> {
     static final class ThaoTac implements AutoCloseable {
         private final Set<String> bang = new HashSet<>();
         // Lưu ID theo từng bảng, tránh tạo chuỗi "bảng#id" cho từng dòng.
-        private final Map<String, Map<Long, Boolean>> dong = new HashMap<>();
-        private int soDong;
+        private final Map<String, Map<Long, Boolean>> dongDangGiu = new HashMap<>();
+        private int soDongDaKhoa;
         private String bangCuoi;
         private boolean khoaBoSung;
         private List<String> bangSeGhi = List.of();
@@ -175,16 +175,16 @@ public class ThuTuKhoa implements Comparator<Class<? extends ThucThe>> {
         }
 
         /** Lần chạy này vừa hỏng vì giẫm lên người khác. */
-        void hong() {
-            if (kinhNghiem != null) kinhNghiem.hong();
+        void ghiNhanHong() {
+            if (kinhNghiem != null) kinhNghiem.ghiNhanHong();
         }
 
         void batKhoaBoSung() {
             khoaBoSung = true;
         }
 
-        int soDong() {
-            return soDong;
+        int soDongDaKhoa() {
+            return soDongDaKhoa;
         }
 
         @Override
@@ -214,7 +214,7 @@ public class ThuTuKhoa implements Comparator<Class<? extends ThucThe>> {
     static boolean dangGiu(String tenBang, Object id) {
         ThaoTac t = DANG_CHAY.get();
         if (t == null || !(id instanceof Long)) return false;
-        var nhom = t.dong.get(tenBang);
+        var nhom = t.dongDangGiu.get(tenBang);
         return nhom != null && nhom.containsKey(id);
     }
 
@@ -223,11 +223,11 @@ public class ThuTuKhoa implements Comparator<Class<? extends ThucThe>> {
      * Xin thêm dòng khác của bảng đã khóa, hoặc nâng khóa đọc lên khóa ghi, luôn bị từ chối: hai người cùng làm vậy có
      * thể chờ nhau mãi.
      */
-    void xinKhoa(String tenBang, Map<Long, Boolean> cacDong) {
+    void xinKhoa(String tenBang, Map<Long, Boolean> mucKhoaTheoId) {
         ThaoTac t = DANG_CHAY.get();
         if (t == null) throw new IllegalStateException("db.lay(...) phải nằm trong hàm service có @YeuCauQuyen(ghi = ...)");
-        var daGiu = t.dong.get(tenBang);
-        boolean dangGiuDu = daGiu != null && !cacDong.isEmpty() && cacDong.entrySet().stream().allMatch(d -> {
+        var daGiu = t.dongDangGiu.get(tenBang);
+        boolean dangGiuDu = daGiu != null && !mucKhoaTheoId.isEmpty() && mucKhoaTheoId.entrySet().stream().allMatch(d -> {
             Boolean dangGiu = daGiu.get(d.getKey());
             return dangGiu != null && (dangGiu || !d.getValue());
         });
@@ -238,8 +238,8 @@ public class ThuTuKhoa implements Comparator<Class<? extends ThucThe>> {
         }
         sapKhoa(tenBang);
         // Chụp bất biến để việc thay đổi map đầu vào không thể giả lập một khóa mới.
-        t.dong.put(tenBang, Map.copyOf(cacDong));
-        t.soDong += cacDong.size();
+        t.dongDangGiu.put(tenBang, Map.copyOf(mucKhoaTheoId));
+        t.soDongDaKhoa += mucKhoaTheoId.size();
     }
 
     /** Câu lệnh trong repository tự khóa cả nhóm dòng (duyệt lô, sửa hoặc xóa hàng loạt). Chỉ xét thứ tự giữa các bảng. */

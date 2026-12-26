@@ -20,13 +20,13 @@ public record LanNopDto(
                      String nguoiThu, LocalDateTime thoiDiem, String ghiChu, String tenNguoiThu,
                      HinhThucThanhToan hinhThuc, TrangThaiGiaoDich trangThai, String lyDoHuy,
                      String nguoiHuy, LocalDateTime thoiDiemHuy, int soLanIn, boolean kyDaChot,
-                     LocalDate ngayDongHo) {
+                     LocalDate ngayHoNgungHoatDong) {
         this(id, khoanPhaiThuId, maHo, maCanHo, chuHo, maKhoanThu, tenKhoanThu, nam, thang, soTien,
                 nguoiNop, nguoiThu, thoiDiem, ghiChu, tenNguoiThu,
                 (hinhThuc == null ? HinhThucThanhToan.TIEN_MAT : hinhThuc).name(),
                 (hinhThuc == null ? HinhThucThanhToan.TIEN_MAT : hinhThuc).getTen(),
                 (trangThai == null ? TrangThaiGiaoDich.HOP_LE : trangThai).name(),
-                lyDoHuy, nguoiHuy, thoiDiemHuy, soLanIn, kyDaChot, ngayDongHo != null, false, null);
+                lyDoHuy, nguoiHuy, thoiDiemHuy, soLanIn, kyDaChot, ngayHoNgungHoatDong != null, false, null);
     }
 
     public LanNopDto voiQuyenSuaHuy(String lyDoChan) {

@@ -10,12 +10,12 @@ interface DieuTietCum {
         public void bao(Collection<String> dsBang) { }
 
         @Override
-        public DieuTietDeadlock.Luot thuGiu(String bang, String the, long daChoMs) {
+        public DieuTietDeadlock.Luot thuGiu(String bang, String maThe, long daChoMs) {
             return DieuTietDeadlock.KHONG_XEP_HANG;
         }
 
         @Override
-        public void thoiCho(String bang, String the) { }
+        public void thoiCho(String bang, String maThe) { }
     };
 
     /** Báo cho các máy khác biết vừa có deadlock trên những bảng này. */
@@ -27,8 +27,8 @@ interface DieuTietCum {
      *
      * @param daChoMs thời gian đã chờ, cộng phần được tính thêm nhờ điểm ưu tiên; số lớn hơn đi trước
      */
-    DieuTietDeadlock.Luot thuGiu(String bang, String the, long daChoMs);
+    DieuTietDeadlock.Luot thuGiu(String bang, String maThe, long daChoMs);
 
     /** Rời hàng chung khi không chờ nữa. */
-    void thoiCho(String bang, String the);
+    void thoiCho(String bang, String maThe);
 }

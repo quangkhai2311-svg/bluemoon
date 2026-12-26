@@ -16,9 +16,9 @@ public class CacheTongQuan {
 
     public static final String TEN = "tongQuan";
     /** Đếm mọi dòng của bảng: chỉ đổi khi thêm dòng, sửa thông tin thì giữ cache. */
-    private static final LuatXoa KHI_THEM = (dong, capNhat) -> capNhat ? null : KhaiBaoCache.TAT_CA;
+    private static final LuatXoa KHI_THEM = (dongDuLieu, capNhat) -> capNhat ? null : KhaiBaoCache.TAT_CA;
     /** Chỉ đếm dòng đang ở: sửa dòng cũng đổi số, như đóng hộ hay chuyển đi. */
-    private static final LuatXoa KHI_GHI = (dong, capNhat) -> KhaiBaoCache.TAT_CA;
+    private static final LuatXoa KHI_GHI = (dongDuLieu, capNhat) -> KhaiBaoCache.TAT_CA;
 
     @Bean
     static KhaiBaoCache khaiBaoCacheTongQuan() {

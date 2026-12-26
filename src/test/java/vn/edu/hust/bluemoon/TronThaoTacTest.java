@@ -26,7 +26,7 @@ import vn.edu.hust.bluemoon.chung.NghiepVuException;
 import vn.edu.hust.bluemoon.cudan.dto.CanHoForm;
 import vn.edu.hust.bluemoon.cudan.dto.ChuyenDiForm;
 import vn.edu.hust.bluemoon.cudan.dto.DoiChuHoForm;
-import vn.edu.hust.bluemoon.cudan.dto.DongHoForm;
+import vn.edu.hust.bluemoon.cudan.dto.NgungHoatDongHoForm;
 import vn.edu.hust.bluemoon.cudan.dto.HoForm;
 import vn.edu.hust.bluemoon.cudan.dto.NhanKhauForm;
 import vn.edu.hust.bluemoon.cudan.dto.NhapHoForm;
@@ -168,9 +168,9 @@ class TronThaoTacTest {
             }
             case 6 -> {
                 if (!motPhan(4)) return false;
-                var f = new DongHoForm();
+                var f = new NgungHoatDongHoForm();
                 f.setNgayDong(NAY);
-                bienDongHoService.dongHo(ho, f, "admin");
+                bienDongHoService.ngungHoatDongHo(ho, f, "admin");
             }
             case 7 -> {
                 var f = new TamTruForm();

@@ -36,7 +36,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.support.TransactionTemplate;
 import vn.edu.hust.bluemoon.chung.NghiepVuException;
 import vn.edu.hust.bluemoon.cudan.dto.DoiChuHoForm;
-import vn.edu.hust.bluemoon.cudan.dto.DongHoForm;
+import vn.edu.hust.bluemoon.cudan.dto.NgungHoatDongHoForm;
 import vn.edu.hust.bluemoon.cudan.dto.HoForm;
 import vn.edu.hust.bluemoon.cudan.dto.QuanHeForm;
 import vn.edu.hust.bluemoon.cudan.dto.TachHoForm;
@@ -138,8 +138,8 @@ class BienDongHoTest {
         return f;
     }
 
-    private static DongHoForm dong() {
-        DongHoForm f = new DongHoForm();
+    private static NgungHoatDongHoForm dong() {
+        NgungHoatDongHoForm f = new NgungHoatDongHoForm();
         f.setNgayDong(NAY);
         f.setNoiChuyenDen("Hải Phòng");
         return f;
@@ -166,7 +166,7 @@ class BienDongHoTest {
         den.setNoiChuyenTu("Huế");
         nhanKhauService.chuyenDen(ho.getId(), den, "canbo");
         bienDongHoService.tachHo(ho.getId(), tach("HBD2", can2, binh, quanHe(binh, null), quanHe(chau, "Con")), "thuky");
-        bienDongHoService.dongHo(ho.getId(), dong(), "truongban");
+        bienDongHoService.ngungHoatDongHo(ho.getId(), dong(), "truongban");
         assertThat(lichSu(jdbc)).containsExactly(
                 "BD03 HBD1 CHUYEN_DI " + CuDanTest.chuyenDi(NAY).getNoiChuyenDen() + " canbo",
                 "BD03 HBD1 CHUYEN_DEN Huế canbo",
@@ -276,11 +276,11 @@ class BienDongHoTest {
     @Test
     void conNoThiChuaDongDuocNopDuRoiDongThiTraCanVaGiuLichSu() {
         KhoanPhaiThu p = lapPhi();
-        assertThatThrownBy(() -> bienDongHoService.dongHo(ho.getId(), dong(), "admin")).hasMessageContaining("1 khoản chưa nộp đủ");
+        assertThatThrownBy(() -> bienDongHoService.ngungHoatDongHo(ho.getId(), dong(), "admin")).hasMessageContaining("1 khoản chưa nộp đủ");
         assertThat(nhanKhauService.dangO(ho.getId())).hasSize(3);
 
         nopTienService.ghi(ThuPhiTest.nop(p, "30.000"), "thuquy");
-        bienDongHoService.dongHo(ho.getId(), dong(), "canbo");
+        bienDongHoService.ngungHoatDongHo(ho.getId(), dong(), "canbo");
 
         assertThat(nhanKhauService.dangO(ho.getId())).isEmpty();
         assertThat(hoService.chiTiet(ho.getId()).lichSu()).hasSize(6);
@@ -291,12 +291,12 @@ class BienDongHoTest {
 
     @Test
     void hoDaDongKhongSuaKhongNhanNguoiKhongBiLapPhi() {
-        bienDongHoService.dongHo(ho.getId(), dong(), "admin");
+        bienDongHoService.ngungHoatDongHo(ho.getId(), dong(), "admin");
         Long id = ho.getId();
         List<Callable<Object>> cam = List.of(
                 () -> nhanKhauService.them(id, CuDanTest.nhanKhau("BD09", "Người mới", "1990-01-01"), "admin"),
                 () -> hoService.capNhat(id, CuDanTest.ho(null, null, "Tên khác")),
-                () -> bienDongHoService.dongHo(id, dong(), "admin"));
+                () -> bienDongHoService.ngungHoatDongHo(id, dong(), "admin"));
         for (var lenh : cam) assertThatThrownBy(lenh::call).hasMessageContaining("đã đóng");
         hoService.tao(CuDanTest.ho("HBD8", can2, "Hộ khác"));
         var phi = khoanThuService.tao(ThuPhiTest.khoanThu("BD_VS", LoaiKhoanThu.BAT_BUOC, CachTinh.THEO_HO, "30.000"), "admin");
@@ -357,7 +357,7 @@ class BienDongHoTest {
 
     @Test
     void dangLapPhiThiDongHoPhaiChoVaThayKhoanNoMoi() throws Exception {
-        var b = chenVao(this::lapPhi, () -> bienDongHoService.dongHo(ho.getId(), dong(), "admin"));
+        var b = chenVao(this::lapPhi, () -> bienDongHoService.ngungHoatDongHo(ho.getId(), dong(), "admin"));
         assertThatThrownBy(() -> b.get(5, TimeUnit.SECONDS)).isInstanceOf(ExecutionException.class)
                 .hasMessageContaining("chưa nộp đủ");
     }
@@ -366,7 +366,7 @@ class BienDongHoTest {
     void dangDongHoThiLapPhiPhaiChoVaBoQuaHoDo() throws Exception {
         hoService.tao(CuDanTest.ho("HBD8", can2, "Hộ khác"));
         var phi = khoanThuService.tao(ThuPhiTest.khoanThu("BD_VS", LoaiKhoanThu.BAT_BUOC, CachTinh.THEO_HO, "30.000"), "admin");
-        var b = chenVao(() -> bienDongHoService.dongHo(ho.getId(), dong(), "admin"),
+        var b = chenVao(() -> bienDongHoService.ngungHoatDongHo(ho.getId(), dong(), "admin"),
                 () -> kyThuService.lapKy(phi.getId(), ThuPhiTest.thang(9, 2026), "admin"));
         b.get(5, TimeUnit.SECONDS);
         assertThat(nopTienService.thuPhiCuaHo(ho.getId(), true).phaiThu()).as("hộ đã đóng không được có khoản mới").isEmpty();
@@ -375,7 +375,7 @@ class BienDongHoTest {
 
     @Test
     void dangDongHoThiThemNguoiPhaiChoRoiBiTuChoi() throws Exception {
-        var b = chenVao(() -> bienDongHoService.dongHo(ho.getId(), dong(), "admin"), () -> them("BD09", "Người mới"));
+        var b = chenVao(() -> bienDongHoService.ngungHoatDongHo(ho.getId(), dong(), "admin"), () -> them("BD09", "Người mới"));
         assertThatThrownBy(() -> b.get(5, TimeUnit.SECONDS)).hasMessageContaining("đã đóng");
         assertThat(nhanKhauService.dangO(ho.getId())).isEmpty();
     }

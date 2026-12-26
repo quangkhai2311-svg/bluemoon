@@ -14,7 +14,7 @@ public class QuyenXemCccd {
         this.quyen = quyen;
     }
 
-    public boolean duoc() {
+    public boolean duocXem() {
         String bang = BangEntity.tenBang(NhanKhau.class);
         return quyen.choPhep(bang + ":w") || quyen.choPhep(bang + ":e");
     }

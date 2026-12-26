@@ -13,13 +13,13 @@ import java.util.concurrent.locks.ReentrantLock;
 final class HangDoiUuTien {
 
     private static final class NguoiCho implements Comparable<NguoiCho> {
-        final long moc;
+        final long mocUuTien;
         final long thuTu;
         final Thread luong = Thread.currentThread();
         final Condition toiLuot;
 
-        NguoiCho(long moc, long thuTu, Condition toiLuot) {
-            this.moc = moc;
+        NguoiCho(long mocUuTien, long thuTu, Condition toiLuot) {
+            this.mocUuTien = mocUuTien;
             this.thuTu = thuTu;
             this.toiLuot = toiLuot;
         }
@@ -27,7 +27,7 @@ final class HangDoiUuTien {
         @Override
         public int compareTo(NguoiCho k) {
             // Mốc lấy từ nanoTime nên phải so bằng hiệu, vì giá trị này có thể tràn số.
-            return moc != k.moc ? Long.signum(moc - k.moc) : Long.compare(thuTu, k.thuTu);
+            return mocUuTien != k.mocUuTien ? Long.signum(mocUuTien - k.mocUuTien) : Long.compare(thuTu, k.thuTu);
         }
     }
 
@@ -37,27 +37,27 @@ final class HangDoiUuTien {
     private volatile Thread nguoiGiu;
 
     /** @param han theo {@link System#nanoTime()}; quá hạn thì rời hàng và trả false */
-    boolean vao(long moc, long han) throws InterruptedException {
+    boolean vao(long mocUuTien, long han) throws InterruptedException {
         khoa.lockInterruptibly();
         try {
             if (nguoiGiu == null) {
                 nguoiGiu = Thread.currentThread();
                 return true;
             }
-            var toi = new NguoiCho(moc, soThuTu++, khoa.newCondition());
-            dangCho.add(toi);
+            var luotCuaToi = new NguoiCho(mocUuTien, soThuTu++, khoa.newCondition());
+            dangCho.add(luotCuaToi);
             try {
-                while (nguoiGiu != toi.luong) {
-                    long con = han - System.nanoTime();
-                    if (con <= 0) return false;
-                    toi.toiLuot.awaitNanos(con);
+                while (nguoiGiu != luotCuaToi.luong) {
+                    long conLaiNano = han - System.nanoTime();
+                    if (conLaiNano <= 0) return false;
+                    luotCuaToi.toiLuot.awaitNanos(conLaiNano);
                 }
                 return true;
             } catch (InterruptedException e) {
-                if (nguoiGiu == toi.luong) chuyenLuot(); // vừa được trao lượt thì bị ngắt
+                if (nguoiGiu == luotCuaToi.luong) chuyenLuot(); // vừa được trao lượt thì bị ngắt
                 throw e;
             } finally {
-                dangCho.remove(toi);
+                dangCho.remove(luotCuaToi);
             }
         } finally {
             khoa.unlock();
@@ -74,9 +74,9 @@ final class HangDoiUuTien {
     }
 
     private void chuyenLuot() {
-        NguoiCho ke = dangCho.poll();
-        nguoiGiu = ke == null ? null : ke.luong;
-        if (ke != null) ke.toiLuot.signal();
+        NguoiCho nguoiKeTiep = dangCho.poll();
+        nguoiGiu = nguoiKeTiep == null ? null : nguoiKeTiep.luong;
+        if (nguoiKeTiep != null) nguoiKeTiep.toiLuot.signal();
     }
 
     boolean luongNayDangGiu() {

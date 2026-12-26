@@ -55,19 +55,19 @@ public class DotDongGop implements ThucThe {
     public String getNguoiMo() { return nguoiMo; }
 
     /** Nhận một lần đóng góp mới. US-012 AC4: đợt đã kết thúc hoặc chưa bắt đầu thì không nhận, hộ đã đóng cũng vậy. */
-    public DongGop nhan(DongGop moi, LocalDate ngay) {
+    public DongGop nhanDongGopMoi(DongGop moi, LocalDate ngay) {
         if (ngay.isAfter(ngayKetThuc)) {
             throw new NghiepVuException("soTien", "Đợt đã kết thúc ngày " + ngayKetThuc.format(NgayThang.HIEN_THI) + ", không nhận đóng góp");
         }
         if (ngay.isBefore(ngayBatDau)) {
             throw new NghiepVuException("soTien", "Đợt bắt đầu nhận đóng góp từ ngày " + ngayBatDau.format(NgayThang.HIEN_THI));
         }
-        if (moi.getHo().getNgayDong() != null) throw new NghiepVuException("hoId", "Hộ này đã đóng, không nhận đóng góp mới");
+        if (moi.getHo().getNgayNgungHoatDong() != null) throw new NghiepVuException("hoId", "Hộ này đã đóng, không nhận đóng góp mới");
         return moi;
     }
 
     /** Đợt có nhận đóng góp vào ngày này không (tính cả ngày bắt đầu và ngày kết thúc). */
-    public boolean nhanDongGop(LocalDate ngay) {
+    public boolean dangNhanDongGop(LocalDate ngay) {
         return !ngay.isBefore(ngayBatDau) && !ngay.isAfter(ngayKetThuc);
     }
 

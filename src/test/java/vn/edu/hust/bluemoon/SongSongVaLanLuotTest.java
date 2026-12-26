@@ -38,8 +38,8 @@ import vn.edu.hust.bluemoon.chung.NghiepVuException;
 import vn.edu.hust.bluemoon.cudan.dto.CanHoForm;
 import vn.edu.hust.bluemoon.cudan.dto.ChuyenDiForm;
 import vn.edu.hust.bluemoon.cudan.dto.DoiChuHoForm;
-import vn.edu.hust.bluemoon.cudan.dto.DongHoForm;
-import vn.edu.hust.bluemoon.cudan.dto.DungTamTruForm;
+import vn.edu.hust.bluemoon.cudan.dto.NgungHoatDongHoForm;
+import vn.edu.hust.bluemoon.cudan.dto.KetThucTamTruForm;
 import vn.edu.hust.bluemoon.cudan.dto.HoForm;
 import vn.edu.hust.bluemoon.cudan.dto.NhanKhauForm;
 import vn.edu.hust.bluemoon.cudan.dto.NhapHoForm;
@@ -238,9 +238,9 @@ class SongSongVaLanLuotTest {
                 bienDongHoService.tachHo(ho, f, "admin");
             });
             case 6, 7, 24, 25 -> new Viec("dongHo" + thamSo, () -> {
-                var f = new DongHoForm();
+                var f = new NgungHoatDongHoForm();
                 f.setNgayDong(NAY);
-                bienDongHoService.dongHo(ho, f, "admin");
+                bienDongHoService.ngungHoatDongHo(ho, f, "admin");
             });
             case 8 -> new Viec("nhapHo" + thamSo, () -> {
                 var f = new NhapHoForm();

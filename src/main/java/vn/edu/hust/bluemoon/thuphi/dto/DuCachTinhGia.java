@@ -24,10 +24,10 @@ public @interface DuCachTinhGia {
         @Override
         public boolean isValid(KhoanThuForm f, ConstraintValidatorContext c) {
             if (f.getLoai() != LoaiKhoanThu.BAT_BUOC) return true;
-            BigDecimal gia = SoTien.doc(f.getDonGia());
+            BigDecimal donGia = SoTien.doc(f.getDonGia());
             boolean duCachTinh = BaoLoi.taiTruong(c, "cachTinh", f.getCachTinh() == null ? "Chưa chọn cách tính" : null);
             boolean duGia = BaoLoi.taiTruong(c, "donGia", f.getDonGia() == null ? "Chưa nhập đơn giá"
-                    : gia != null && gia.signum() == 0 ? "Đơn giá khoản bắt buộc phải lớn hơn 0" : null);
+                    : donGia != null && donGia.signum() == 0 ? "Đơn giá khoản bắt buộc phải lớn hơn 0" : null);
             return duCachTinh && duGia;
         }
     }

@@ -32,13 +32,13 @@ class BaoDaLuu {
             events.publishEvent(new DaLuu(Set.of(bang)));
             return;
         }
-        Cho cho = TransactionSynchronizationManager.getSynchronizations().stream()
-                .filter(Cho.class::isInstance).map(Cho.class::cast).findFirst().orElse(null);
-        if (cho == null) TransactionSynchronizationManager.registerSynchronization(cho = new Cho());
-        cho.cacBang.add(bang);
+        ChoBaoDaLuu choBaoDaLuu = TransactionSynchronizationManager.getSynchronizations().stream()
+                .filter(ChoBaoDaLuu.class::isInstance).map(ChoBaoDaLuu.class::cast).findFirst().orElse(null);
+        if (choBaoDaLuu == null) TransactionSynchronizationManager.registerSynchronization(choBaoDaLuu = new ChoBaoDaLuu());
+        choBaoDaLuu.cacBang.add(bang);
     }
 
-    private final class Cho implements TransactionSynchronization, Ordered {
+    private final class ChoBaoDaLuu implements TransactionSynchronization, Ordered {
         private final Set<String> cacBang = new LinkedHashSet<>();
 
         @Override

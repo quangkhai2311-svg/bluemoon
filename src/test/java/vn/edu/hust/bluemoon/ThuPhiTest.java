@@ -139,10 +139,10 @@ class ThuPhiTest {
             f.setNgayBatDau("2026-12-01");
             f.setNgayKetThuc("2026-12-31");
             DotDongGop d = khoanThuService.moDot(tn.getId(), f, "canbothu");
-            assertThat(d.nhanDongGop(LocalDate.of(2026, 12, 1))).isTrue();
-            assertThat(d.nhanDongGop(LocalDate.of(2026, 12, 31))).isTrue();
-            assertThat(d.nhanDongGop(LocalDate.of(2026, 11, 30))).isFalse();
-            assertThat(d.nhanDongGop(LocalDate.of(2027, 1, 1))).isFalse();
+            assertThat(d.dangNhanDongGop(LocalDate.of(2026, 12, 1))).isTrue();
+            assertThat(d.dangNhanDongGop(LocalDate.of(2026, 12, 31))).isTrue();
+            assertThat(d.dangNhanDongGop(LocalDate.of(2026, 11, 30))).isFalse();
+            assertThat(d.dangNhanDongGop(LocalDate.of(2027, 1, 1))).isFalse();
             assertThat(khoanThuService.chiTiet(tn.getId()).dsDot()).hasSize(1);
         }
 
@@ -259,7 +259,7 @@ class ThuPhiTest {
             assertThat(kq.soChuaLapDuoc()).isEqualTo(1);
             assertThat(p2.getTrangThai()).isEqualTo(TrangThaiPhaiThu.CHUA_LAP_DUOC);
             assertThat(p2.getSoPhaiThu()).isNull();
-            assertThat(p2.getLyDo()).contains("A1204").contains("chưa có diện tích");
+            assertThat(p2.getLyDoChuaLap()).contains("A1204").contains("chưa có diện tích");
             assertThatThrownBy(() -> nopTienService.ghi(nop(p2, "1.000"), "thuquy"))
                     .isInstanceOf(NghiepVuException.class).hasMessageContaining("chưa lập được");
 

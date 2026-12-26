@@ -37,8 +37,8 @@ public class BoKiemTraQuyen {
         Authentication auth = SecurityContextHolder.getContext().getAuthentication();
         PhienQuyen phien = layPhien(auth);
         if (phien == null) return false;
-        for (String yc : yeuCau) {
-            if (!phien.kiemTraVaGhiNho(yc)) {
+        for (String mucYeuCau : yeuCau) {
+            if (!phien.kiemTraVaGhiNho(mucYeuCau)) {
                 return false;
             }
         }

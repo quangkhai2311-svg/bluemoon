@@ -23,23 +23,23 @@ public class SoBienDong {
     }
 
     /** Ghi vào hộ mà người này đang thuộc về; người đã chuyển đi vẫn thuộc hộ cũ. */
-    public void ghi(NhanKhau nk, LoaiBienDong loai, LocalDate ngay, String diaDiem, String nguoiGhi) {
-        db.them(new BienDong(nk, nk.getHo(), loai, ngay, diaDiem, nguoiGhi, LocalDateTime.now(clock)));
+    public void ghi(NhanKhau nhanKhau, LoaiBienDong loai, LocalDate ngay, String diaDiem, String nguoiGhi) {
+        db.them(new BienDong(nhanKhau, nhanKhau.getHo(), loai, ngay, diaDiem, nguoiGhi, LocalDateTime.now(clock)));
     }
 
     /** Tách một người sang hộ mới trong cùng ngày: một dòng đi ở hộ cũ, một dòng đến ở hộ mới. */
-    public void tachSang(NhanKhau nk, Ho moi, String quanHe, LocalDate ngay, String nguoiGhi) {
-        String maCu = nk.getHo().getMaHo();
-        ghi(nk, LoaiBienDong.CHUYEN_DI, ngay, "Tách sang hộ " + moi.getMaHo(), nguoiGhi);
-        nk.chuyenDen(moi, quanHe);
-        ghi(nk, LoaiBienDong.CHUYEN_DEN, ngay, "Tách từ hộ " + maCu, nguoiGhi);
+    public void tachSang(NhanKhau nhanKhau, Ho moi, String quanHe, LocalDate ngay, String nguoiGhi) {
+        String maCu = nhanKhau.getHo().getMaHo();
+        ghi(nhanKhau, LoaiBienDong.CHUYEN_DI, ngay, "Tách sang hộ " + moi.getMaHo(), nguoiGhi);
+        nhanKhau.chuyenDen(moi, quanHe);
+        ghi(nhanKhau, LoaiBienDong.CHUYEN_DEN, ngay, "Tách từ hộ " + maCu, nguoiGhi);
     }
 
     /** Như {@link #tachSang} nhưng là nhập vào một hộ đang có. */
-    public void nhapVao(NhanKhau nk, Ho moi, String quanHe, LocalDate ngay, String nguoiGhi) {
-        String maCu = nk.getHo().getMaHo();
-        ghi(nk, LoaiBienDong.CHUYEN_DI, ngay, "Hộ " + moi.getMaHo(), nguoiGhi);
-        nk.chuyenDen(moi, quanHe);
-        ghi(nk, LoaiBienDong.CHUYEN_DEN, ngay, "Hộ " + maCu, nguoiGhi);
+    public void nhapVao(NhanKhau nhanKhau, Ho moi, String quanHe, LocalDate ngay, String nguoiGhi) {
+        String maCu = nhanKhau.getHo().getMaHo();
+        ghi(nhanKhau, LoaiBienDong.CHUYEN_DI, ngay, "Hộ " + moi.getMaHo(), nguoiGhi);
+        nhanKhau.chuyenDen(moi, quanHe);
+        ghi(nhanKhau, LoaiBienDong.CHUYEN_DEN, ngay, "Hộ " + maCu, nguoiGhi);
     }
 }

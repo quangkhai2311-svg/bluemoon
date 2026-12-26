@@ -33,7 +33,7 @@ public class DongGop implements ThucThe {
 
     @ManyToOne(optional = false, fetch = FetchType.LAZY)
     @JoinColumn(name = "dot_dong_gop_id", nullable = false)
-    private DotDongGop dot;
+    private DotDongGop dotDongGop;
 
     @ManyToOne(optional = false, fetch = FetchType.LAZY)
     @JoinColumn(name = "ho_id", nullable = false)
@@ -43,7 +43,7 @@ public class DongGop implements ThucThe {
     private BigDecimal soTien;
 
     @Column(name = "nguoi_dong", length = 100)
-    private String nguoiDong;
+    private String nguoiDongGop;
 
     @Column(name = "nguoi_thu", nullable = false, length = 50)
     private String nguoiThu;
@@ -83,18 +83,18 @@ public class DongGop implements ThucThe {
     protected DongGop() {
     }
 
-    public DongGop(String maPhien, DotDongGop dot, Ho ho, BigDecimal soTien, String nguoiDong, String nguoiThu,
+    public DongGop(String maPhien, DotDongGop dotDongGop, Ho ho, BigDecimal soTien, String nguoiDongGop, String nguoiThu,
             LocalDateTime thoiDiem, String ghiChu, String tenNguoiThu) {
-        this(maPhien, dot, ho, soTien, nguoiDong, nguoiThu, thoiDiem, ghiChu, tenNguoiThu, HinhThucThanhToan.TIEN_MAT);
+        this(maPhien, dotDongGop, ho, soTien, nguoiDongGop, nguoiThu, thoiDiem, ghiChu, tenNguoiThu, HinhThucThanhToan.TIEN_MAT);
     }
 
-    public DongGop(String maPhien, DotDongGop dot, Ho ho, BigDecimal soTien, String nguoiDong, String nguoiThu,
+    public DongGop(String maPhien, DotDongGop dotDongGop, Ho ho, BigDecimal soTien, String nguoiDongGop, String nguoiThu,
             LocalDateTime thoiDiem, String ghiChu, String tenNguoiThu, HinhThucThanhToan hinhThuc) {
         this.maPhien = maPhien;
-        this.dot = dot;
+        this.dotDongGop = dotDongGop;
         this.ho = ho;
         this.soTien = soTien;
-        this.nguoiDong = nguoiDong;
+        this.nguoiDongGop = nguoiDongGop;
         this.nguoiThu = nguoiThu;
         this.chuHoLucThu = ho.getNguoiDaiDien();
         this.tenNguoiThu = tenNguoiThu;
@@ -106,10 +106,10 @@ public class DongGop implements ThucThe {
 
     public Long getId() { return id; }
     public String getMaPhien() { return maPhien; }
-    public DotDongGop getDot() { return dot; }
+    public DotDongGop getDotDongGop() { return dotDongGop; }
     public Ho getHo() { return ho; }
     public BigDecimal getSoTien() { return soTien; }
-    public String getNguoiDong() { return nguoiDong; }
+    public String getNguoiDongGop() { return nguoiDongGop; }
     public String getNguoiThu() { return nguoiThu; }
     public LocalDateTime getThoiDiem() { return thoiDiem; }
     public String getGhiChu() { return ghiChu; }
@@ -121,8 +121,8 @@ public class DongGop implements ThucThe {
     public int getSoLanIn() { return soLanIn; }
     /** Như {@link LanNop#cungNoiDung}. */
     private boolean cungNoiDung(DongGop khac) {
-        return dot.getId().equals(khac.dot.getId()) && ho.getId().equals(khac.ho.getId()) && soTien.compareTo(khac.soTien) == 0
-                && Objects.equals(nguoiDong, khac.nguoiDong) && Objects.equals(ghiChu, khac.ghiChu)
+        return dotDongGop.getId().equals(khac.dotDongGop.getId()) && ho.getId().equals(khac.ho.getId()) && soTien.compareTo(khac.soTien) == 0
+                && Objects.equals(nguoiDongGop, khac.nguoiDongGop) && Objects.equals(ghiChu, khac.ghiChu)
                 && Objects.equals(nguoiThu, khac.nguoiThu) && hinhThuc == khac.hinhThuc;
     }
 

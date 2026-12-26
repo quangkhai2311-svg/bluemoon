@@ -47,7 +47,7 @@ public class Ho implements CoPhienBan {
     private LocalDate ngayLap;
 
     @Column(name = "ngay_dong")
-    private LocalDate ngayDong;
+    private LocalDate ngayNgungHoatDong;
 
     @Version
     @Column(name = "phien_ban", nullable = false, columnDefinition = "bigint default 0")
@@ -73,14 +73,14 @@ public class Ho implements CoPhienBan {
     public LocalDate getNgayLap() { return ngayLap; }
     @Override
     public Long getPhienBan() { return phienBan; }
-    public LocalDate getNgayDong() { return ngayDong; }
+    public LocalDate getNgayNgungHoatDong() { return ngayNgungHoatDong; }
     public Long getChuHoId() { return chuHo == null ? null : chuHo.getId(); }
 
-    public boolean daDong() { return ngayDong != null; }
+    public boolean daNgungHoatDong() { return ngayNgungHoatDong != null; }
 
     /** Hộ đã đóng chỉ còn để tra cứu. Null khi hộ đang hoạt động. */
-    public String lyDoDaDong() {
-        return ngayDong == null ? null : "Hộ " + maHo + " đã đóng từ " + ngayDong.format(NgayThang.HIEN_THI) + ", không sửa được nữa";
+    public String lyDoDaNgungHoatDong() {
+        return ngayNgungHoatDong == null ? null : "Hộ " + maHo + " đã đóng từ " + ngayNgungHoatDong.format(NgayThang.HIEN_THI) + ", không sửa được nữa";
     }
 
     public void doiChuHo(NhanKhau chuHoMoi) {
@@ -93,15 +93,15 @@ public class Ho implements CoPhienBan {
         this.chuHo = null;
     }
 
-    public void dong(LocalDate ngay) {
-        this.ngayDong = ngay;
+    public void ngungHoatDong(LocalDate ngay) {
+        this.ngayNgungHoatDong = ngay;
         this.canHoDangOId = null;
         this.chuHo = null;
     }
 
     /** US-003: mã hộ và căn hộ không sửa vì các kỳ thu đã lập tham chiếu tới. */
     public void capNhat(String nguoiDaiDien, String soDienThoai) {
-        if (ngayDong != null) throw new NghiepVuException("chung", lyDoDaDong());
+        if (ngayNgungHoatDong != null) throw new NghiepVuException("chung", lyDoDaNgungHoatDong());
         if (chuHo != null && !this.nguoiDaiDien.equals(nguoiDaiDien)) {
             throw new NghiepVuException("nguoiDaiDien", "Chủ hộ là một nhân khẩu trong hộ, hãy dùng Đổi chủ hộ");
         }

@@ -13,7 +13,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 import vn.edu.hust.bluemoon.api.ExcelHttp;
 import vn.edu.hust.bluemoon.cauhinh.baomat.YeuCauQuyen;
-import vn.edu.hust.bluemoon.cudan.dto.DungTamTruForm;
+import vn.edu.hust.bluemoon.cudan.dto.KetThucTamTruForm;
 import vn.edu.hust.bluemoon.cudan.dto.TamTruForm;
 import vn.edu.hust.bluemoon.cudan.dto.TraCuuNhanKhauDto;
 import vn.edu.hust.bluemoon.cudan.entity.LoaiCuTru;
@@ -65,7 +65,7 @@ public class CuDanMoRongApiController {
 
     @PostMapping("/ho/{hoId}/tam-tru/{id}/ket-thuc")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void ketThucTamTru(@PathVariable Long hoId, @PathVariable Long id, @RequestBody DungTamTruForm form) {
+    public void ketThucTamTru(@PathVariable Long hoId, @PathVariable Long id, @RequestBody KetThucTamTruForm form) {
         tamTruService.ketThuc(hoId, id, form);
     }
 
@@ -106,7 +106,7 @@ public class CuDanMoRongApiController {
             return new TamTruDto(t.getId(), t.getNhanKhau().getId(), t.getNhanKhau().getMaNhanKhau(),
                     t.getNhanKhau().getHoTen(), t.getLoai().name(), t.getLoai().getTen(),
                     t.getTuNgay(), t.getDenNgay(), t.getDiaDiem(), t.getLyDo(),
-                    t.getNguoiGhi(), t.getThoiDiemGhi(), t.getNgayDung());
+                    t.getNguoiGhi(), t.getThoiDiemGhi(), t.getNgayNgungHieuLuc());
         }
     }
 

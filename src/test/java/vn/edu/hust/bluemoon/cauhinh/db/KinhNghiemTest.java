@@ -20,12 +20,12 @@ class KinhNghiemTest {
         k.docKhongGiu(List.of(Ho.class));
         assertThat(k.canKhoaSom(Ho.class)).isFalse();
 
-        k.hong();
+        k.ghiNhanHong();
         assertThat(k.canKhoaSom(Ho.class)).isTrue();
         assertThat(k.canKhoaSom(CanHo.class)).isFalse();
 
         gio.set(TimeUnit.MINUTES.toNanos(9));
-        k.hong();
+        k.ghiNhanHong();
         gio.set(TimeUnit.MINUTES.toNanos(18));
         assertThat(k.canKhoaSom(Ho.class)).as("lần hỏng sau tính lại từ đầu").isTrue();
         gio.set(TimeUnit.MINUTES.toNanos(20));
@@ -42,7 +42,7 @@ class KinhNghiemTest {
         thua.docKhongGiu(List.of(Ho.class));
         thang.docKhongGiu(List.of(Ho.class, CanHo.class));
         khongLienQuan.docKhongGiu(List.of(CanHo.class));
-        thua.hong();
+        thua.ghiNhanHong();
         assertThat(thang.canKhoaSom(Ho.class)).isTrue();
         assertThat(thang.canKhoaSom(CanHo.class)).isFalse();
         assertThat(khongLienQuan.canKhoaSom(Ho.class)).as("không đọc bảng đó thì khỏi khóa").isFalse();

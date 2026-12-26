@@ -37,44 +37,44 @@ public class VeSse {
         this.clock = clock;
     }
 
-    public String cap(String tenDangNhap, long phienBan, long hetHanGiay) {
+    public String capVe(String tenDangNhap, long phienBan, long hetHanGiay) {
         String ma = UUID.randomUUID().toString();
-        JwtService.ThongTinToken tt = new JwtService.ThongTinToken(tenDangNhap, phienBan, hetHanGiay);
+        JwtService.ThongTinToken thongTin = new JwtService.ThongTinToken(tenDangNhap, phienBan, hetHanGiay);
         if (redis != null) {
             try {
-                redis.opsForValue().set(TIEN_TO + ma, maHoa(tt), HAN_VE);
+                redis.opsForValue().set(TIEN_TO + ma, maHoa(thongTin), HAN_VE);
                 return ma;
             } catch (RuntimeException e) {
                 log.warn("Redis lỗi khi cấp vé SSE, tạm dùng bộ nhớ cục bộ: {}", e.getMessage());
             }
         }
-        cucBo.put(ma, tt);
+        cucBo.put(ma, thongTin);
         return ma;
     }
 
     /** Đổi vé một lần rồi hủy ngay; hết hạn hoặc không hợp lệ trả rỗng. */
-    public Optional<JwtService.ThongTinToken> doi(String ma) {
+    public Optional<JwtService.ThongTinToken> doiVe(String ma) {
         if (ma == null || ma.isBlank() || ma.length() > 64) return Optional.empty();
-        JwtService.ThongTinToken tt = null;
+        JwtService.ThongTinToken thongTin = null;
         if (redis != null) {
             try {
                 String raw = redis.opsForValue().getAndDelete(TIEN_TO + ma);
-                if (raw != null) tt = giaiMa(raw);
+                if (raw != null) thongTin = giaiMa(raw);
             } catch (RuntimeException e) {
                 log.warn("Redis lỗi khi đổi vé SSE: {}", e.getMessage());
             }
         }
-        if (tt == null) {
-            tt = cucBo.asMap().remove(ma);
+        if (thongTin == null) {
+            thongTin = cucBo.asMap().remove(ma);
         }
-        if (tt == null || tt.hetHanGiay() <= Instant.now(clock).getEpochSecond()) {
+        if (thongTin == null || thongTin.hetHanGiay() <= Instant.now(clock).getEpochSecond()) {
             return Optional.empty();
         }
-        return Optional.of(tt);
+        return Optional.of(thongTin);
     }
 
-    private static String maHoa(JwtService.ThongTinToken tt) {
-        return tt.phienBan() + "|" + tt.hetHanGiay() + "|" + tt.tenDangNhap();
+    private static String maHoa(JwtService.ThongTinToken thongTin) {
+        return thongTin.phienBan() + "|" + thongTin.hetHanGiay() + "|" + thongTin.tenDangNhap();
     }
 
     private static JwtService.ThongTinToken giaiMa(String raw) {

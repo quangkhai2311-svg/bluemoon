@@ -10,8 +10,8 @@ public record ThangNam(@ThangHopLe int thang, @NamHopLe int nam) {
 
     /** Bỏ trống thì lấy tháng, năm hiện tại. */
     public static ThangNam tu(Integer thang, Integer nam, Clock clock) {
-        LocalDate nay = LocalDate.now(clock);
-        return new ThangNam(thang == null ? nay.getMonthValue() : thang, nam == null ? nay.getYear() : nam);
+        LocalDate homNay = LocalDate.now(clock);
+        return new ThangNam(thang == null ? homNay.getMonthValue() : thang, nam == null ? homNay.getYear() : nam);
     }
 
     public LocalDate dauThang() {

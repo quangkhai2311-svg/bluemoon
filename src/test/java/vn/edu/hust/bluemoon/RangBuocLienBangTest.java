@@ -35,7 +35,7 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.core.context.SecurityContextImpl;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import vn.edu.hust.bluemoon.chung.NghiepVuException;
-import vn.edu.hust.bluemoon.cudan.dto.DongHoForm;
+import vn.edu.hust.bluemoon.cudan.dto.NgungHoatDongHoForm;
 import vn.edu.hust.bluemoon.cudan.service.BienDongHoService;
 import vn.edu.hust.bluemoon.cudan.service.CanHoService;
 import vn.edu.hust.bluemoon.cudan.service.HoService;
@@ -134,13 +134,13 @@ class RangBuocLienBangTest {
     }
 
     private Object dongHo() {
-        var f = new DongHoForm();
+        var f = new NgungHoatDongHoForm();
         f.setNgayDong(LocalDate.now().toString());
-        return bienDongHoService.dongHo(ho, f, "admin");
+        return bienDongHoService.ngungHoatDongHo(ho, f, "admin");
     }
 
     private boolean daDong() {
-        return hoService.lay(ho).daDong();
+        return hoService.lay(ho).daNgungHoatDong();
     }
 
     private BigDecimal no() {

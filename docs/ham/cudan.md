@@ -10,12 +10,12 @@ Việc nào dựa vào hộ (thêm người, ghi tạm trú) thì `canDua` hộ.
 
 ### `cudan.entity.Ho`
 - `Long getId()`, `String getMaHo()`, `CanHo getCanHo()`, `String getNguoiDaiDien()`, `String getSoDienThoai()`, `LocalDate getNgayLap()`, `Long getPhienBan()`: thông tin hộ.
-- `LocalDate getNgayDong()`: null khi đang hoạt động.
+- `LocalDate getNgayNgungHoatDong()`: null khi đang hoạt động.
 - `Long getChuHoId()`: null khi chưa có chủ hộ.
 - `void doiChuHo(NhanKhau chuHoMoi)`: đổi cả tên người đại diện. Quan hệ của từng người phải tự đặt lại.
 - `void boChuHo()`: chỉ khi người cuối cùng rời đi.
-- `void dong(LocalDate ngay)`: đóng hộ, bỏ chủ hộ, trả căn hộ. Chỉ sửa dòng hộ. Phải tự chuyển hết người đi trước.
-- `boolean daDong()`, `String lyDoDaDong()`: hộ đã đóng; câu báo là null khi đang hoạt động, dùng trong `@Luat`.
+- `void ngungHoatDong(LocalDate ngay)`: đóng hộ, bỏ chủ hộ, trả căn hộ. Chỉ sửa dòng hộ. Phải tự chuyển hết người đi trước.
+- `boolean daNgungHoatDong()`, `String lyDoDaNgungHoatDong()`: hộ đã đóng; câu báo là null khi đang hoạt động, dùng trong `@Luat`.
 - `void capNhat(String nguoiDaiDien, String soDienThoai)`: sửa thông tin liên hệ; 400 nếu hộ đã đóng, hoặc đổi tên người đại diện khi hộ có chủ hộ.
 
 ### `cudan.entity.NhanKhau`
@@ -27,7 +27,7 @@ Việc nào dựa vào hộ (thêm người, ghi tạm trú) thì `canDua` hộ.
 
 ### `cudan.entity.TamTruTamVang`
 - `NhanKhau getNhanKhau()`, `Ho getHo()`, `LoaiTamTru getLoai()`, `LocalDate getTuNgay()`, `LocalDate getDenNgay()`: một đợt của một người tại một hộ.
-- `LocalDate getNgayDung()`: null khi còn hiệu lực hết đợt.
+- `LocalDate getNgayNgungHieuLuc()`: null khi còn hiệu lực hết đợt.
 - `void ketThuc(LocalDate ngay, LocalDate homNay)`: dừng sớm; 400 nếu đã dừng hoặc ngày không hợp lệ.
 - `boolean baoGom(LocalDate ngay)`: đợt có hiệu lực vào ngày đó.
 
@@ -75,10 +75,10 @@ DTO để hiển thị, có phân trang:
 - `TraCuuNhanKhau(TrangThaiCuTru trangThai, String maHo, String maCanHo, String hoTen, LocalDate homNay, String loaiLoc, Pageable trang)`, `TraCuuNhanKhauSauId(TrangThaiCuTru trangThai, String maHo, String maCanHo, String hoTen, LocalDate homNay, String loaiLoc, Long sauId, Pageable trang)`: `List<TraCuuNhanKhauDto>`; tiêu chí trống thì bỏ qua.
 - `SoHoTheoTungDienTich()`: `List<SoHoTheoDienTich>`, để tính thử tiền kỳ thu.
 - `CanThieuDienTich(Pageable trang)`: `List<String>`, mã căn đang có người ở mà chưa có diện tích.
-- `MaTheoCccd(String soCccd, Long tru)`: `List<String>`, mã những người mang số này, trừ người có ID `tru`. CSDL cũng có UNIQUE.
+- `MaTheoCccd(String soCccd, Long boQuaNhanKhauId)`: `List<String>`, mã những người mang số này, trừ người có ID `tru`. CSDL cũng có UNIQUE.
 
 Lệnh hàng loạt:
-- `DungTamTru(Collection<Long> nhanKhauIds, Long hoId, LocalDate ngay)`: dừng mọi đợt còn hiệu lực của những người này tại hộ, trả số đợt. Danh sách rỗng thì không làm gì. Phải đang giữ những người đó.
+- `NgungTamTru(Collection<Long> nhanKhauIds, Long hoId, LocalDate ngay)`: dừng mọi đợt còn hiệu lực của những người này tại hộ, trả số đợt. Danh sách rỗng thì không làm gì. Phải đang giữ những người đó.
 
 ## Service
 ### `cudan.service.HoService`
@@ -88,7 +88,7 @@ Lệnh hàng loạt:
 ### `cudan.service.BienDongHoService`
 - `Ho doiChuHo(Long hoId, DoiChuHoForm f)`: cần quan hệ mới của mọi người còn lại.
 - `Ho tachHo(Long hoId, TachHoForm f, String nguoiGhi)`: trả hộ mới.
-- `Ho dongHo(Long hoId, DongHoForm f, String nguoiGhi)`: cả hộ chuyển đi; còn nợ thì từ chối.
+- `Ho ngungHoatDongHo(Long hoId, NgungHoatDongHoForm f, String nguoiGhi)`: cả hộ chuyển đi; còn nợ thì từ chối.
 
 ### `cudan.service.NhapHoService`
 - `Ho nhap(Long hoId, NhapHoForm f, String nguoiGhi)`: mọi người của hộ này sang hộ `hoDichId` rồi đóng hộ này; trả hộ nhận.
@@ -103,20 +103,20 @@ Lệnh hàng loạt:
 
 ### `cudan.service.TamTruService`
 - `TamTruTamVang ghi(Long hoId, TamTruForm f, String nguoiGhi)`: từ chối nếu trùng thời gian.
-- `TamTruTamVang ketThuc(Long hoId, Long id, DungTamTruForm f)`: dừng sớm một đợt.
+- `TamTruTamVang ketThuc(Long hoId, Long id, KetThucTamTruForm f)`: dừng sớm một đợt.
 - `Map<Long, String> cuTruHomNay(Long hoId)`, `Map<Long, String> cuTru(Long hoId, LocalDate ngay)`: chữ để hiển thị theo id nhân khẩu, ví dụ "Tạm trú đến 31/05/2027". Không có mặt là thường trú.
 
 ### `cudan.service.SoBienDong`
-- `void ghi(NhanKhau nk, LoaiBienDong loai, LocalDate ngay, String diaDiem, String nguoiGhi)`: thêm một dòng lịch sử vào hộ mà người đó đang thuộc về, nên đổi hộ trước rồi mới ghi dòng đến. `diaDiem` là nơi đi hoặc nơi đến, tối đa 255 ký tự. Phải đang giữ cả người và hộ.
-- `void tachSang(NhanKhau nk, Ho moi, String quanHe, LocalDate ngay, String nguoiGhi)`, `void nhapVao(NhanKhau nk, Ho moi, String quanHe, LocalDate ngay, String nguoiGhi)`: đổi hộ cho một người và ghi cả hai dòng lịch sử. Phải đang giữ người và hai hộ.
+- `void ghi(NhanKhau nhanKhau, LoaiBienDong loai, LocalDate ngay, String diaDiem, String nguoiGhi)`: thêm một dòng lịch sử vào hộ mà người đó đang thuộc về, nên đổi hộ trước rồi mới ghi dòng đến. `diaDiem` là nơi đi hoặc nơi đến, tối đa 255 ký tự. Phải đang giữ cả người và hộ.
+- `void tachSang(NhanKhau nhanKhau, Ho moi, String quanHe, LocalDate ngay, String nguoiGhi)`, `void nhapVao(NhanKhau nhanKhau, Ho moi, String quanHe, LocalDate ngay, String nguoiGhi)`: đổi hộ cho một người và ghi cả hai dòng lịch sử. Phải đang giữ người và hai hộ.
 
 ### `cudan.service.LuatCuDan`
 Mỗi thao tác một record luật, gắn bằng `@TheoLuat`. Thao tác mới thì thêm một record vào đây. Thao tác trên một hộ thì cài `TrenHo` (cần `DaLay d`, `Long hoId`): có sẵn luật "hộ đang hoạt động", `ho()` và `nguoi()`. Thao tác ghi hồ sơ một người thì cài `GhiMotNguoi`, thao tác nhận danh sách `QuanHeForm` thì cài `KhaiQuanHe`: có sẵn luật một hộ một chủ hộ và không khai trùng người.
 - `static String truocBienDongGanNhat(DbGateway db, String ngayNhap, Stream<NhanKhau> nguoi)`: câu báo nếu ngày này trước biến động gần nhất của ai đó. Mọi thao tác ghi `BienDong` đều cần luật này.
-- `static String cccdDaCo(DbGateway db, String soCccd, Long tru)`: câu báo nếu người khác đã mang số này.
+- `static String cccdDaCo(DbGateway db, String soCccd, Long boQuaNhanKhauId)`: câu báo nếu người khác đã mang số này.
 
-### `cudan.service.DieuKienDongHo`
-- `long soKhoanConNo(Long hoId)`: số khoản phí chưa nộp đủ, không cần quyền xem công nợ. Muốn số này không tăng nữa thì phải đang `canSua` hộ, nên chỉ hỏi trong `@Luat`: `DieuKienDongHo dieuKien` là một thành phần của record.
+### `cudan.service.DieuKienNgungHoatDong`
+- `long soKhoanConNo(Long hoId)`: số khoản phí chưa nộp đủ, không cần quyền xem công nợ. Muốn số này không tăng nữa thì phải đang `canSua` hộ, nên chỉ hỏi trong `@Luat`: `DieuKienNgungHoatDong dieuKien` là một thành phần của record.
 
 ## DTO
 ### `cudan.dto.HoDto`

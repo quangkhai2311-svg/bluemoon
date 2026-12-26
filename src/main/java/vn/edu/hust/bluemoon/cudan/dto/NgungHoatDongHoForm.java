@@ -6,7 +6,7 @@ import vn.edu.hust.bluemoon.chung.rangbuoc.ToiDaTrim;
 import vn.edu.hust.bluemoon.cudan.entity.BienDong;
 
 /** Cả hộ chuyển đi: mọi người còn ở được ghi chuyển đi cùng ngày. */
-public class DongHoForm {
+public class NgungHoatDongHoForm {
 
     @NgayHieuLuc
     private String ngayDong;

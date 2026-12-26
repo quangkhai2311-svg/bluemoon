@@ -68,13 +68,13 @@ class DanhBaTruyVan {
 
     private static final Pattern NAP_KEM = Pattern.compile("(?i)\\bfetch\\b");
 
-    static void them(Map<Class<?>, CachTraLoi> so, Object kho, Class<?> loaiKho, Class<? extends ThucThe> bang, boolean jdbc) {
+    static void them(Map<Class<?>, CachTraLoi> danhBa, Object kho, Class<?> loaiKho, Class<? extends ThucThe> bang, boolean jdbc) {
         for (Method ham : loaiKho.getMethods()) {
             TraLoi traLoi = ham.getAnnotation(TraLoi.class);
             if (traLoi == null || ham.isBridge()) continue;
             chiKhoaBangChinh(traLoi.value(), ham);
             boolean ghi = jdbc || BaoVeTruyCapDbAspect.phanTichLaGhi(ham);
-            CachTraLoi cu = so.put(traLoi.value(), new CachTraLoi(kho, ham, bang, ghi, khop(traLoi.value(), ham, ghi)));
+            CachTraLoi cu = danhBa.put(traLoi.value(), new CachTraLoi(kho, ham, bang, ghi, khop(traLoi.value(), ham, ghi)));
             if (cu != null) throw loi(traLoi.value(), "có hai nơi trả lời: " + cu.ham() + " và " + ham);
         }
     }
@@ -98,8 +98,8 @@ class DanhBaTruyVan {
             throw loi(cauHoi, "phải là " + vaiTro.getSimpleName() + " vì " + ham + (ghi ? " làm đổi dữ liệu" : " chỉ đọc"));
         }
         RecordComponent[] thanhPhan = cauHoi.getRecordComponents();
-        Type[] can = Stream.of(thanhPhan).map(RecordComponent::getGenericType).toArray(Type[]::new);
-        if (!Arrays.equals(can, ham.getGenericParameterTypes())) throw loi(cauHoi, "lệch tham số với " + ham.toGenericString());
+        Type[] kieuCanCo = Stream.of(thanhPhan).map(RecordComponent::getGenericType).toArray(Type[]::new);
+        if (!Arrays.equals(kieuCanCo, ham.getGenericParameterTypes())) throw loi(cauHoi, "lệch tham số với " + ham.toGenericString());
         if (!boc(ham.getGenericReturnType()).equals(kieu.getGeneric(0).getType())) {
             throw loi(cauHoi, "lệch kiểu trả về với " + ham.toGenericString());
         }
@@ -110,8 +110,8 @@ class DanhBaTruyVan {
         return t instanceof Class<?> c ? ClassUtils.resolvePrimitiveIfNecessary(c) : t;
     }
 
-    static void phaiCoNguoiTraLoi(Collection<Class<?>> daCo, Collection<Class<?>> can) {
-        for (Class<?> c : can) if (!daCo.contains(c)) throw loi(c, "chưa có hàm repository nào ghi @TraLoi");
+    static void phaiCoNguoiTraLoi(Collection<Class<?>> daCo, Collection<Class<?>> cauHoiCanCo) {
+        for (Class<?> c : cauHoiCanCo) if (!daCo.contains(c)) throw loi(c, "chưa có hàm repository nào ghi @TraLoi");
     }
 
     private static List<Class<?>> moiCauHoi() {

@@ -8,7 +8,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 import vn.edu.hust.bluemoon.cauhinh.db.BangJdbc;
 import vn.edu.hust.bluemoon.thuphi.entity.KhoanPhaiThu;
-import vn.edu.hust.bluemoon.thuphi.entity.KhoanPhaiThu.DongLap;
+import vn.edu.hust.bluemoon.thuphi.entity.KhoanPhaiThu.KetQuaTinh;
 
 /**
  * Thao tác ghi lô tốc độ cao và quản lý Persistence Context cho bảng {@code khoan_phai_thu},
@@ -34,13 +34,13 @@ public class KhoanPhaiThuBatchRepository {
 
     /** Đồng bộ các dòng cũ trước INSERT JDBC. Kỳ chỉ cần khóa chính, kể cả sau clear(). */
     @TraLoi(ThemLoKhoan.class)
-    public int ghiLo(List<DongLap> moi) {
+    public int ghiLo(List<KetQuaTinh> moi) {
         entityManager.flush();
         if (!moi.isEmpty()) {
-            List<Object[]> dong = moi.stream().map(p -> new Object[]{
-                    p.kyId(), p.hoId(), p.dienTich(), p.soPhaiThu(), p.trangThai().name(), p.lyDo()
+            List<Object[]> cacDongMoi = moi.stream().map(p -> new Object[]{
+                    p.kyId(), p.hoId(), p.dienTich(), p.soPhaiThu(), p.trangThai().name(), p.lyDoChuaLap()
             }).toList();
-            jdbc.batchUpdate(SQL_THEM_LO, dong);
+            jdbc.batchUpdate(SQL_THEM_LO, cacDongMoi);
         }
         entityManager.clear();
         return moi.size();

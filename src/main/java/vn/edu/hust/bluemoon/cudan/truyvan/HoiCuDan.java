@@ -57,9 +57,9 @@ public final class HoiCuDan {
         }
     }
 
-    public record HoDauMa(String dau, Pageable trang) implements CauHoi<List<HoDto>> {
+    public record HoDauMa(String dauMa, Pageable trang) implements CauHoi<List<HoDto>> {
         public HoDauMa {
-            dau = Chuoi.thoatLike(Chuoi.ma(dau)) + "%";
+            dauMa = Chuoi.thoatLike(Chuoi.ma(dauMa)) + "%";
         }
     }
 
@@ -76,8 +76,8 @@ public final class HoiCuDan {
             return new LoHoDeXuat(sauId, chiMa(ma), true, trang);
         }
 
-        public static LoHoDeXuat dauMa(Long sauId, String dau, Pageable trang) {
-            return new LoHoDeXuat(sauId, chiMa(dau) + "%", true, trang);
+        public static LoHoDeXuat dauMa(Long sauId, String dauMa, Pageable trang) {
+            return new LoHoDeXuat(sauId, chiMa(dauMa) + "%", true, trang);
         }
 
         public static LoHoDeXuat chua(Long sauId, String tuKhoa, Pageable trang) {
@@ -107,9 +107,9 @@ public final class HoiCuDan {
     /** Để hiển thị, xếp theo mã. */
     public record HoSoNhanKhauCuaHo(Long hoId, TrangThaiCuTru trangThai) implements CauHoi<List<NhanKhau>> {}
     public record SoNhanKhau(TrangThaiCuTru trangThai) implements CauHoi<Long> {}
-    /** Mã những người đang mang số CCCD này, trừ người có ID {@code tru} (có thể null). */
+    /** Mã những người đang mang số CCCD này, trừ người có ID {@code boQuaNhanKhauId} (có thể null). */
     @KhongCanHoiLai("UNIQUE uk_nhan_khau_cccd chặn hai người cùng số; hỏi trước chỉ để nêu tên người đang giữ số")
-    public record MaTheoCccd(String soCccd, Long tru) implements CauHoi<List<String>> {}
+    public record MaTheoCccd(String soCccd, Long boQuaNhanKhauId) implements CauHoi<List<String>> {}
 
     /** Tiêu chí trống thì bỏ qua. {@code loaiLoc} null nghĩa là mọi loại cư trú. */
     public record TraCuuNhanKhau(TrangThaiCuTru trangThai, String maHo, String maCanHo, String hoTen, LocalDate homNay,
@@ -143,5 +143,5 @@ public final class HoiCuDan {
     public record TamTruSapHetHan(LocalDate tuNgay, LocalDate denNgay) implements CauHoi<List<TamTruTamVang>> {}
 
     /** Dừng mọi đợt còn hiệu lực của những người này tại hộ, trả số đợt đã dừng. Phải đang giữ những người đó. */
-    public record DungTamTru(Collection<Long> nhanKhauIds, Long hoId, LocalDate ngay) implements Lenh<Integer> {}
+    public record NgungTamTru(Collection<Long> nhanKhauIds, Long hoId, LocalDate ngay) implements Lenh<Integer> {}
 }

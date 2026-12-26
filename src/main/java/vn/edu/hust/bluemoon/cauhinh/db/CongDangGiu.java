@@ -15,18 +15,18 @@ final class CongDangGiu {
 
     private final EntityManager em;
     /** true là giữ riêng. */
-    private final Map<String, Boolean> cong = new HashMap<>();
+    private final Map<String, Boolean> giuRiengTheoBang = new HashMap<>();
 
     CongDangGiu(EntityManager em) {
         this.em = em;
     }
 
     boolean dangGiu(String bang) {
-        return cong.containsKey(bang);
+        return giuRiengTheoBang.containsKey(bang);
     }
 
     boolean giuRieng(String bang) {
-        return cong.getOrDefault(bang, false);
+        return giuRiengTheoBang.getOrDefault(bang, false);
     }
 
     static Map<String, Boolean> rieng(Collection<String> bang) {
@@ -36,19 +36,19 @@ final class CongDangGiu {
     }
 
     /** Trả về false nếu đã giữ đủ từ trước. Luôn xin theo thứ tự tên. */
-    boolean giu(Map<String, Boolean> can) {
-        List<Map.Entry<String, Boolean>> thieu = new TreeMap<>(can).entrySet().stream()
-                .filter(c -> !cong.containsKey(c.getKey()) || c.getValue() && !cong.get(c.getKey())).toList();
-        for (int i = 0; i < thieu.size(); ) {
-            boolean giuRieng = thieu.get(i).getValue();
+    boolean giu(Map<String, Boolean> congCanGiu) {
+        List<Map.Entry<String, Boolean>> congConThieu = new TreeMap<>(congCanGiu).entrySet().stream()
+                .filter(c -> !giuRiengTheoBang.containsKey(c.getKey()) || c.getValue() && !giuRiengTheoBang.get(c.getKey())).toList();
+        for (int i = 0; i < congConThieu.size(); ) {
+            boolean giuRieng = congConThieu.get(i).getValue();
             List<String> ten = new ArrayList<>();
-            for (; i < thieu.size() && thieu.get(i).getValue() == giuRieng; i++) ten.add(thieu.get(i).getKey());
-            int so = em.createNativeQuery("select ten from cong_ghi where ten in (:ten) order by ten" + kieuKhoa(giuRieng))
+            for (; i < congConThieu.size() && congConThieu.get(i).getValue() == giuRieng; i++) ten.add(congConThieu.get(i).getKey());
+            int soDongTimThay = em.createNativeQuery("select ten from cong_ghi where ten in (:ten) order by ten" + kieuKhoa(giuRieng))
                     .setParameter("ten", ten).setFlushMode(FlushModeType.COMMIT).getResultList().size();
-            if (so != ten.size()) throw new IllegalStateException("cong_ghi thiếu dòng cho " + ten);
-            ten.forEach(t -> cong.put(t, giuRieng));
+            if (soDongTimThay != ten.size()) throw new IllegalStateException("cong_ghi thiếu dòng cho " + ten);
+            ten.forEach(t -> giuRiengTheoBang.put(t, giuRieng));
         }
-        return !thieu.isEmpty();
+        return !congConThieu.isEmpty();
     }
 
     /** H2 không có khóa đọc nên mọi khóa đều là khóa ghi. */

@@ -41,12 +41,12 @@ public class AuthApiController {
 
     @GetMapping("/me")
     public ResponseEntity<?> hienTai(Principal principal) {
-        var tk = dangNhapService.hienTai(principal.getName()).orElse(null);
-        if (tk == null) {
+        var taiKhoan = dangNhapService.hienTai(principal.getName()).orElse(null);
+        if (taiKhoan == null) {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of("thongBao", "Phiên đăng nhập không hợp lệ"));
         }
         return ResponseEntity.ok(Map.of(
-                "nguoiDung", NguoiDungDto.tu(tk),
+                "nguoiDung", NguoiDungDto.tu(taiKhoan),
                 "tongQuan", tongQuanCache.lay()));
     }
 
@@ -61,9 +61,9 @@ public class AuthApiController {
 
     public record NguoiDungDto(Long id, String tenDangNhap, String hoTen, String vaiTro,
                                String tenVaiTro, String quyenChuoi, List<String> quyen) {
-        static NguoiDungDto tu(ThongTinXacThuc tk) {
-            return new NguoiDungDto(tk.id(), tk.tenDangNhap(), tk.hoTen(), tk.vaiTro(),
-                    tk.tenVaiTro(), tk.quyenChuoi(), tk.quyen());
+        static NguoiDungDto tu(ThongTinXacThuc taiKhoan) {
+            return new NguoiDungDto(taiKhoan.id(), taiKhoan.tenDangNhap(), taiKhoan.hoTen(), taiKhoan.vaiTro(),
+                    taiKhoan.tenVaiTro(), taiKhoan.quyenChuoi(), taiKhoan.quyen());
         }
     }
 }

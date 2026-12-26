@@ -53,7 +53,7 @@ class DoTranhChapTest {
 
         @EventListener
         public void sauKhiThem(DbGateway.DaGhi e) {
-            if (lanDau && !e.capNhat() && e.dong() instanceof LanNop) {
+            if (lanDau && !e.capNhat() && e.dongDuLieu() instanceof LanNop) {
                 lanDau = false;
                 daNem++;
                 throw new CannotAcquireLockException("Giả lập rollback", new SQLException("insert into lan_nop", "40001", 1213));

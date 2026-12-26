@@ -86,8 +86,8 @@ public class ThuLaiKhiDeadlockAspect implements SmartInitializingSingleton {
         if (bangGhi.isEmpty()) return jp.proceed();
         UuTien uuTien = AnnotatedElementUtils.findMergedAnnotation(method, UuTien.class);
         int diem = uuTien == null ? 0 : uuTien.value();
-        KeHoachTranhChap kh = keHoach.get(method);
-        String nhom = kh == null ? null : kh.nhom(jp.getArgs());
+        KeHoachTranhChap keHoachHam = keHoach.get(method);
+        String nhom = keHoachHam == null ? null : keHoachHam.nhom(jp.getArgs());
         LichSuTranhChap lichSu = nhom == null ? null : dieuTiet.lichSu(nhom);
         KinhNghiem kinhNghiem = theoHam.computeIfAbsent(method, k -> new KinhNghiem(dungChung));
         boolean sauDeadlock = false;
@@ -96,10 +96,10 @@ public class ThuLaiKhiDeadlockAspect implements SmartInitializingSingleton {
         for (int lan = 1; ; lan++) {
             // Retry giữ mốc ban đầu và luôn vào hàng theo ID, kể cả khi chưa đủ mẫu.
             DieuTietDeadlock.Luot luot = nhom == null ? dieuTiet.xepHang(bangGhi, diem, tuLuc)
-                    : lan > 1 || lichSu.canCho(kh.coSo(), diem) ? dieuTiet.xepTheoId(nhom, diem, tuLuc)
+                    : lan > 1 || lichSu.canCho(keHoachHam.coSo(), diem) ? dieuTiet.xepTheoId(nhom, diem, tuLuc)
                     : DieuTietDeadlock.KHONG_XEP_HANG;
             try (luot) {
-                boolean themCha = sauDeadlock && nhom != null && kh.themMotCha() && lichSu.choPhepThemCha();
+                boolean themCha = sauDeadlock && nhom != null && keHoachHam.themMotCha() && lichSu.choPhepThemCha();
                 return motThaoTac(jp, lichSu, themCha, bangGhi, kinhNghiem, bangXungDot);
             } catch (RuntimeException e) {
                 // Khóa qua EntityManager ném lỗi JPA, qua repository ném DataAccessException: nhận diện bằng mã SQL gốc.
@@ -140,13 +140,13 @@ public class ThuLaiKhiDeadlockAspect implements SmartInitializingSingleton {
             if (themCha) thaoTac.batKhoaBoSung();
             try {
                 Object kq = jp.proceed();
-                if (lichSu != null) lichSu.ghi(false, thaoTac.soDong());
+                if (lichSu != null) lichSu.ghi(false, thaoTac.soDongDaKhoa());
                 return kq;
             } catch (RuntimeException e) {
                 // Không coi lỗi nhập liệu, bản ghi cũ hay gửi trùng mã là deadlock.
                 if (LoiCsdl.deadlock(e) || LoiCsdl.hetGioChoKhoa(e) || e instanceof XungDotException) {
-                    thaoTac.hong();
-                    if (lichSu != null) lichSu.ghi(true, thaoTac.soDong());
+                    thaoTac.ghiNhanHong();
+                    if (lichSu != null) lichSu.ghi(true, thaoTac.soDongDaKhoa());
                 }
                 throw e;
             }

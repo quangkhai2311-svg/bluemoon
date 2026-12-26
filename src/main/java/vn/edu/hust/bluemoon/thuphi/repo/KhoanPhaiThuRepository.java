@@ -52,7 +52,7 @@ public interface KhoanPhaiThuRepository extends JpaRepository<KhoanPhaiThu, Long
             select new vn.edu.hust.bluemoon.thuphi.dto.PhaiThuDto(
                 k.id, ky.id, ky.nam, ky.thang, ky.hanNop, kt.maKhoanThu, kt.tenKhoanThu,
                 h.id, h.maHo, c.maCanHo, h.nguoiDaiDien, h.soDienThoai,
-                k.dienTich, k.soPhaiThu, k.soDaThu, k.trangThai, k.lyDo, ky.daChot,
+                k.dienTich, k.soPhaiThu, k.soDaThu, k.trangThai, k.lyDoChuaLap, ky.daChot,
                 k.soTinhBanDau, k.lyDoDieuChinh, k.phienBan)
             from KhoanPhaiThu k join k.ho h join h.canHo c join k.kyThu ky join ky.khoanThu kt
             """;

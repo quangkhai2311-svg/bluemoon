@@ -92,12 +92,12 @@ public class KhoanThuApiController {
 
     @GetMapping("/khoan-thu/{id}")
     public ChiTietKhoanThuDto chiTiet(@PathVariable Long id) {
-        var ct = khoanThuService.chiTiet(id);
+        var chiTiet = khoanThuService.chiTiet(id);
         return new ChiTietKhoanThuDto(
-                dto(ct.khoanThu()),
-                ct.dsKy().stream().map(KyThuDto::tu).toList(),
-                ct.dsDot().stream().map(DotDto::tu).toList(),
-                MucGiaDto.lichSu(ct.khoanThu()));
+                dto(chiTiet.khoanThu()),
+                chiTiet.dsKy().stream().map(KyThuDto::tu).toList(),
+                chiTiet.dsDot().stream().map(DotDto::tu).toList(),
+                MucGiaDto.lichSu(chiTiet.khoanThu()));
     }
 
     @PostMapping("/khoan-thu/{id}/dot")
@@ -119,8 +119,8 @@ public class KhoanThuApiController {
             @PathVariable Long id,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "100") int size) {
-        var ct = kyThuService.chiTietKy(id, PhanTrang.tao(page, size));
-        return new ChiTietKyThuDto(KyThuDto.tu(ct.kyThu()), ct.trangPhaiThu().getContent(), ct.trangPhaiThu().hasNext());
+        var chiTiet = kyThuService.chiTietKy(id, PhanTrang.tao(page, size));
+        return new ChiTietKyThuDto(KyThuDto.tu(chiTiet.kyThu()), chiTiet.trangPhaiThu().getContent(), chiTiet.trangPhaiThu().hasNext());
     }
 
     @PostMapping("/ky-thu/{id}/lap-lai")

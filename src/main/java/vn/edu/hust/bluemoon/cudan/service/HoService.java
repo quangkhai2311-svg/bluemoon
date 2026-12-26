@@ -15,7 +15,7 @@ import vn.edu.hust.bluemoon.cauhinh.baomat.YeuCauQuyen;
 import vn.edu.hust.bluemoon.cauhinh.db.DbGateway;
 import vn.edu.hust.bluemoon.cauhinh.db.DieuTietTheo;
 import vn.edu.hust.bluemoon.chung.Chuoi;
-import vn.edu.hust.bluemoon.chung.NhanDong;
+import vn.edu.hust.bluemoon.chung.NhanTungDong;
 import vn.edu.hust.bluemoon.chung.PhanTrang;
 import vn.edu.hust.bluemoon.chung.rangbuoc.TaoMoi;
 import vn.edu.hust.bluemoon.cudan.dto.HoDto;
@@ -73,19 +73,19 @@ public class HoService {
     /** US-007: duyệt hết theo lô trong một snapshot, cùng điều kiện lọc với {@link #dsDto}. */
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     @YeuCauQuyen(doc = Ho.class, xuat = NhanKhau.class)
-    public <E extends Exception> void duyetXuat(KieuTim kieu, String q, NhanDong<HoXuatDto, E> nhanDong) throws E {
+    public <E extends Exception> void duyetXuat(KieuTim kieu, String q, NhanTungDong<HoXuatDto, E> nhanTungDong) throws E {
         KieuTim loc = Chuoi.chuanHoa(q) == null ? KieuTim.CHUA : kieu;
         var trang = PhanTrang.tao(0, PhanTrang.KICH_THUOC_LO);
         long sauId = 0;
         while (true) {
-            var lo = db.hoi(switch (loc) {
+            var motLo = db.hoi(switch (loc) {
                 case DUNG_MA -> LoHoDeXuat.dungMa(sauId, q, trang);
                 case DAU_MA -> LoHoDeXuat.dauMa(sauId, q, trang);
                 case CHUA -> LoHoDeXuat.chua(sauId, q, trang);
             });
-            for (var h : lo) nhanDong.nhan(h);
-            if (lo.size() < PhanTrang.KICH_THUOC_LO) return;
-            sauId = lo.getLast().id();
+            for (var h : motLo) nhanTungDong.nhan(h);
+            if (motLo.size() < PhanTrang.KICH_THUOC_LO) return;
+            sauId = motLo.getLast().id();
         }
     }
 

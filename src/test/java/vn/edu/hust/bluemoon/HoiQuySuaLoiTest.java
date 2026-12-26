@@ -43,8 +43,8 @@ import vn.edu.hust.bluemoon.cauhinh.baomat.QuyenChuoi;
 import vn.edu.hust.bluemoon.chung.NghiepVuException;
 import vn.edu.hust.bluemoon.chung.SoTien;
 import vn.edu.hust.bluemoon.chung.XuatExcel;
-import vn.edu.hust.bluemoon.cudan.dto.DongHoForm;
-import vn.edu.hust.bluemoon.cudan.dto.DungTamTruForm;
+import vn.edu.hust.bluemoon.cudan.dto.NgungHoatDongHoForm;
+import vn.edu.hust.bluemoon.cudan.dto.KetThucTamTruForm;
 import vn.edu.hust.bluemoon.cudan.dto.TamTruForm;
 import vn.edu.hust.bluemoon.cudan.entity.Ho;
 import vn.edu.hust.bluemoon.cudan.entity.LoaiTamTru;
@@ -333,9 +333,9 @@ class HoiQuySuaLoiTest {
                 .andExpect(status().isCreated());
 
         // Hộ đang có khoản CHUA_LAP_DUOC thì không được đóng hộ
-        DongHoForm dong = new DongHoForm();
+        NgungHoatDongHoForm dong = new NgungHoatDongHoForm();
         dong.setNgayDong(nay.toString());
-        assertThatThrownBy(() -> bienDongHoService.dongHo(ho.getId(), dong, "admin"))
+        assertThatThrownBy(() -> bienDongHoService.ngungHoatDongHo(ho.getId(), dong, "admin"))
                 .isInstanceOf(NghiepVuException.class)
                 .hasMessageContaining("chưa nộp đủ");
     }
@@ -361,7 +361,7 @@ class HoiQuySuaLoiTest {
         d2.setTuNgay(nay.minusDays(5).toString());
         d2.setDenNgay(nay.plusDays(5).toString());
         Long d2Id = tamTruService.ghi(ho.getId(), d2, "admin").getId();
-        tamTruService.ketThuc(ho.getId(), d2Id, new DungTamTruForm(nay.minusDays(1).toString()));
+        tamTruService.ketThuc(ho.getId(), d2Id, new KetThucTamTruForm(nay.minusDays(1).toString()));
 
         assertThat(tamTruService.cuTru(ho.getId(), nay)).doesNotContainKey(nk.getId());
 
@@ -373,11 +373,11 @@ class HoiQuySuaLoiTest {
         d3.setDenNgay(nay.plusDays(10).toString());
         Long d3Id = tamTruService.ghi(ho.getId(), d3, "admin").getId();
 
-        DongHoForm dong = new DongHoForm();
+        NgungHoatDongHoForm dong = new NgungHoatDongHoForm();
         dong.setNgayDong(nay.toString());
-        bienDongHoService.dongHo(ho.getId(), dong, "admin");
+        bienDongHoService.ngungHoatDongHo(ho.getId(), dong, "admin");
 
-        assertThatThrownBy(() -> tamTruService.ketThuc(ho.getId(), d3Id, new DungTamTruForm(nay.plusDays(3).toString())))
+        assertThatThrownBy(() -> tamTruService.ketThuc(ho.getId(), d3Id, new KetThucTamTruForm(nay.plusDays(3).toString())))
                 .isInstanceOf(NghiepVuException.class);
     }
 

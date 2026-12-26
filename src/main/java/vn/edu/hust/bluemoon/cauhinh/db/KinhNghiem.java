@@ -23,18 +23,18 @@ final class KinhNghiem {
      * nếu chỉ bên đó học thì bên kia vẫn khóa ngược như cũ.
      */
     static final class DungChung {
-        private final LongSupplier dongHo;
-        private final Map<Class<? extends ThucThe>, Long> hong = new ConcurrentHashMap<>();
+        private final LongSupplier dongHoNano;
+        private final Map<Class<? extends ThucThe>, Long> lanHongCuoi = new ConcurrentHashMap<>();
 
-        DungChung(LongSupplier dongHo) {
-            this.dongHo = dongHo;
+        DungChung(LongSupplier dongHoNano) {
+            this.dongHoNano = dongHoNano;
         }
 
-        private boolean dangNong(Class<? extends ThucThe> loai) {
-            Long luc = hong.get(loai);
+        private boolean vuaHongGanDay(Class<? extends ThucThe> loai) {
+            Long luc = lanHongCuoi.get(loai);
             if (luc == null) return false;
-            if (dongHo.getAsLong() - luc < NHO_TRONG) return true;
-            hong.remove(loai, luc);
+            if (dongHoNano.getAsLong() - luc < NHO_TRONG) return true;
+            lanHongCuoi.remove(loai, luc);
             return false;
         }
     }
@@ -62,16 +62,16 @@ final class KinhNghiem {
     }
 
     /** Hàm này vừa hỏng vì giẫm lên người khác, có thể ở bất kỳ bảng nào nó đọc mà không giữ. */
-    void hong() {
-        for (var loai : docKhongGiu) chung.hong.put(loai, chung.dongHo.getAsLong());
+    void ghiNhanHong() {
+        for (var loai : docKhongGiu) chung.lanHongCuoi.put(loai, chung.dongHoNano.getAsLong());
     }
 
     boolean canKhoaSom() {
-        return !chung.hong.isEmpty() && !docKhongGiu.isEmpty();
+        return !chung.lanHongCuoi.isEmpty() && !docKhongGiu.isEmpty();
     }
 
     /** Hay hỏng thì khóa dòng cha ngay trong db.lay, đúng thứ tự; yên 10 phút thì thôi, để người khác khỏi phải chờ. */
     boolean canKhoaSom(Class<? extends ThucThe> loai) {
-        return docKhongGiu.contains(loai) && chung.dangNong(loai);
+        return docKhongGiu.contains(loai) && chung.vuaHongGanDay(loai);
     }
 }

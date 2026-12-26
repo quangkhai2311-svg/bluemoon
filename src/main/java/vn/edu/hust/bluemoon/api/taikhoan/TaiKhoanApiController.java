@@ -33,8 +33,8 @@ public class TaiKhoanApiController {
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public TaiKhoanDto dangKy(@RequestBody DangKyRequest req) {
-        TaiKhoanDto tk = taiKhoanService.dangKy(req);
-        return tk;
+        TaiKhoanDto taiKhoan = taiKhoanService.dangKy(req);
+        return taiKhoan;
     }
 
     @PutMapping("/{id}/vai-tro")

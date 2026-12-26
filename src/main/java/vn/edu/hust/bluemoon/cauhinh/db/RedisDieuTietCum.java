@@ -90,20 +90,20 @@ class RedisDieuTietCum implements DieuTietCum {
     }
 
     @Override
-    public DieuTietDeadlock.Luot thuGiu(String bang, String the, long daChoMs) {
+    public DieuTietDeadlock.Luot thuGiu(String bang, String maThe, long daChoMs) {
         if (dangNghi()) return DieuTietDeadlock.KHONG_XEP_HANG;
         List<String> khoa = khoa(bang);
         try {
-            Long duoc = redis.execute(THU_GIU, khoa, the, String.valueOf(daChoMs),
+            Long ketQuaGiu = redis.execute(THU_GIU, khoa, maThe, String.valueOf(daChoMs),
                     String.valueOf(HAN_LUOT.toMillis()), String.valueOf(HAN_GIU_CHO.toMillis()));
-            if (duoc == null || duoc == 0) return null;
+            if (ketQuaGiu == null || ketQuaGiu == 0) return null;
         } catch (RuntimeException e) {
             ghiLoi(e);
             return DieuTietDeadlock.KHONG_XEP_HANG;
         }
         return () -> {
             try {
-                redis.execute(NHA, khoa.subList(0, 1), the);
+                redis.execute(NHA, khoa.subList(0, 1), maThe);
             } catch (RuntimeException e) {
                 ghiLoi(e);
             }
@@ -111,18 +111,18 @@ class RedisDieuTietCum implements DieuTietCum {
     }
 
     @Override
-    public void thoiCho(String bang, String the) {
+    public void thoiCho(String bang, String maThe) {
         if (dangNghi()) return;
         try {
-            khoa(bang).subList(1, 3).forEach(k -> redis.opsForZSet().remove(k, the));
+            khoa(bang).subList(1, 3).forEach(k -> redis.opsForZSet().remove(k, maThe));
         } catch (RuntimeException e) {
             ghiLoi(e);
         }
     }
 
     /** Tin do chính máy này gửi đã được đếm lúc xảy ra nên bỏ qua. */
-    void nhanTin(String tin, DieuTietDeadlock dieuTiet) {
-        String[] phan = tin.split("\\|", 2);
+    void nhanTin(String thongDiep, DieuTietDeadlock dieuTiet) {
+        String[] phan = thongDiep.split("\\|", 2);
         if (phan.length == 2 && !phan[0].equals(maMay)) dieuTiet.demDeadlock(List.of(phan[1].split(",")));
     }
 
@@ -155,8 +155,8 @@ class RedisDieuTietCum implements DieuTietCum {
             var container = new RedisMessageListenerContainer();
             container.setConnectionFactory(factory);
             container.setTaskExecutor(redisDeadlockExecutor());
-            container.addMessageListener((tin, mau) ->
-                    cum.nhanTin(new String(tin.getBody(), StandardCharsets.UTF_8), dieuTiet), new ChannelTopic(KENH));
+            container.addMessageListener((thongDiep, mau) ->
+                    cum.nhanTin(new String(thongDiep.getBody(), StandardCharsets.UTF_8), dieuTiet), new ChannelTopic(KENH));
             return container;
         }
     }

@@ -68,10 +68,10 @@ public final class SoTien {
 
     /** Tổng nhiều khoản có thể vượt cả DECIMAL(15) lẫn long. Mỗi ba nhóm tăng thêm một bậc tỷ. */
     public static String bangChuTong(BigDecimal x) {
-        BigDecimal so = lamTron(x);
-        if (so.signum() < 0) throw new IllegalArgumentException("Ngoài khoảng đọc được: " + x);
-        if (so.signum() == 0) return "Không đồng";
-        String chuSo = so.toPlainString();
+        BigDecimal soLamTron = lamTron(x);
+        if (soLamTron.signum() < 0) throw new IllegalArgumentException("Ngoài khoảng đọc được: " + x);
+        if (soLamTron.signum() == 0) return "Không đồng";
+        String chuSo = soLamTron.toPlainString();
         StringBuilder sb = new StringBuilder();
         boolean coTrongBacTy = false;
         for (int i = (chuSo.length() - 1) / 3; i >= 0; i--) {
@@ -105,8 +105,8 @@ public final class SoTien {
             sb.append(sb.isEmpty() ? "" : " ").append(CHU_SO[chuc]).append(" mươi");
         }
         if (dv > 0) {
-            String chu = dv == 1 && chuc > 1 ? "mốt" : dv == 5 && chuc > 0 ? "lăm" : CHU_SO[dv];
-            sb.append(sb.isEmpty() ? "" : " ").append(chu);
+            String chuHangDonVi = dv == 1 && chuc > 1 ? "mốt" : dv == 5 && chuc > 0 ? "lăm" : CHU_SO[dv];
+            sb.append(sb.isEmpty() ? "" : " ").append(chuHangDonVi);
         }
         return sb.toString();
     }

@@ -95,18 +95,18 @@ public class NhanKhau implements CoPhienBan {
      * @return những gì đã đổi, để ghi nhật ký. Chỉ nêu tên trường, không chép số CCCD ra nơi khác.
      */
     public List<String> capNhat(String hoTen, LocalDate ngaySinh, GioiTinh gioiTinh, String soCccd, String quanHeChuHo) {
-        List<String> doi = new ArrayList<>();
-        if (!hoTen.equals(this.hoTen)) doi.add("họ tên " + this.hoTen + " -> " + hoTen);
-        if (!ngaySinh.equals(this.ngaySinh)) doi.add("ngày sinh");
-        if (gioiTinh != this.gioiTinh) doi.add("giới tính");
-        if (!Objects.equals(soCccd, this.soCccd)) doi.add("số CCCD");
-        if (!Objects.equals(quanHeChuHo, this.quanHeChuHo)) doi.add("quan hệ với chủ hộ");
+        List<String> truongDaDoi = new ArrayList<>();
+        if (!hoTen.equals(this.hoTen)) truongDaDoi.add("họ tên " + this.hoTen + " -> " + hoTen);
+        if (!ngaySinh.equals(this.ngaySinh)) truongDaDoi.add("ngày sinh");
+        if (gioiTinh != this.gioiTinh) truongDaDoi.add("giới tính");
+        if (!Objects.equals(soCccd, this.soCccd)) truongDaDoi.add("số CCCD");
+        if (!Objects.equals(quanHeChuHo, this.quanHeChuHo)) truongDaDoi.add("quan hệ với chủ hộ");
         this.hoTen = hoTen;
         this.ngaySinh = ngaySinh;
         this.gioiTinh = gioiTinh;
         this.soCccd = soCccd;
         this.quanHeChuHo = quanHeChuHo;
-        return doi;
+        return truongDaDoi;
     }
 
     public void chuyenDen(Ho hoMoi, String quanHeChuHo) {

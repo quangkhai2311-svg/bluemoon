@@ -65,9 +65,9 @@ public class DbGateway {
 
     /** Thêm một dòng và có ID ngay. Dòng cha mà nó trỏ tới phải đang được giữ bằng {@link #lay}. */
     @SuppressWarnings("unchecked")
-    public <T extends ThucThe> T them(T dong) {
-        Class<T> loai = (Class<T>) dong.getClass();
-        T kq = ghi(loai, () -> danhBa.kho(loai).save(dong));
+    public <T extends ThucThe> T them(T dongMoi) {
+        Class<T> loai = (Class<T>) dongMoi.getClass();
+        T kq = ghi(loai, () -> danhBa.kho(loai).save(dongMoi));
         events.publishEvent(new DaGhi(loai, kq, false));
         return kq;
     }
@@ -126,26 +126,26 @@ public class DbGateway {
     }
 
     /** Chỉ thêm nhật ký của phiên hiện tại trong giao dịch nghiệp vụ. Không cấp quyền sửa bảng. */
-    public void themNhatKy(ChiThem dong) {
+    public void themNhatKy(ChiThem dongMoi) {
         kiemTraGhi();
         if (!TransactionSynchronizationManager.isActualTransactionActive()) {
             throw new IllegalTransactionStateException("Ghi nhật ký cần giao dịch nghiệp vụ");
         }
-        if (!quyen.tenNguoiDungHienTai().equals(dong.getNguoiThucHien())) {
+        if (!quyen.tenNguoiDungHienTai().equals(dongMoi.getNguoiThucHien())) {
             throw new AccessDeniedException("Không được ghi nhật ký thay người khác");
         }
         KiemTraCuoi cuoi = KiemTraCuoi.cuaGiaoDich(entityManager, thuTuKhoa);
         if (cuoi != null) cuoi.xacNhan();
-        entityManager.persist(dong);
-        events.publishEvent(new DaGhi(dong.getClass(), dong, false));
+        entityManager.persist(dongMoi);
+        events.publishEvent(new DaGhi(dongMoi.getClass(), dongMoi, false));
     }
 
     /**
      * Phát ngay khi ghi, trong giao dịch.
-     * @param dong    dòng vừa thêm hoặc vừa giữ để sửa, hay kết quả của lệnh hàng loạt
-     * @param capNhat true khi giữ một dòng có sẵn để sửa
+     * @param dongDuLieu dòng vừa thêm hoặc vừa giữ để sửa, hay kết quả của lệnh hàng loạt
+     * @param capNhat    true khi giữ một dòng có sẵn để sửa
      */
-    public record DaGhi(Class<? extends ThucThe> bang, Object dong, boolean capNhat) {}
+    public record DaGhi(Class<? extends ThucThe> bang, Object dongDuLieu, boolean capNhat) {}
 
     /** Đọc nội bộ trong hàm có {@link DocHeThong}: không xét quyền người dùng, chỉ trả lời câu hỏi đọc. */
     @SuppressWarnings("unchecked")

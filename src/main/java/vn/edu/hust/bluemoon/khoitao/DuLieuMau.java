@@ -119,16 +119,16 @@ public class DuLieuMau implements ApplicationRunner {
         // tầng 2–4, mỗi tầng 4 căn; căn 01 và 04 ở góc nên rộng hơn
         String[] dienTich = {"92.5", "68.0", "68.0", "85.3"};
         for (int tang = 2; tang <= 4; tang++) {
-            for (int so = 1; so <= 4; so++) {
+            for (int soCan = 1; soCan <= 4; soCan++) {
                 CanHoForm f = new CanHoForm();
-                f.setMaCanHo("A%d%02d".formatted(tang, so));
+                f.setMaCanHo("A%d%02d".formatted(tang, soCan));
                 f.setTang(tang);
-                f.setDienTich(new BigDecimal(dienTich[so - 1]));
+                f.setDienTich(new BigDecimal(dienTich[soCan - 1]));
                 canHoService.tao(f);
             }
         }
 
-        record NguoiMau(String ma, String hoTen, String ngaySinh, GioiTinh gt, String quanHe) {}
+        record NguoiMau(String ma, String hoTen, String ngaySinh, GioiTinh gioiTinh, String quanHe) {}
         record HoMau(String ma, String canHo, String sdt, List<NguoiMau> nguoi) {}
         List<HoMau> dsHo = List.of(
             new HoMau("H001", "A201", "0912 000 001", List.of(
@@ -156,20 +156,20 @@ public class DuLieuMau implements ApplicationRunner {
             idCanHo = canHoService.danhSach().stream()
                     .filter(c -> c.getMaCanHo().equalsIgnoreCase(h.canHo()))
                     .findFirst().orElseThrow().getId();
-            HoForm hf = new HoForm();
-            hf.setMaHo(h.ma());
-            hf.setCanHoId(idCanHo);
-            hf.setNguoiDaiDien(h.nguoi().getFirst().hoTen());
-            hf.setSoDienThoai(h.sdt());
-            Ho ho = hoService.tao(hf);
+            HoForm formHo = new HoForm();
+            formHo.setMaHo(h.ma());
+            formHo.setCanHoId(idCanHo);
+            formHo.setNguoiDaiDien(h.nguoi().getFirst().hoTen());
+            formHo.setSoDienThoai(h.sdt());
+            Ho ho = hoService.tao(formHo);
             for (NguoiMau n : h.nguoi()) {
-                NhanKhauForm nf = new NhanKhauForm();
-                nf.setMaNhanKhau(n.ma());
-                nf.setHoTen(n.hoTen());
-                nf.setNgaySinh(n.ngaySinh());
-                nf.setGioiTinh(n.gt());
-                nf.setQuanHeChuHo(n.quanHe());
-                nhanKhauService.them(ho.getId(), nf, "admin");
+                NhanKhauForm formNhanKhau = new NhanKhauForm();
+                formNhanKhau.setMaNhanKhau(n.ma());
+                formNhanKhau.setHoTen(n.hoTen());
+                formNhanKhau.setNgaySinh(n.ngaySinh());
+                formNhanKhau.setGioiTinh(n.gioiTinh());
+                formNhanKhau.setQuanHeChuHo(n.quanHe());
+                nhanKhauService.them(ho.getId(), formNhanKhau, "admin");
             }
         }
 
@@ -198,14 +198,14 @@ public class DuLieuMau implements ApplicationRunner {
         // tạm vắng: con hộ H001 đi học xa trong học kỳ này (vẫn thuộc hộ H001)
         Ho h1 = timHo("H001");
         NhanKhau chau = nhanKhauService.dangO(h1.getId()).stream().filter(n -> n.getMaNhanKhau().equals("NK003")).findFirst().orElseThrow();
-        TamTruForm tv = new TamTruForm();
-        tv.setNhanKhauId(chau.getId());
-        tv.setLoai(LoaiTamTru.TAM_VANG);
-        tv.setTuNgay(homNayD.minusDays(10).toString());
-        tv.setDenNgay(homNayD.plusMonths(3).toString());
-        tv.setDiaDiem("Ký túc xá, TP Hồ Chí Minh");
-        tv.setLyDo("Đi học");
-        tamTruService.ghi(h1.getId(), tv, "canbo");
+        TamTruForm formTamVang = new TamTruForm();
+        formTamVang.setNhanKhauId(chau.getId());
+        formTamVang.setLoai(LoaiTamTru.TAM_VANG);
+        formTamVang.setTuNgay(homNayD.minusDays(10).toString());
+        formTamVang.setDenNgay(homNayD.plusMonths(3).toString());
+        formTamVang.setDiaDiem("Ký túc xá, TP Hồ Chí Minh");
+        formTamVang.setLyDo("Đi học");
+        tamTruService.ghi(h1.getId(), formTamVang, "canbo");
 
         napThuPhi(homNayD);
 
@@ -215,31 +215,31 @@ public class DuLieuMau implements ApplicationRunner {
 
     /** Đơn giá là số giả lập; thay bằng đơn giá BQT chốt (rủi ro R-01). */
     private void napThuPhi(java.time.LocalDate homNay) {
-        KhoanThu pdv = khoanThu("PDV", "Phí dịch vụ", LoaiKhoanThu.BAT_BUOC, CachTinh.THEO_DIEN_TICH, "7.000");
-        KhoanThu pvs = khoanThu("PVS", "Phí vệ sinh", LoaiKhoanThu.BAT_BUOC, CachTinh.THEO_HO, "30.000");
-        KhoanThu qkh = khoanThu("QKH", "Quỹ khuyến học", LoaiKhoanThu.TU_NGUYEN, null, null);
+        KhoanThu phiDichVu = khoanThu("PDV", "Phí dịch vụ", LoaiKhoanThu.BAT_BUOC, CachTinh.THEO_DIEN_TICH, "7.000");
+        KhoanThu phiVeSinh = khoanThu("PVS", "Phí vệ sinh", LoaiKhoanThu.BAT_BUOC, CachTinh.THEO_HO, "30.000");
+        KhoanThu quyKhuyenHoc = khoanThu("QKH", "Quỹ khuyến học", LoaiKhoanThu.TU_NGUYEN, null, null);
 
         DotDongGopForm dot = new DotDongGopForm();
         dot.setTenDot("Khuyến học năm học " + homNay.getYear() + "–" + (homNay.getYear() + 1));
         dot.setNgayBatDau(homNay.minusDays(5).toString());
         dot.setNgayKetThuc(homNay.plusDays(25).toString());
-        DotDongGop dotKh = khoanThuService.moDot(qkh.getId(), dot, "canbothu");
+        DotDongGop dotKhuyenHoc = khoanThuService.moDot(quyKhuyenHoc.getId(), dot, "canbothu");
 
         KyThuForm ky = new KyThuForm();
         ky.setThang(homNay.getMonthValue());
         ky.setNam(homNay.getYear());
         ky.setHanNop(homNay.withDayOfMonth(homNay.lengthOfMonth()).toString());
-        KyThu kyDv = kyThuService.lapKy(pdv.getId(), ky, "canbothu").kyThu();
-        KyThu kyVs = kyThuService.lapKy(pvs.getId(), ky, "canbothu").kyThu();
+        KyThu kyPhiDichVu = kyThuService.lapKy(phiDichVu.getId(), ky, "canbothu").kyThu();
+        KyThu kyPhiVeSinh = kyThuService.lapKy(phiVeSinh.getId(), ky, "canbothu").kyThu();
 
         // H001 nộp đủ phí dịch vụ, H002 nộp một phần, H003 nộp phí vệ sinh
-        nop(kyDv, "H001", null, "Tiền mặt");
-        nop(kyDv, "H002", "300.000", "Chuyển khoản, nộp trước một phần");
-        nop(kyVs, "H003", null, "Tiền mặt");
+        nop(kyPhiDichVu, "H001", null, "Tiền mặt");
+        nop(kyPhiDichVu, "H002", "300.000", "Chuyển khoản, nộp trước một phần");
+        nop(kyPhiVeSinh, "H003", null, "Tiền mặt");
 
         // đóng góp tự nguyện (US-012): H001 và H004 tham gia; các hộ khác không bị tính nợ
-        dongGop(dotKh, "H001", "200.000");
-        dongGop(dotKh, "H004", "100.000");
+        dongGop(dotKhuyenHoc, "H001", "200.000");
+        dongGop(dotKhuyenHoc, "H004", "100.000");
     }
 
     private void dongGop(DotDongGop dot, String maHo, String soTien) {

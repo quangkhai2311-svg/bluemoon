@@ -61,13 +61,13 @@ public class VaiTroService {
 
     @YeuCauQuyen(ghi = VaiTroEntity.class)
     public VaiTroEntity capNhat(Long id, @Valid VaiTroRequest f) {
-        VaiTroEntity vt = db.layDeSua(VaiTroEntity.class, id, f.phienBan());
+        VaiTroEntity vaiTro = db.layDeSua(VaiTroEntity.class, id, f.phienBan());
         String quyenChuan = QuyenChuoi.chuanHoaVaKiemTra(f.quyenChuoi());
-        if (!quyen.baoTrum(vt.getQuyenChuoi()) || !quyen.baoTrum(quyenChuan)) {
+        if (!quyen.baoTrum(vaiTro.getQuyenChuoi()) || !quyen.baoTrum(quyenChuan)) {
             throw new AccessDeniedException("Không thể sửa vai trò vượt quá quyền hạn hiện tại");
         }
-        vt.capNhat(f.tenVaiTro(), quyenChuan);
-        nhatKy.ghi("SUA_VAI_TRO", vt.getMaVaiTro(), vt.getQuyenChuoi());
-        return vt;
+        vaiTro.capNhat(f.tenVaiTro(), quyenChuan);
+        nhatKy.ghi("SUA_VAI_TRO", vaiTro.getMaVaiTro(), vaiTro.getQuyenChuoi());
+        return vaiTro;
     }
 }

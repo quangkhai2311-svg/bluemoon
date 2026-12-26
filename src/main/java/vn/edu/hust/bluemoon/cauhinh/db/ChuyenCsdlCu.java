@@ -41,7 +41,7 @@ public class ChuyenCsdlCu implements FlywayMigrationStrategy {
      * Bản nâng cấp nào thêm ràng buộc thì khai câu tìm dữ liệu cũ vi phạm ràng buộc đó. CSDL không hoàn tác được lệnh đổi cấu trúc: hỏng giữa
      * chừng thì sửa dữ liệu xong ứng dụng vẫn không khởi động được. Câu lệnh chỉ dùng cột có từ V1, vì được xét trước mọi bản nâng cấp.
      */
-    private record DieuKien(String ban, String bang, String loi, String timSai) {}
+    private record DieuKien(String phienBanFlyway, String bang, String loi, String timSai) {}
 
     private static final List<DieuKien> DIEU_KIEN = List.of(
             new DieuKien("8", "khoan_phai_thu", "số đã thu âm hoặc vượt số phải thu ở (hộ, tháng/năm)",
@@ -88,14 +88,14 @@ public class ChuyenCsdlCu implements FlywayMigrationStrategy {
 
     /** @param sapChay các bản sắp chạy; null là chạy từ đầu */
     private static void xetDuLieu(Connection c, Set<String> dangCo, Set<String> sapChay) throws SQLException {
-        List<String> sai = new ArrayList<>();
+        List<String> cacLoi = new ArrayList<>();
         for (DieuKien d : DIEU_KIEN) {
-            if (!dangCo.contains(d.bang()) || sapChay != null && !sapChay.contains(d.ban())) continue;
-            List<String> dong = chuoi(c, d.timSai());
-            if (!dong.isEmpty()) sai.add(d.loi() + " " + dong.subList(0, Math.min(20, dong.size())) + (dong.size() > 20 ? " và " + (dong.size() - 20) + " chỗ nữa" : ""));
+            if (!dangCo.contains(d.bang()) || sapChay != null && !sapChay.contains(d.phienBanFlyway())) continue;
+            List<String> dongSai = chuoi(c, d.timSai());
+            if (!dongSai.isEmpty()) cacLoi.add(d.loi() + " " + dongSai.subList(0, Math.min(20, dongSai.size())) + (dongSai.size() > 20 ? " và " + (dongSai.size() - 20) + " chỗ nữa" : ""));
         }
-        if (!sai.isEmpty()) {
-            throw new IllegalStateException("Chưa nâng cấp CSDL: " + String.join("; ", sai)
+        if (!cacLoi.isEmpty()) {
+            throw new IllegalStateException("Chưa nâng cấp CSDL: " + String.join("; ", cacLoi)
                     + ". Hãy sửa bằng bản phần mềm cũ rồi chạy lại. Dữ liệu chưa bị thay đổi.");
         }
     }
@@ -168,11 +168,11 @@ public class ChuyenCsdlCu implements FlywayMigrationStrategy {
     /** H2 chạy từ tệp thì tự sao lưu cạnh tệp dữ liệu. MySQL phải sao lưu bằng mysqldump trước khi nâng cấp. */
     private static String saoLuuH2(Connection c) throws SQLException {
         if (!laH2(c)) return "không có, hãy tự sao lưu MySQL trước khi nâng cấp";
-        String tep = chuoi(c, "SELECT DATABASE_PATH()").stream().findFirst().orElse(null);
-        if (tep == null) return "không có, CSDL chỉ nằm trong bộ nhớ";
-        String dich = tep + "-truoc-nang-cap-" + LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMddHHmmss")) + ".zip";
-        chay(c, "BACKUP TO '" + dich.replace("'", "''") + "'");
-        return dich;
+        String tepCsdl = chuoi(c, "SELECT DATABASE_PATH()").stream().findFirst().orElse(null);
+        if (tepCsdl == null) return "không có, CSDL chỉ nằm trong bộ nhớ";
+        String tepSaoLuu = tepCsdl + "-truoc-nang-cap-" + LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMddHHmmss")) + ".zip";
+        chay(c, "BACKUP TO '" + tepSaoLuu.replace("'", "''") + "'");
+        return tepSaoLuu;
     }
 
     private static void goKhoaNgoai(Connection c, String b) throws SQLException {

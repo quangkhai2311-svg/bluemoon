@@ -31,7 +31,7 @@ import vn.edu.hust.bluemoon.cudan.entity.NhanKhau;
 import vn.edu.hust.bluemoon.cudan.entity.TamTruTamVang;
 import vn.edu.hust.bluemoon.cudan.service.CanHoService;
 import vn.edu.hust.bluemoon.cudan.service.HoService;
-import vn.edu.hust.bluemoon.cudan.truyvan.HoiCuDan.DungTamTru;
+import vn.edu.hust.bluemoon.cudan.truyvan.HoiCuDan.NgungTamTru;
 import vn.edu.hust.bluemoon.cudan.truyvan.HoiCuDan.NhanKhauCuaHo;
 import vn.edu.hust.bluemoon.thuphi.entity.KhoanPhaiThu;
 import vn.edu.hust.bluemoon.thuphi.entity.KhoanThu;
@@ -93,14 +93,14 @@ class ThuTuKhoaTest {
             thuTu.xinKhoa("ho", Map.of(1L, false));
             assertThat(ThuTuKhoa.dangGiu("ho", 1L)).isTrue();
             assertThat(ThuTuKhoa.dangGiu("ho", 3L)).isFalse();
-            assertThat(t.soDong()).isEqualTo(2);
+            assertThat(t.soDongDaKhoa()).isEqualTo(2);
         }
     }
 
     @Test
     void bacTheoQuanHeChaCon() {
-        assertThat(List.of(CanHo.class, Ho.class, NhanKhau.class, TamTruTamVang.class)).extracting(thuTu::bac).containsExactly(0, 1, 2, 3);
-        assertThat(List.of(KhoanThu.class, KyThu.class, KhoanPhaiThu.class, LanNop.class)).extracting(thuTu::bac).containsExactly(0, 1, 2, 3);
+        assertThat(List.of(CanHo.class, Ho.class, NhanKhau.class, TamTruTamVang.class)).extracting(thuTu::bacCuaBang).containsExactly(0, 1, 2, 3);
+        assertThat(List.of(KhoanThu.class, KyThu.class, KhoanPhaiThu.class, LanNop.class)).extracting(thuTu::bacCuaBang).containsExactly(0, 1, 2, 3);
     }
 
     @Test
@@ -235,7 +235,7 @@ class ThuTuKhoaTest {
         try (var t = ThuTuKhoa.batDau()) {
             tx.executeWithoutResult(s -> {
                 Ho h = db.layDeSua(Ho.class, ho);
-                db.chay(new DungTamTru(List.of(-1L), ho, LocalDate.now()));
+                db.chay(new NgungTamTru(List.of(-1L), ho, LocalDate.now()));
                 h.capNhat("An", "0912345678");
             });
             assertThat(jdbc.queryForObject("select so_dien_thoai from ho where id = ?", String.class, ho)).isEqualTo("0912345678");

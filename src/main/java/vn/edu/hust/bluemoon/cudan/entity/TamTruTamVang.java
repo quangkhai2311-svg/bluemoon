@@ -62,9 +62,9 @@ public class TamTruTamVang implements ThucThe {
 
     /** Ngày ngừng hiệu lực do chuyển đi hoặc kết thúc sớm, giữ nguyên khoảng đăng ký để tra lịch sử. */
     @Column(name = "ngay_dung")
-    private LocalDate ngayDung;
+    private LocalDate ngayNgungHieuLuc;
 
-    public LocalDate getNgayDung() { return ngayDung; }
+    public LocalDate getNgayNgungHieuLuc() { return ngayNgungHieuLuc; }
 
     protected TamTruTamVang() {
     }
@@ -95,16 +95,16 @@ public class TamTruTamVang implements ThucThe {
 
     /** Kết thúc sớm. Đợt chưa bắt đầu thì chỉ hủy được cả đợt; không dừng ở ngày chưa tới. */
     public void ketThuc(LocalDate ngay, LocalDate homNay) {
-        if (ngayDung != null) throw new NghiepVuException("chung", "Đợt này đã dừng trước đó");
+        if (ngayNgungHieuLuc != null) throw new NghiepVuException("chung", "Đợt này đã dừng trước đó");
         LocalDate treNhat = tuNgay.isAfter(homNay) ? tuNgay : denNgay.isBefore(homNay) ? denNgay : homNay;
         if (ngay.isBefore(tuNgay) || ngay.isAfter(treNhat)) {
             throw new NghiepVuException("ngayDung", "Ngày dừng phải từ " + tuNgay.format(NgayThang.HIEN_THI)
                     + " đến " + treNhat.format(NgayThang.HIEN_THI));
         }
-        this.ngayDung = ngay;
+        this.ngayNgungHieuLuc = ngay;
     }
 
     public boolean baoGom(LocalDate ngay) {
-        return (ngayDung == null || ngay.isBefore(ngayDung)) && !ngay.isBefore(tuNgay) && !ngay.isAfter(denNgay);
+        return (ngayNgungHieuLuc == null || ngay.isBefore(ngayNgungHieuLuc)) && !ngay.isBefore(tuNgay) && !ngay.isAfter(denNgay);
     }
 }

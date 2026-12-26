@@ -84,9 +84,9 @@ public class KhoanThuService {
         KhoanThu k = db.layDeSua(KhoanThu.class, id, f.phienBan());
         LocalDate dauThang = LocalDate.of(f.nam(), f.thang(), 1);
         BigDecimal cu = k.donGiaTai(dauThang);
-        BigDecimal gia = SoTien.doc(f.donGia());
-        k.datDonGia(dauThang, new MucGia(gia, nguoiDat, LocalDateTime.now(clock)));
-        nhatKy.ghi("DOI_DON_GIA", k.getMaKhoanThu(), SoTien.hienThi(cu) + " -> " + SoTien.hienThi(gia)
+        BigDecimal donGia = SoTien.doc(f.donGia());
+        k.datDonGia(dauThang, new MucGia(donGia, nguoiDat, LocalDateTime.now(clock)));
+        nhatKy.ghi("DOI_DON_GIA", k.getMaKhoanThu(), SoTien.hienThi(cu) + " -> " + SoTien.hienThi(donGia)
                 + " từ tháng " + f.thang() + "/" + f.nam());
         return k;
     }

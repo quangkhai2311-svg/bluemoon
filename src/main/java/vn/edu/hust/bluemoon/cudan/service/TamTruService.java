@@ -18,7 +18,7 @@ import vn.edu.hust.bluemoon.cauhinh.baomat.YeuCauQuyen;
 import vn.edu.hust.bluemoon.cauhinh.db.DbGateway;
 import vn.edu.hust.bluemoon.cauhinh.db.TheoLuat;
 import vn.edu.hust.bluemoon.chung.NgayThang;
-import vn.edu.hust.bluemoon.cudan.dto.DungTamTruForm;
+import vn.edu.hust.bluemoon.cudan.dto.KetThucTamTruForm;
 import vn.edu.hust.bluemoon.cudan.dto.TamTruForm;
 import vn.edu.hust.bluemoon.cudan.entity.Ho;
 import vn.edu.hust.bluemoon.cudan.entity.LoaiTamTru;
@@ -51,15 +51,15 @@ public class TamTruService {
     @YeuCauQuyen(doc = Ho.class, ghi = {NhanKhau.class, TamTruTamVang.class})
     @TheoLuat(LuatCuDan.GhiTamTru.class)
     public TamTruTamVang ghi(Long hoId, @Valid TamTruForm f, String nguoiGhi) {
-        NhanKhau nk = db.lay(canDua(Ho.class, hoId), canSua(NhanKhau.class, f.getNhanKhauId())).mot(NhanKhau.class, f.getNhanKhauId());
-        return db.them(new TamTruTamVang(nk, f.getLoai(), NgayThang.doc(f.getTuNgay()), NgayThang.doc(f.getDenNgay()),
+        NhanKhau nhanKhau = db.lay(canDua(Ho.class, hoId), canSua(NhanKhau.class, f.getNhanKhauId())).mot(NhanKhau.class, f.getNhanKhauId());
+        return db.them(new TamTruTamVang(nhanKhau, f.getLoai(), NgayThang.doc(f.getTuNgay()), NgayThang.doc(f.getDenNgay()),
                 f.getDiaDiem(), f.getLyDo(), nguoiGhi, LocalDateTime.now(clock)));
     }
 
     /** Người tạm vắng về sớm, người tạm trú đi sớm, hoặc đợt ghi nhầm. */
     @YeuCauQuyen(doc = Ho.class, ghi = {NhanKhau.class, TamTruTamVang.class})
     @TheoLuat(LuatCuDan.KetThucTamTru.class)
-    public TamTruTamVang ketThuc(Long hoId, Long id, @Valid DungTamTruForm f) {
+    public TamTruTamVang ketThuc(Long hoId, Long id, @Valid KetThucTamTruForm f) {
         TamTruTamVang dot = db.lay(canDua(Ho.class, hoId), canSua(TamTruTamVang.class, id)).mot(TamTruTamVang.class, id);
         LocalDate ngay = NgayThang.doc(f.ngayDung());
         dot.ketThuc(ngay, LocalDate.now(clock));
@@ -80,7 +80,7 @@ public class TamTruService {
                 .filter(t -> t.getNhanKhau().dangOHo(hoId))
                 .collect(Collectors.groupingBy(t -> t.getNhanKhau().getId()));
         Map<Long, String> kq = new HashMap<>();
-        theoNguoi.forEach((nguoi, ds) -> moTa(ds, ngay).ifPresent(chu -> kq.put(nguoi, chu)));
+        theoNguoi.forEach((nguoi, ds) -> moTa(ds, ngay).ifPresent(moTaCuTru -> kq.put(nguoi, moTaCuTru)));
         return kq;
     }
 
@@ -97,7 +97,7 @@ public class TamTruService {
         }
         // Xét đợt gần nhất đã bắt đầu: nếu đã dừng sớm (hoặc là tạm vắng) thì KHÔNG hồi sinh đợt tạm trú cũ hơn đã hết hạn.
         return ds.stream().filter(t -> !t.getTuNgay().isAfter(ngay)).findFirst()
-                .filter(t -> t.getNgayDung() == null || t.getNgayDung().isAfter(ngay))
+                .filter(t -> t.getNgayNgungHieuLuc() == null || t.getNgayNgungHieuLuc().isAfter(ngay))
                 .filter(t -> t.getDenNgay().isBefore(ngay) && t.getLoai() == LoaiTamTru.TAM_TRU)
                 .map(t -> "Hết hạn tạm trú từ " + t.getDenNgay().plusDays(1).format(NgayThang.HIEN_THI));
     }

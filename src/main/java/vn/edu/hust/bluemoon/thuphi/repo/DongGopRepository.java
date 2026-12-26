@@ -22,7 +22,7 @@ public interface DongGopRepository extends JpaRepository<DongGop, Long> {
     /** US-015: thực thu đóng góp tự nguyện theo khoản trong khoảng [tu, den) (chỉ tính phiếu hợp lệ). */
     @Query("""
             select new vn.edu.hust.bluemoon.thuphi.dto.DongThongKe(k.maKhoanThu, k.tenKhoanThu, k.loai, count(d), sum(d.soTien))
-            from DongGop d join d.dot dot join dot.khoanThu k
+            from DongGop d join d.dotDongGop dot join dot.khoanThu k
             where d.trangThai = vn.edu.hust.bluemoon.thuphi.entity.TrangThaiGiaoDich.HOP_LE
               and d.thoiDiem >= :tu and d.thoiDiem < :den
             group by k.maKhoanThu, k.tenKhoanThu, k.loai
@@ -42,9 +42,9 @@ public interface DongGopRepository extends JpaRepository<DongGop, Long> {
     String CHON_PHIEU = """
             select new vn.edu.hust.bluemoon.thuphi.dto.DongGopDto(
                 d.id, dot.id, dot.tenDot, kt.maKhoanThu, kt.tenKhoanThu,
-                h.id, h.maHo, c.maCanHo, coalesce(d.chuHoLucThu, h.nguoiDaiDien), d.soTien, d.nguoiDong, d.nguoiThu, d.thoiDiem, d.ghiChu, d.tenNguoiThu,
+                h.id, h.maHo, c.maCanHo, coalesce(d.chuHoLucThu, h.nguoiDaiDien), d.soTien, d.nguoiDongGop, d.nguoiThu, d.thoiDiem, d.ghiChu, d.tenNguoiThu,
                 d.hinhThuc, d.trangThai, d.lyDoHuy, d.nguoiHuy, d.thoiDiemHuy, d.soLanIn)
-            from DongGop d join d.dot dot join dot.khoanThu kt join d.ho h join h.canHo c
+            from DongGop d join d.dotDongGop dot join dot.khoanThu kt join d.ho h join h.canHo c
             """;
     String THU_TU = " order by d.thoiDiem desc, d.id desc";
     String CUA_DOT = CHON_PHIEU + " where dot.id = :dotId";

@@ -17,23 +17,23 @@ class NhipNghe {
 
     private final String ten = "@nhip:" + UUID.randomUUID();
     private final Consumer<String> gui;
-    private final LongSupplier dongHo;
+    private final LongSupplier dongHoNano;
     /** Lúc gửi của nhịp mới nhất đã nghe lại được. Null là chưa nghe được hoặc vừa biết đã mất kết nối. */
     private volatile Long luc;
 
-    NhipNghe(Consumer<String> gui, LongSupplier dongHo) {
+    NhipNghe(Consumer<String> gui, LongSupplier dongHoNano) {
         this.gui = gui;
-        this.dongHo = dongHo;
+        this.dongHoNano = dongHoNano;
     }
 
     boolean conNghe() {
         Long l = luc;
-        return l != null && dongHo.getAsLong() - l < HAN.toNanos();
+        return l != null && dongHoNano.getAsLong() - l < HAN.toNanos();
     }
 
     @Scheduled(fixedDelay = 1000)
     void dap() {
-        long mocGui = dongHo.getAsLong();
+        long mocGui = dongHoNano.getAsLong();
         try {
             gui.accept(ten + "|" + mocGui);
         } catch (RuntimeException e) {
@@ -50,7 +50,7 @@ class NhipNghe {
 
     /** @param boHet chạy TRƯỚC khi tin lại, vì lệnh xóa trong lúc không nghe đã mất */
     synchronized void nghe(long lucGui, Runnable boHet) {
-        if (dongHo.getAsLong() - lucGui >= HAN.toNanos()) return;
+        if (dongHoNano.getAsLong() - lucGui >= HAN.toNanos()) return;
         Long truoc = luc;
         if (truoc != null && lucGui - truoc <= 0) return;
         if (!conNghe()) boHet.run();

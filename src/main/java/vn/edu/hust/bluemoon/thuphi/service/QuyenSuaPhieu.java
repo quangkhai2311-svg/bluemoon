@@ -36,15 +36,15 @@ class QuyenSuaPhieu {
     }
 
     /** Hộ đã đóng nghĩa là đã hết nợ; sửa số tiền có thể làm hộ nợ lại, nên chỉ Quản trị viên được làm. Null khi được phép. */
-    String lyDoHoDaDong(boolean hoDaDong) {
-        return hoDaDong && !quyen.laQuanTri() ? "Hộ này đã đóng, chỉ Quản trị viên mới được sửa số tiền của hộ" : null;
+    String lyDoHoDaNgungHoatDong(boolean hoDaNgungHoatDong) {
+        return hoDaNgungHoatDong && !quyen.laQuanTri() ? "Hộ này đã đóng, chỉ Quản trị viên mới được sửa số tiền của hộ" : null;
     }
 
     /** Xét sau khi biết kỳ chưa chốt; đóng góp tự nguyện không thuộc kỳ nào. */
-    private String lyDoChan(boolean hoDaDong, boolean daHuy, String nguoiLap, LocalDateTime lucLap, String nguoiSua) {
+    private String lyDoChan(boolean hoDaNgungHoatDong, boolean daHuy, String nguoiLap, LocalDateTime lucLap, String nguoiSua) {
         if (daHuy) return "Phiếu này đã được hủy trước đó, không thể hủy/điều chỉnh";
         if (quyen.laQuanTri()) return null;
-        if (hoDaDong) return lyDoHoDaDong(true);
+        if (hoDaNgungHoatDong) return lyDoHoDaNgungHoatDong(true);
         if (!Objects.equals(nguoiLap, nguoiSua))
             return "Chỉ người lập phiếu hoặc Quản trị viên mới được hủy/điều chỉnh phiếu này";
         if (lucLap != null && !lucLap.toLocalDate().equals(LocalDate.now(clock)))
@@ -56,7 +56,7 @@ class QuyenSuaPhieu {
     String lyDoChan(LanNop lan, String nguoiSua) {
         KhoanPhaiThu p = lan.getKhoanPhaiThu();
         return p.getKyThu().isDaChot() ? KY_DA_CHOT
-                : lyDoChan(p.getHo().daDong(), lan.isDaHuy(), lan.getNguoiThu(), lan.getThoiDiem(), nguoiSua);
+                : lyDoChan(p.getHo().daNgungHoatDong(), lan.isDaHuy(), lan.getNguoiThu(), lan.getThoiDiem(), nguoiSua);
     }
 
     String lyDoChan(DongGop d, String nguoiSua) {

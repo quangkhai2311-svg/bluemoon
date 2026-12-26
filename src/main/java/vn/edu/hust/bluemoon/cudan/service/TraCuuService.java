@@ -8,7 +8,7 @@ import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 import vn.edu.hust.bluemoon.cauhinh.baomat.YeuCauQuyen;
 import vn.edu.hust.bluemoon.cauhinh.db.DbGateway;
-import vn.edu.hust.bluemoon.chung.NhanDong;
+import vn.edu.hust.bluemoon.chung.NhanTungDong;
 import vn.edu.hust.bluemoon.chung.PhanTrang;
 import vn.edu.hust.bluemoon.cudan.dto.TraCuuNhanKhauDto;
 import vn.edu.hust.bluemoon.cudan.entity.LoaiCuTru;
@@ -46,15 +46,15 @@ public class TraCuuService {
     /** Duyệt hết theo lô trong một snapshot, để tệp xuất không lẫn dữ liệu trước và sau khi có người sửa. */
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public <E extends Exception> void duyet(String maHo, String maCanHo, String hoTen, LoaiCuTru loai,
-                                            NhanDong<TraCuuNhanKhauDto, E> nhanDong) throws E {
+                                            NhanTungDong<TraCuuNhanKhauDto, E> nhanTungDong) throws E {
         LocalDate homNay = LocalDate.now(clock);
         Long sauId = null;
         while (true) {
-            var lo = theoQuyen(db.hoi(new TraCuuNhanKhauSauId(trangThai(loai), maHo, maCanHo, hoTen, homNay, loaiLoc(loai), sauId,
+            var motLo = theoQuyen(db.hoi(new TraCuuNhanKhauSauId(trangThai(loai), maHo, maCanHo, hoTen, homNay, loaiLoc(loai), sauId,
                     PhanTrang.tao(0, PhanTrang.KICH_THUOC_LO))));
-            for (var dong : lo) nhanDong.nhan(dong);
-            if (lo.size() < PhanTrang.KICH_THUOC_LO) return;
-            sauId = lo.getLast().id();
+            for (var dongDuLieu : motLo) nhanTungDong.nhan(dongDuLieu);
+            if (motLo.size() < PhanTrang.KICH_THUOC_LO) return;
+            sauId = motLo.getLast().id();
         }
     }
 
@@ -69,6 +69,6 @@ public class TraCuuService {
 
     /** Người không có quyền xem số CCCD thì nhận danh sách đã ẩn cột đó. */
     private List<TraCuuNhanKhauDto> theoQuyen(List<TraCuuNhanKhauDto> ds) {
-        return quyenXemCccd.duoc() ? ds : ds.stream().map(TraCuuNhanKhauDto::anCccd).toList();
+        return quyenXemCccd.duocXem() ? ds : ds.stream().map(TraCuuNhanKhauDto::anCccd).toList();
     }
 }

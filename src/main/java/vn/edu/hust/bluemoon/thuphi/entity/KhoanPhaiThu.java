@@ -52,7 +52,7 @@ public class KhoanPhaiThu implements CoPhienBan {
     private TrangThaiPhaiThu trangThai;
 
     @Column(name = "ly_do", length = 255)
-    private String lyDo;
+    private String lyDoChuaLap;
 
     /** Số hệ thống tính ra trước lần sửa tay đầu tiên; null khi chưa sửa. */
     @Column(name = "so_tinh_ban_dau", precision = 15)
@@ -75,7 +75,7 @@ public class KhoanPhaiThu implements CoPhienBan {
     public BigDecimal getSoPhaiThu() { return soPhaiThu; }
     public BigDecimal getSoDaThu() { return soDaThu; }
     public TrangThaiPhaiThu getTrangThai() { return trangThai; }
-    public String getLyDo() { return lyDo; }
+    public String getLyDoChuaLap() { return lyDoChuaLap; }
     public BigDecimal getSoTinhBanDau() { return soTinhBanDau; }
     public String getLyDoDieuChinh() { return lyDoDieuChinh; }
 
@@ -90,8 +90,8 @@ public class KhoanPhaiThu implements CoPhienBan {
         return phaiThu == null ? null : phaiThu.subtract(daThu);
     }
 
-    public static boolean quaHan(java.time.LocalDate han, java.time.LocalDate nay, BigDecimal conThieu) {
-        return han != null && nay != null && han.isBefore(nay) && conThieu != null && conThieu.signum() > 0;
+    public static boolean quaHan(java.time.LocalDate hanNop, java.time.LocalDate homNay, BigDecimal conThieu) {
+        return hanNop != null && homNay != null && hanNop.isBefore(homNay) && conThieu != null && conThieu.signum() > 0;
     }
 
     public static String lyDoChanNop(boolean kyDaChot, TrangThaiPhaiThu trangThai, BigDecimal conThieu) {
@@ -107,27 +107,27 @@ public class KhoanPhaiThu implements CoPhienBan {
     }
 
     /** Kết quả tính cho một hộ trong kỳ, chưa phải entity để lập kỳ không phải nạp hộ và căn hộ. */
-    public record DongLap(Long kyId, Long hoId, BigDecimal dienTich, BigDecimal soPhaiThu, TrangThaiPhaiThu trangThai, String lyDo) {
+    public record KetQuaTinh(Long kyId, Long hoId, BigDecimal dienTich, BigDecimal soPhaiThu, TrangThaiPhaiThu trangThai, String lyDoChuaLap) {
         public boolean daLap() { return trangThai == TrangThaiPhaiThu.DA_LAP; }
     }
 
     /** soPhaiThu null là căn hộ chưa có diện tích để tính. */
-    public static DongLap lap(Long kyId, Long hoId, String maCanHo, BigDecimal dienTich, BigDecimal soPhaiThu) {
+    public static KetQuaTinh tinhChoHo(Long kyId, Long hoId, String maCanHo, BigDecimal dienTich, BigDecimal soPhaiThu) {
         if (soPhaiThu == null) {
-            return new DongLap(kyId, hoId, null, null, TrangThaiPhaiThu.CHUA_LAP_DUOC, "Căn hộ " + maCanHo + " chưa có diện tích");
+            return new KetQuaTinh(kyId, hoId, null, null, TrangThaiPhaiThu.CHUA_LAP_DUOC, "Căn hộ " + maCanHo + " chưa có diện tích");
         }
         if (soPhaiThu.compareTo(SoTien.TOI_DA_CSDL) > 0) {
             throw new NghiepVuException("donGia", "Số phải thu vượt giới hạn 15 chữ số tại căn " + maCanHo);
         }
-        return new DongLap(kyId, hoId, dienTich, soPhaiThu, TrangThaiPhaiThu.DA_LAP, null);
+        return new KetQuaTinh(kyId, hoId, dienTich, soPhaiThu, TrangThaiPhaiThu.DA_LAP, null);
     }
 
     /** Khoản trước đây thiếu diện tích, nay tính được. */
-    public void daLap(DongLap d) {
+    public void capNhatKetQuaTinh(KetQuaTinh d) {
         this.dienTich = d.dienTich();
         this.soPhaiThu = d.soPhaiThu();
         this.trangThai = d.trangThai();
-        this.lyDo = d.lyDo();
+        this.lyDoChuaLap = d.lyDoChuaLap();
     }
 
     /** Miễn giảm hoặc sửa số tính sai; giữ lại số ban đầu và lý do. */
@@ -146,21 +146,21 @@ public class KhoanPhaiThu implements CoPhienBan {
     }
 
     /** Hộ nộp thêm: kỳ còn mở, còn thiếu, và không nộp quá số còn thiếu. */
-    public void nop(BigDecimal soTien) {
+    public void nopThem(BigDecimal soTien) {
         String lyDoChan = lyDoChanNop(kyThu.isDaChot(), trangThai, getSoConThieu());
         if (lyDoChan != null) throw new NghiepVuException("soTien", lyDoChan);
         if (soTien.compareTo(getSoConThieu()) > 0) {
             throw new NghiepVuException("soTien", "Số tiền vượt số còn thiếu (" + SoTien.hienThi(getSoConThieu()) + ")");
         }
-        ghiNhan(soTien);
+        congSoDaThu(soTien);
     }
 
-    public void ghiNhan(BigDecimal soTien) {
+    public void congSoDaThu(BigDecimal soTien) {
         this.soDaThu = this.soDaThu.add(soTien);
     }
 
     /** Trừ lại số đã thu khi hủy một phiếu thu ghi nhầm; fail-fast nếu dữ liệu bị âm để không che giấu lệch sổ. */
-    public void huyGhiNhan(BigDecimal soTien) {
+    public void truSoDaThu(BigDecimal soTien) {
         BigDecimal moi = this.soDaThu.subtract(soTien);
         if (moi.signum() < 0) {
             throw new IllegalStateException(

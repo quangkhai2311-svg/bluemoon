@@ -45,9 +45,9 @@ public class CaNhanService {
     @BangGhiBoSung(TaiKhoan.class)
     @TheoLuat(LuatTaiKhoan.DoiMatKhau.class)
     public void doiMatKhau(String tenDangNhap, @Valid DoiMatKhauForm f) {
-        TaiKhoan tk = layCuaMinh(tenDangNhap);
-        tk.doiMatKhau(encoder.encode(f.getMatKhauMoi()));
-        nhatKy.ghi("DOI_MAT_KHAU", tk.getTenDangNhap(), "Người dùng tự đổi mật khẩu");
+        TaiKhoan taiKhoan = layCuaMinh(tenDangNhap);
+        taiKhoan.doiMatKhau(encoder.encode(f.getMatKhauMoi()));
+        nhatKy.ghi("DOI_MAT_KHAU", taiKhoan.getTenDangNhap(), "Người dùng tự đổi mật khẩu");
     }
 
     /** AC3: sửa họ tên, số điện thoại của chính mình. */

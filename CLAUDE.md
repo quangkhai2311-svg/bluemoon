@@ -21,7 +21,7 @@ public Ho chuyenNguoi(Long hoCu, Long hoMoi, @Valid ChuyenForm f) {             
 // trong LuatCuDan
 record ChuyenNguoi(DaLay d, Long hoCu, Long hoMoi, ChuyenForm f) {
     @Luat(chan = true)                                                            // String: null là đúng, có chữ là câu báo
-    String hoMoiDangHoatDong() { return d.mot(Ho.class, hoMoi).lyDoDaDong(); }
+    String hoMoiDangHoatDong() { return d.mot(Ho.class, hoMoi).lyDoDaNgungHoatDong(); }
 
     @Luat(truong = "nhanKhauId", loi = "Người này không còn ở trong hộ")          // boolean: true là đúng
     boolean dangOHoCu() { return d.mot(NhanKhau.class, f.getNhanKhauId()).dangOHo(hoCu); }
@@ -35,7 +35,7 @@ Thân hàm service không kiểm tra gì và không ném `NghiepVuException`.
 |---|---|---|
 | Riêng dữ liệu gửi lên (trống, dài, sai dạng, trùng mã) | Annotation trên form, tham số service gắn `@Valid` | Sau kiểm quyền, trước giao dịch |
 | Dữ liệu trong CSDL (hộ đã đóng, còn nợ, ai còn ở hộ) | Hàm `@Luat` trong lớp `Luat…` của module, hàm service gắn `@TheoLuat` | Trong `db.lay`, ngay khi đã giữ mọi dòng |
-| Thao tác của chính entity không được làm sai (nộp quá số còn thiếu) | Trong hàm entity đó, ví dụ `p.nop(soTien)` | Khi gọi |
+| Thao tác của chính entity không được làm sai (nộp quá số còn thiếu) | Trong hàm entity đó, ví dụ `p.nopThem(soTien)` | Khi gọi |
 
 Cả ba đều thành HTTP 400 với lỗi theo từng ô. Hai loại đầu báo mọi lỗi cùng lúc.
 

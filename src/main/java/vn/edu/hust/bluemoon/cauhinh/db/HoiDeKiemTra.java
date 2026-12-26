@@ -12,19 +12,19 @@ import org.springframework.beans.BeanUtils;
 abstract class HoiDeKiemTra {
 
     private final DbGateway db;
-    private Constructor<? extends CauHoi<Boolean>> tao;
+    private Constructor<? extends CauHoi<Boolean>> hamTaoCauHoi;
 
     HoiDeKiemTra(DbGateway db) {
         this.db = db;
     }
 
     @SuppressWarnings("unchecked")
-    void dung(Class<? extends CauHoi<Boolean>> cauHoi) {
-        tao = (Constructor<? extends CauHoi<Boolean>>) cauHoi.getDeclaredConstructors()[0];
+    void chonCauHoi(Class<? extends CauHoi<Boolean>> cauHoi) {
+        hamTaoCauHoi = (Constructor<? extends CauHoi<Boolean>>) cauHoi.getDeclaredConstructors()[0];
     }
 
     boolean traLoi(Object giaTri) {
-        return db.hoi(BeanUtils.instantiateClass(tao, giaTri));
+        return db.hoi(BeanUtils.instantiateClass(hamTaoCauHoi, giaTri));
     }
 
     static boolean laTrong(Object giaTri) {
@@ -38,7 +38,7 @@ abstract class HoiDeKiemTra {
 
         @Override
         public void initialize(KhongTrung a) {
-            dung(a.value());
+            chonCauHoi(a.value());
         }
 
         @Override
@@ -54,7 +54,7 @@ abstract class HoiDeKiemTra {
 
         @Override
         public void initialize(PhaiCo a) {
-            dung(a.value());
+            chonCauHoi(a.value());
         }
 
         @Override

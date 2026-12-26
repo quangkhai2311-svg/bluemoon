@@ -21,7 +21,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.core.context.SecurityContextHolder;
 
 import vn.edu.hust.bluemoon.chung.NghiepVuException;
-import vn.edu.hust.bluemoon.cudan.dto.DongHoForm;
+import vn.edu.hust.bluemoon.cudan.dto.NgungHoatDongHoForm;
 import vn.edu.hust.bluemoon.cudan.service.BienDongHoService;
 import vn.edu.hust.bluemoon.cudan.service.CanHoService;
 import vn.edu.hust.bluemoon.cudan.service.HoService;
@@ -92,12 +92,12 @@ class LapKyNhieuHoTest {
                         idHo.put(c, hoService.tao(CuDanTest.ho("M" + soHoMoi.incrementAndGet(), idCan.get(c), "Chủ")).getId());
                     } else if (r.nextInt(4) == 0) {
                         ghi(viec, new Viec(c, null));
-                        var f = new DongHoForm();
+                        var f = new NgungHoatDongHoForm();
                         f.setNgayDong(LocalDate.now().toString());
                         for (boolean xong = false; !xong; ) {
                             jdbc.update("update khoan_phai_thu set so_phai_thu = 0 where ho_id = ?", idHo.get(c)); // coi như đã trả hết để đóng được
                             try {
-                                bienDongHoService.dongHo(idHo.get(c), f, "admin");
+                                bienDongHoService.ngungHoatDongHo(idHo.get(c), f, "admin");
                                 xong = true;
                             } catch (NghiepVuException e) {
                                 assertThat(e).as("chỉ có thể vì kỳ mới vừa lập xen vào").hasMessageContaining("chưa nộp đủ");

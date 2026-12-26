@@ -33,8 +33,8 @@ final class ChotCache {
         ChotCache chot();
     }
 
-    /** @param duocCat false khi đã đọc bảng không khai báo */
-    record NapXong<T>(T giaTri, boolean duocCat) {}
+    /** @param duocLuu false khi đã đọc bảng không khai báo */
+    record NapXong<T>(T giaTri, boolean duocLuu) {}
 
     private static final class Luot {
         final ReentrantLock khoa = new ReentrantLock();
@@ -67,7 +67,7 @@ final class ChotCache {
         return !dangGhi.isEmpty() && (dangGhi.containsKey(key) || dangGhi.containsKey(KhaiBaoCache.TAT_CA));
     }
 
-    /** Lấy trước khi đọc nguồn, đưa lại cho {@link #cat}. */
+    /** Lấy trước khi đọc nguồn, đưa lại cho {@link #luuNeuConHopLe}. */
     synchronized long dot() {
         return dot;
     }
@@ -81,13 +81,13 @@ final class ChotCache {
         return dot == dotLucDoc && !dangGhi(key);
     }
 
-    synchronized void cat(long dotLucDoc, Object key, Runnable lenh) {
+    synchronized void luuNeuConHopLe(long dotLucDoc, Object key, Runnable lenh) {
         if (dot == dotLucDoc && !dangGhi(key)) lenh.run();
     }
 
     /** Có sẵn thì trả ngay; chưa có thì mỗi mục chỉ một luồng đi nạp, trừ khi thứ nạp được không cất được. */
     @SuppressWarnings("unchecked")
-    <T> T lay(Object key, Callable<Cache.ValueWrapper> coSan, Callable<T> nguon, Callable<T> napVaCat) {
+    <T> T lay(Object key, Callable<Cache.ValueWrapper> coSan, Callable<T> nguon, Callable<T> napVaLuu) {
         try {
             Cache.ValueWrapper v = dangGhi(key) ? null : coSan.call();
             if (v != null) return (T) v.get();
@@ -103,7 +103,7 @@ final class ChotCache {
                 try {
                     if (!dangGhi(key)) {
                         v = coSan.call();
-                        return v != null ? (T) v.get() : napVaCat.call();
+                        return v != null ? (T) v.get() : napVaLuu.call();
                     }
                 } finally {
                     luot.khoa.unlock();

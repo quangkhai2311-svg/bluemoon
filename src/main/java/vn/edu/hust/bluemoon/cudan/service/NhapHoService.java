@@ -19,7 +19,7 @@ import vn.edu.hust.bluemoon.cudan.entity.BienDong;
 import vn.edu.hust.bluemoon.cudan.entity.Ho;
 import vn.edu.hust.bluemoon.cudan.entity.NhanKhau;
 import vn.edu.hust.bluemoon.cudan.entity.TamTruTamVang;
-import vn.edu.hust.bluemoon.cudan.truyvan.HoiCuDan.DungTamTru;
+import vn.edu.hust.bluemoon.cudan.truyvan.HoiCuDan.NgungTamTru;
 import vn.edu.hust.bluemoon.cudan.truyvan.HoiCuDan.NhanKhauCuaHo;
 import vn.edu.hust.bluemoon.taikhoan.service.NhatKyKiemToanService;
 
@@ -52,10 +52,10 @@ public class NhapHoService {
         for (NhanKhau n : nguoi) {
             soBienDong.nhapVao(n, moi, quanHe.get(n.getId()), ngay, nguoiGhi);
         }
-        cu.dong(ngay);
+        cu.ngungHoatDong(ngay);
         nhatKyService.ghi("NHAP_HO", cu.getMaHo(), "Nhập vào hộ " + moi.getMaHo() + ", " + nguoi.size()
                 + " người, từ ngày " + ngay.format(NgayThang.HIEN_THI));
-        db.chay(new DungTamTru(quanHe.keySet(), hoId, ngay));
+        db.chay(new NgungTamTru(quanHe.keySet(), hoId, ngay));
         return moi;
     }
 }

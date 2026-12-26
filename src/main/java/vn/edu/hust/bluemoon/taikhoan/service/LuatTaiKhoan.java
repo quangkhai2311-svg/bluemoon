@@ -18,12 +18,12 @@ final class LuatTaiKhoan {
         Long id();
         String nguoiThucHien();
 
-        default TaiKhoan tk() {
+        default TaiKhoan taiKhoan() {
             return d().mot(TaiKhoan.class, id());
         }
 
         default boolean laChinhMinh() {
-            return tk().getTenDangNhap().equalsIgnoreCase(nguoiThucHien());
+            return taiKhoan().getTenDangNhap().equalsIgnoreCase(nguoiThucHien());
         }
     }
 
@@ -34,7 +34,7 @@ final class LuatTaiKhoan {
 
         @Luat(truong = "vaiTro", loi = "Tài khoản quản trị tối cao luôn giữ vai trò QUAN_TRI (*:rwe)")
         boolean gocLuonLaQuanTri() {
-            return vanLaQuanTri() || !goc.la(tk());
+            return vanLaQuanTri() || !goc.laTaiKhoanGoc(taiKhoan());
         }
 
         @Luat(truong = "vaiTro", loi = "Không thể tự bỏ quyền quản trị của chính mình")
@@ -46,7 +46,7 @@ final class LuatTaiKhoan {
     record Khoa(DaLay d, QuanTriGoc goc, Long id, String nguoiThucHien) implements TrenTaiKhoan {
         @Luat(truong = "hoatDong", loi = "Không thể khóa tài khoản quản trị tối cao")
         boolean khongKhoaGoc() {
-            return !goc.la(tk());
+            return !goc.laTaiKhoanGoc(taiKhoan());
         }
 
         @Luat(truong = "hoatDong", loi = "Không thể tự khóa tài khoản đang dùng")
@@ -63,14 +63,14 @@ final class LuatTaiKhoan {
 
         @Luat(loi = "Không cấp lại mật khẩu cho tài khoản quản trị tối cao")
         boolean khongCapLaiChoGoc() {
-            return !goc.la(tk());
+            return !goc.laTaiKhoanGoc(taiKhoan());
         }
     }
 
     record DoiMatKhau(DaLay d, PasswordEncoder encoder, DoiMatKhauForm f) {
         @Luat(truong = "matKhauCu", loi = "Mật khẩu hiện tại không đúng")
         boolean dungMatKhauCu() {
-            return d.het(TaiKhoan.class).stream().allMatch(tk -> encoder.matches(f.getMatKhauCu(), tk.getMatKhau()));
+            return d.het(TaiKhoan.class).stream().allMatch(taiKhoan -> encoder.matches(f.getMatKhauCu(), taiKhoan.getMatKhau()));
         }
     }
 }

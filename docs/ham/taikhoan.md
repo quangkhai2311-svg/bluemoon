@@ -23,10 +23,10 @@ Tên đăng nhập và mã vai trò so không phân biệt hoa thường.
 - `void capLaiMatKhau(Long id, CapLaiMatKhauRequest f, String nguoiThucHien)`: khi người dùng quên mật khẩu.
 
 ### `taikhoan.service.LuatTaiKhoan`
-Mỗi thao tác một record luật, gắn bằng `@TheoLuat`. Thao tác trên tài khoản người khác thì cài `TrenTaiKhoan` (cần `DaLay d`, `Long id`, `String nguoiThucHien`): có sẵn `tk()`, `laChinhMinh()`.
+Mỗi thao tác một record luật, gắn bằng `@TheoLuat`. Thao tác trên tài khoản người khác thì cài `TrenTaiKhoan` (cần `DaLay d`, `Long id`, `String nguoiThucHien`): có sẵn `taiKhoan()`, `laChinhMinh()`.
 
 ### `taikhoan.service.QuanTriGoc`
-- `boolean la(TaiKhoan tk)`: đây là tài khoản quản trị tối cao khai trong cấu hình.
+- `boolean laTaiKhoanGoc(TaiKhoan taiKhoan)`: đây là tài khoản quản trị tối cao khai trong cấu hình.
 
 ### `taikhoan.service.TaiKhoanCacheService`
 - `Optional<ThongTinXacThuc> lay(String tenDangNhap)`: họ tên và vai trò, có cache, không cần quyền đọc bảng tài khoản.

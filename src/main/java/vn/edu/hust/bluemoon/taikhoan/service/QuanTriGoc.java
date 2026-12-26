@@ -14,7 +14,7 @@ class QuanTriGoc {
         this.tenDangNhap = tenDangNhap;
     }
 
-    boolean la(TaiKhoan tk) {
-        return tk.getTenDangNhap().equalsIgnoreCase(tenDangNhap);
+    boolean laTaiKhoanGoc(TaiKhoan taiKhoan) {
+        return taiKhoan.getTenDangNhap().equalsIgnoreCase(tenDangNhap);
     }
 }

@@ -54,15 +54,15 @@ public class DangNhapService {
             if (luot == GioiHanDangNhap.KetQua.VUA_CHAN) ghiNhatKy("CHAN_DANG_NHAP", tenHopLe ? ten : "", diaChi);
             return TuChoi.QUA_GIOI_HAN;
         }
-        var tk = tenHopLe ? taiKhoan.xacThucDangNhap(ten, matKhau).orElse(null)
+        var taiKhoanDangNhap = tenHopLe ? taiKhoan.xacThucDangNhap(ten, matKhau).orElse(null)
                 : taiKhoan.xacThucDangNhap(null, matKhau).orElse(null);
-        var tt = tk == null ? null : hienTai(tk.getTenDangNhap()).orElse(null);
-        if (tt == null || tt.phienBan() != tk.getPhienBanXacThuc()) {
+        var thongTin = taiKhoanDangNhap == null ? null : hienTai(taiKhoanDangNhap.getTenDangNhap()).orElse(null);
+        if (thongTin == null || thongTin.phienBan() != taiKhoanDangNhap.getPhienBanXacThuc()) {
             ghiNhatKy("DANG_NHAP_SAI", tenHopLe ? ten : "", diaChi);
             return TuChoi.SAI_THONG_TIN;
         }
         gioiHan.xoa(khoa);
-        return new ThanhCong(jwt.taoToken(tk.getTenDangNhap(), tk.getPhienBanXacThuc()), tt);
+        return new ThanhCong(jwt.taoToken(taiKhoanDangNhap.getTenDangNhap(), taiKhoanDangNhap.getPhienBanXacThuc()), thongTin);
     }
 
     /**
@@ -75,7 +75,7 @@ public class DangNhapService {
             return;
         }
         phien.lay(ten).ifPresentOrElse(
-                tk -> nhatKy.ghi(hanhDong, tk.tenDangNhap(), "Từ địa chỉ " + diaChi),
+                taiKhoanDangNhap -> nhatKy.ghi(hanhDong, taiKhoanDangNhap.tenDangNhap(), "Từ địa chỉ " + diaChi),
                 () -> log.warn("{} với tên không tồn tại, từ địa chỉ {}", hanhDong, diaChi));
     }
 
@@ -85,6 +85,6 @@ public class DangNhapService {
 
     /** Cấp JWT mới theo phiên bản xác thực hiện tại (dùng ngay sau khi người dùng tự đổi mật khẩu). */
     public Optional<String> capToken(String ten) {
-        return hienTai(ten).map(tt -> jwt.taoToken(tt.tenDangNhap(), tt.phienBan()));
+        return hienTai(ten).map(thongTin -> jwt.taoToken(thongTin.tenDangNhap(), thongTin.phienBan()));
     }
 }

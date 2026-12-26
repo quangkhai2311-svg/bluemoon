@@ -62,12 +62,12 @@ public class ThongKeService {
         return ds.stream().map(DongThongKe::tong).reduce(BigDecimal.ZERO, BigDecimal::add);
     }
 
-    private static BigDecimal congHinhThuc(List<TongHinhThuc> ds, HinhThucThanhToan ht) {
-        return ds.stream().filter(x -> x.hinhThuc() == ht).map(TongHinhThuc::tong).reduce(BigDecimal.ZERO, BigDecimal::add);
+    private static BigDecimal congHinhThuc(List<TongHinhThuc> ds, HinhThucThanhToan hinhThuc) {
+        return ds.stream().filter(x -> x.hinhThuc() == hinhThuc).map(TongHinhThuc::tong).reduce(BigDecimal.ZERO, BigDecimal::add);
     }
 
-    private static long demHinhThuc(List<TongHinhThuc> ds, HinhThucThanhToan ht) {
-        return ds.stream().filter(x -> x.hinhThuc() == ht).mapToLong(TongHinhThuc::soGiaoDich).sum();
+    private static long demHinhThuc(List<TongHinhThuc> ds, HinhThucThanhToan hinhThuc) {
+        return ds.stream().filter(x -> x.hinhThuc() == hinhThuc).mapToLong(TongHinhThuc::soGiaoDich).sum();
     }
 
     public record KetQuaThongKe(LocalDate tu, LocalDate den, List<DongThongKe> batBuoc, BigDecimal tongBatBuoc,

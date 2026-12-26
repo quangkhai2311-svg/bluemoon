@@ -105,8 +105,8 @@ class NghiepVuMoRongTest {
         assertThatThrownBy(() -> nopTienService.ghi(f, "admin"))
                 .isInstanceOf(NghiepVuException.class);
 
-        // Nếu huyGhiNhan làm số đã thu bị âm phải fail-fast IllegalStateException
-        assertThatThrownBy(() -> layPhaiThu(pt.getId()).huyGhiNhan(new java.math.BigDecimal("1000")))
+        // Nếu truSoDaThu làm số đã thu bị âm phải fail-fast IllegalStateException
+        assertThatThrownBy(() -> layPhaiThu(pt.getId()).truSoDaThu(new java.math.BigDecimal("1000")))
                 .isInstanceOf(IllegalStateException.class);
 
         // Thống kê không cộng phiếu đã hủy

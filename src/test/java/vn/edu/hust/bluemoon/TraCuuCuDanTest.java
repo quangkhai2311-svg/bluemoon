@@ -92,7 +92,7 @@ class TraCuuCuDanTest {
         assertThat(tepXuat.getFirst().diaDiem()).isNull();
         em.flush();
         em.clear(); // lượt xem sau là một phiên khác, phải đọc từ CSDL
-        assertThat(tamTruService.cuaHo(nk.hoId())).extracting(TamTruTamVang::getNgayDung).containsExactly(HOM_NAY);
+        assertThat(tamTruService.cuaHo(nk.hoId())).extracting(TamTruTamVang::getNgayNgungHieuLuc).containsExactly(HOM_NAY);
         var dot = tamTru(den, LoaiTamTru.TAM_VANG, "Hà Nội");
         dot.setTuNgay(CuDanTest.HOM_NAY);
         tamTruService.ghi(moi, dot, "canbo");

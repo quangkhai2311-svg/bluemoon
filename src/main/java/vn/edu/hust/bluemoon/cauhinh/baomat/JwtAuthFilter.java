@@ -57,16 +57,16 @@ public class JwtAuthFilter extends OncePerRequestFilter {
             if ((uri.startsWith("/api/") || uri.equals("/actuator") || uri.startsWith("/actuator/"))
                     && SecurityContextHolder.getContext().getAuthentication() == null) {
                 xacThucYeuCau(request).ifPresent(info -> {
-                    var tk = taiKhoanCache.lay(info.tenDangNhap()).orElse(null);
+                    var taiKhoan = taiKhoanCache.lay(info.tenDangNhap()).orElse(null);
                     // Khớp cả hoatDong lẫn phiên bản xác thực để đổi mật khẩu / khóa / đổi vai trò tự thu hồi mọi JWT cũ
-                    if (tk != null && tk.hoatDong() && info.phienBan() == tk.phienBan()) {
-                        List<SimpleGrantedAuthority> authorities = tk.quyen().stream()
+                    if (taiKhoan != null && taiKhoan.hoatDong() && info.phienBan() == taiKhoan.phienBan()) {
+                        List<SimpleGrantedAuthority> authorities = taiKhoan.quyen().stream()
                                 .map(SimpleGrantedAuthority::new)
                                 .toList();
-                        var auth = new UsernamePasswordAuthenticationToken(tk.tenDangNhap(), null, authorities);
+                        var auth = new UsernamePasswordAuthenticationToken(taiKhoan.tenDangNhap(), null, authorities);
                         auth.setDetails(new BoKiemTraQuyen.ThongTinPhienJwt(info.hetHanGiay(), info.phienBan()));
                         SecurityContextHolder.getContext().setAuthentication(auth);
-                        MDC.put("user", tk.tenDangNhap());
+                        MDC.put("user", taiKhoan.tenDangNhap());
                     }
                 });
             }
@@ -89,7 +89,7 @@ public class JwtAuthFilter extends OncePerRequestFilter {
         if ("/api/live".equals(request.getRequestURI())) {
             String ticket = request.getParameter("ticket");
             if (ticket != null && !ticket.isBlank()) {
-                return veSse.doi(ticket);
+                return veSse.doiVe(ticket);
             }
         }
         return Optional.empty();

@@ -43,12 +43,12 @@ public class RedisLiveEventBus implements LiveEventBus {
     }
 
     @Override
-    public void phatTan(LiveService.SuKienLive sk) {
-        liveService.dayXuongTrinhDuyet(sk);
+    public void phatTan(LiveService.SuKienLive suKien) {
+        liveService.dayXuongTrinhDuyet(suKien);
         Long luc = loiLuc;
         if (luc != null && System.nanoTime() - luc < NGHI_KHI_LOI_NANO) return;
         try {
-            redis.convertAndSend(KENH, maMay + "|" + sk.nhom());
+            redis.convertAndSend(KENH, maMay + "|" + suKien.nhom());
             loiLuc = null;
         } catch (RuntimeException e) {
             boolean lanDau = loiLuc == null;

@@ -45,7 +45,7 @@ public interface LanNopRepository extends JpaRepository<LanNop, Long> {
             select new vn.edu.hust.bluemoon.thuphi.dto.LanNopDto(
                 l.id, p.id, h.maHo, c.maCanHo, coalesce(l.chuHoLucThu, h.nguoiDaiDien), kt.maKhoanThu, kt.tenKhoanThu,
                 ky.nam, ky.thang, l.soTien, l.nguoiNop, l.nguoiThu, l.thoiDiem, l.ghiChu, l.tenNguoiThu,
-                l.hinhThuc, l.trangThai, l.lyDoHuy, l.nguoiHuy, l.thoiDiemHuy, l.soLanIn, ky.daChot, h.ngayDong)
+                l.hinhThuc, l.trangThai, l.lyDoHuy, l.nguoiHuy, l.thoiDiemHuy, l.soLanIn, ky.daChot, h.ngayNgungHoatDong)
             """;
     String NOI = " join l.khoanPhaiThu p join p.ho h join h.canHo c join p.kyThu ky join ky.khoanThu kt";
     String CHON_PHIEU = CHON + " from LanNop l" + NOI;

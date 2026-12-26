@@ -15,8 +15,8 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.cache.CacheManager;
 import vn.edu.hust.bluemoon.cudan.dto.ChuyenDiForm;
 import vn.edu.hust.bluemoon.cudan.dto.DoiChuHoForm;
-import vn.edu.hust.bluemoon.cudan.dto.DongHoForm;
-import vn.edu.hust.bluemoon.cudan.dto.DungTamTruForm;
+import vn.edu.hust.bluemoon.cudan.dto.NgungHoatDongHoForm;
+import vn.edu.hust.bluemoon.cudan.dto.KetThucTamTruForm;
 import vn.edu.hust.bluemoon.cudan.dto.NhanKhauForm;
 import vn.edu.hust.bluemoon.cudan.dto.NhapHoForm;
 import vn.edu.hust.bluemoon.cudan.dto.QuanHeForm;
@@ -265,11 +265,11 @@ class MoHinhCuDanTest extends MoHinhNgauNhien {
         if (cacHo.stream().filter(x -> x.dong == null).count() < 3) return;
         Ho h = ho();
         LocalDate ngay = ngay();
-        var f = new DongHoForm();
+        var f = new NgungHoatDongHoForm();
         f.setNgayDong(ngay.toString());
         String vi = dau(neu(h.dong != null, "hộ đã đóng"), neu(ngay.isAfter(nay()), "tương lai"), neu(ngay.isBefore(h.lap), "trước ngày lập hộ"), lui(ngay, trong(h)));
         var ai = trong(h);
-        if (buoc("dong", h.ma + " " + ngay, vi, () -> bienDongHoService.dongHo(h.id, f, "admin")) == null) return;
+        if (buoc("dong", h.ma + " " + ngay, vi, () -> bienDongHoService.ngungHoatDongHo(h.id, f, "admin")) == null) return;
         ai.forEach(n -> { ghi(n, h, "CHUYEN_DI", ngay); dungTamTru(n, h, ngay); n.dangO = false; n.noiDen = f.getNoiChuyenDen(); });
         h.dong = ngay; h.chu = null;
     }
@@ -300,7 +300,7 @@ class MoHinhCuDanTest extends MoHinhNgauNhien {
         if (d == null) return;
         LocalDate ngay = r.nextInt(3) == 0 ? d.tu : ngay();
         String vi = dau(neu(d.ho.dong != null, "hộ đã đóng"), neu(!d.nguoi.dangO || d.nguoi.ho != d.ho, "không còn ở hộ"), neu(d.dung != null, "đã dừng"), neu(ngay.isAfter(nay()) && !ngay.equals(d.tu), "tương lai"), neu(ngay.isBefore(d.tu), "trước khi bắt đầu"), neu(ngay.isAfter(d.den), "đã hết hạn"));
-        if (buoc("ketThuc", ten(d.nguoi) + " " + d.tu + ".." + d.den + " dừng " + d.dung + " → " + ngay, vi, () -> tamTruService.ketThuc(d.ho.id, d.id, new DungTamTruForm(ngay.toString()))) != null) d.dung = ngay;
+        if (buoc("ketThuc", ten(d.nguoi) + " " + d.tu + ".." + d.den + " dừng " + d.dung + " → " + ngay, vi, () -> tamTruService.ketThuc(d.ho.id, d.id, new KetThucTamTruForm(ngay.toString()))) != null) d.dung = ngay;
     }
 
     @Override

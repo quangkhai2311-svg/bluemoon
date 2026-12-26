@@ -34,18 +34,18 @@ public class TaiKhoanCacheService implements NguonXacThuc {
     public Optional<ThongTinXacThuc> lay(String tenDangNhap) {
         if (tenDangNhap == null || tenDangNhap.isBlank()) return Optional.empty();
         return db.hoiHeThong(new TaiKhoanTheoTen(tenDangNhap))
-                .filter(tk -> tk.getTenDangNhap().equalsIgnoreCase(tenDangNhap))
-                .map(tk -> {
-            VaiTroEntity vt = db.hoiHeThong(new VaiTroTheoMa(tk.getMaVaiTro())).orElse(null);
-            String tenVt = vt != null ? vt.getTenVaiTro() : tk.getMaVaiTro();
+                .filter(taiKhoan -> taiKhoan.getTenDangNhap().equalsIgnoreCase(tenDangNhap))
+                .map(taiKhoan -> {
+            VaiTroEntity vaiTro = db.hoiHeThong(new VaiTroTheoMa(taiKhoan.getMaVaiTro())).orElse(null);
+            String tenVt = vaiTro != null ? vaiTro.getTenVaiTro() : taiKhoan.getMaVaiTro();
             // Quản trị tối cao (QUAN_TRI) luôn luôn có toàn quyền *:rwe
-            boolean laQuanTri = VaiTro.QUAN_TRI.name().equalsIgnoreCase(tk.getMaVaiTro());
-            String quyenChuoi = laQuanTri ? QuyenChuoi.TOAN_QUYEN : (vt != null ? vt.getQuyenChuoi() : "");
+            boolean laQuanTri = VaiTro.QUAN_TRI.name().equalsIgnoreCase(taiKhoan.getMaVaiTro());
+            String quyenChuoi = laQuanTri ? QuyenChuoi.TOAN_QUYEN : (vaiTro != null ? vaiTro.getQuyenChuoi() : "");
             List<String> authorities = QuyenChuoi.moRongAuthorities(quyenChuoi);
             return new ThongTinXacThuc(
-                    tk.getId(), tk.getTenDangNhap(), tk.getHoTen(),
-                    tk.getMaVaiTro(), tenVt, quyenChuoi, tk.isHoatDong(),
-                    tk.getPhienBanXacThuc(),
+                    taiKhoan.getId(), taiKhoan.getTenDangNhap(), taiKhoan.getHoTen(),
+                    taiKhoan.getMaVaiTro(), tenVt, quyenChuoi, taiKhoan.isHoatDong(),
+                    taiKhoan.getPhienBanXacThuc(),
                     authorities);
         });
     }

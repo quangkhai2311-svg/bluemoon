@@ -66,15 +66,15 @@ public class KhoiTaoQuanTri implements ApplicationRunner {
         if (!tuSinh && !MatKhauHopLe.BoKiemTra.dungDoDai(matKhau)) {
             throw new IllegalStateException("BLUEMOON_ADMIN_PASSWORD không hợp lệ. " + MatKhauHopLe.THONG_BAO);
         }
-        String dung = tuSinh ? sinhMatKhau() : matKhau;
+        String matKhauDung = tuSinh ? sinhMatKhau() : matKhau;
         try {
-            db.them(new TaiKhoan(tenDangNhap, encoder.encode(dung), "Quản trị viên", VaiTro.QUAN_TRI));
+            db.them(new TaiKhoan(tenDangNhap, encoder.encode(matKhauDung), "Quản trị viên", VaiTro.QUAN_TRI));
         } catch (DataIntegrityViolationException e) {
             log.info("Máy chủ khác vừa tạo tài khoản quản trị");
             return;
         }
         if (tuSinh) {
-            log.warn("Đã tạo tài khoản quản trị '{}', mật khẩu: {}  (chỉ hiện một lần, hãy đăng nhập và đổi ngay)", tenDangNhap, dung);
+            log.warn("Đã tạo tài khoản quản trị '{}', mật khẩu: {}  (chỉ hiện một lần, hãy đăng nhập và đổi ngay)", tenDangNhap, matKhauDung);
         } else {
             log.warn("Đã tạo tài khoản quản trị '{}' với mật khẩu trong cấu hình", tenDangNhap);
         }
@@ -84,8 +84,8 @@ public class KhoiTaoQuanTri implements ApplicationRunner {
     private void canhBaoMatKhauCu() {
         if (banDemo) return;
         db.hoiHeThong(new TaiKhoanTheoTen(tenDangNhap))
-                .filter(tk -> encoder.matches(MAT_KHAU_CU, tk.getMatKhau()))
-                .ifPresent(tk -> log.warn("Tài khoản '{}' vẫn dùng mật khẩu mặc định của bản cũ. Hãy đổi ngay.", tenDangNhap));
+                .filter(taiKhoan -> encoder.matches(MAT_KHAU_CU, taiKhoan.getMatKhau()))
+                .ifPresent(taiKhoan -> log.warn("Tài khoản '{}' vẫn dùng mật khẩu mặc định của bản cũ. Hãy đổi ngay.", tenDangNhap));
     }
 
     private static String sinhMatKhau() {

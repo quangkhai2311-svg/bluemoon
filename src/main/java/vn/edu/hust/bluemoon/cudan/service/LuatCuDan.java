@@ -15,7 +15,7 @@ import vn.edu.hust.bluemoon.cauhinh.db.Luat;
 import vn.edu.hust.bluemoon.chung.NgayThang;
 import vn.edu.hust.bluemoon.cudan.dto.ChuyenDiForm;
 import vn.edu.hust.bluemoon.cudan.dto.DoiChuHoForm;
-import vn.edu.hust.bluemoon.cudan.dto.DongHoForm;
+import vn.edu.hust.bluemoon.cudan.dto.NgungHoatDongHoForm;
 import vn.edu.hust.bluemoon.cudan.dto.NhanKhauForm;
 import vn.edu.hust.bluemoon.cudan.dto.NhapHoForm;
 import vn.edu.hust.bluemoon.cudan.dto.QuanHeForm;
@@ -55,7 +55,7 @@ final class LuatCuDan {
 
         @Luat(chan = true)
         default String hoDangHoatDong() {
-            return ho().lyDoDaDong();
+            return ho().lyDoDaNgungHoatDong();
         }
     }
 
@@ -171,7 +171,7 @@ final class LuatCuDan {
         }
     }
 
-    record DongHo(DaLay d, DbGateway db, DieuKienDongHo dieuKien, Long hoId, DongHoForm f) implements TrenHo {
+    record NgungHoatDongHo(DaLay d, DbGateway db, DieuKienNgungHoatDong dieuKien, Long hoId, NgungHoatDongHoForm f) implements TrenHo {
         @Luat
         String hetNo() {
             long soNo = dieuKien.soKhoanConNo(hoId);
@@ -192,7 +192,7 @@ final class LuatCuDan {
     }
 
     /** {@code hoId} là hộ được nhập, sẽ đóng lại. */
-    record NhapHo(DaLay d, DbGateway db, DieuKienDongHo dieuKien, Long hoId, NhapHoForm f) implements KhaiQuanHe {
+    record NhapHo(DaLay d, DbGateway db, DieuKienNgungHoatDong dieuKien, Long hoId, NhapHoForm f) implements KhaiQuanHe {
         private Ho hoNhan() {
             return d.mot(Ho.class, f.getHoDichId());
         }
@@ -215,7 +215,7 @@ final class LuatCuDan {
 
         @Luat(chan = true)
         String hoNhanDangHoatDong() {
-            return hoNhan().lyDoDaDong();
+            return hoNhan().lyDoDaNgungHoatDong();
         }
 
         @Luat(truong = "hoDichId", loi = "Hộ nhận chưa có chủ hộ")
@@ -320,7 +320,7 @@ final class LuatCuDan {
             return d.mot(Ho.class, hoId);
         }
 
-        private NhanKhau nk() {
+        private NhanKhau nhanKhau() {
             return d.mot(NhanKhau.class, nhanKhauId);
         }
 
@@ -330,12 +330,12 @@ final class LuatCuDan {
 
         @Luat(loi = "Không tìm thấy nhân khẩu trong hộ", khongTimThay = true)
         boolean thuocHoNay() {
-            return nk().getHo().getId().equals(ho().getId());
+            return nhanKhau().getHo().getId().equals(ho().getId());
         }
 
         @Luat(truong = "maNhanKhau", loi = "Người này không còn ở trong hộ", chan = true)
         boolean dangO() {
-            return nk().getTrangThai() == TrangThaiCuTru.DANG_O;
+            return nhanKhau().getTrangThai() == TrangThaiCuTru.DANG_O;
         }
 
         @Luat(truong = "maNhanKhau", chan = true,
@@ -346,7 +346,7 @@ final class LuatCuDan {
 
         @Luat(truong = "ngayChuyenDi")
         String ngayKhongLui() {
-            return truocBienDongGanNhat(db, f.getNgayChuyenDi(), Stream.of(nk()));
+            return truocBienDongGanNhat(db, f.getNgayChuyenDi(), Stream.of(nhanKhau()));
         }
 
         /** Service chọn canSua hay canDua theo lần đọc trước khi giữ hộ; hộ đổi chủ đúng lúc đó thì lựa chọn ấy sai. */
@@ -388,16 +388,16 @@ final class LuatCuDan {
     /** Lịch sử phải đúng trình tự: biến động mới không được có ngày hiệu lực trước biến động gần nhất của người đó. */
     static String truocBienDongGanNhat(DbGateway db, String ngayNhap, Stream<NhanKhau> nguoi) {
         LocalDate ngay = NgayThang.doc(ngayNhap);
-        return nguoi.map(nk -> db.hoi(new BienDongGanNhat(nk.getId())).filter(gan -> ngay.isBefore(gan.getNgayHieuLuc()))
+        return nguoi.map(nhanKhau -> db.hoi(new BienDongGanNhat(nhanKhau.getId())).filter(gan -> ngay.isBefore(gan.getNgayHieuLuc()))
                         .map(gan -> "Ngày phải từ " + gan.getNgayHieuLuc().format(NgayThang.HIEN_THI) + " trở đi (ngày "
-                                + gan.getLoai().getTen().toLowerCase() + " gần nhất của " + nk.getHoTen() + ")"))
+                                + gan.getLoai().getTen().toLowerCase() + " gần nhất của " + nhanKhau.getHoTen() + ")"))
                 .flatMap(Optional::stream).findFirst().orElse(null);
     }
 
     /** Lời báo nêu người đang giữ số này, và khi sửa phải bỏ qua chính họ, nên không viết được bằng {@code @KhongTrung}. */
-    static String cccdDaCo(DbGateway db, String soCccd, Long tru) {
+    static String cccdDaCo(DbGateway db, String soCccd, Long boQuaNhanKhauId) {
         if (soCccd == null) return null;
-        return db.hoi(new MaTheoCccd(soCccd, tru)).stream().findFirst()
+        return db.hoi(new MaTheoCccd(soCccd, boQuaNhanKhauId)).stream().findFirst()
                 .map(ma -> "Số CCCD này đã có ở nhân khẩu " + ma).orElse(null);
     }
 

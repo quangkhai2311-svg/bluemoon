@@ -39,7 +39,7 @@ import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.transaction.support.TransactionTemplate;
 import vn.edu.hust.bluemoon.chung.NghiepVuException;
-import vn.edu.hust.bluemoon.cudan.dto.DungTamTruForm;
+import vn.edu.hust.bluemoon.cudan.dto.KetThucTamTruForm;
 import vn.edu.hust.bluemoon.cudan.dto.HoForm;
 import vn.edu.hust.bluemoon.cudan.dto.NhanKhauForm;
 import vn.edu.hust.bluemoon.cudan.dto.TamTruForm;
@@ -603,7 +603,7 @@ class BoSungYeuCauTest {
         NhanKhau an = them("BS01", "An", null);
         LocalDate tu = NAY.plusDays(5);
         Long dot = tamVang(an, tu, NAY.plusDays(9));
-        tamTruService.ketThuc(ho.getId(), dot, new DungTamTruForm(tu.toString()));
+        tamTruService.ketThuc(ho.getId(), dot, new KetThucTamTruForm(tu.toString()));
         tamVang(an, NAY, NAY.plusDays(9));
     }
 

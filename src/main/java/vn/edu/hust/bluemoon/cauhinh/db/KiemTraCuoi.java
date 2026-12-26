@@ -48,7 +48,7 @@ final class KiemTraCuoi implements TransactionSynchronization {
 
     private final EntityManager em;
     private final ThuTuKhoa thuTu;
-    private final CongDangGiu cong;
+    private final CongDangGiu congDangGiu;
     private final DongDaDoc dongDaDoc;
     private final ChuanTraLoi chuanTraLoi;
     private final List<DaHoi> daHoi = new ArrayList<>();
@@ -59,14 +59,14 @@ final class KiemTraCuoi implements TransactionSynchronization {
     private boolean trongLay;
     private boolean trongLenh;
     private boolean daXacNhan;
-    private boolean dongCong;
+    private boolean daDongCong;
     private int soLenhGhi;
 
     private KiemTraCuoi(EntityManager em, ThuTuKhoa thuTu) {
         this.em = em;
         this.thuTu = thuTu;
-        this.cong = new CongDangGiu(em);
-        this.dongDaDoc = new DongDaDoc(em, thuTu, cong);
+        this.congDangGiu = new CongDangGiu(em);
+        this.dongDaDoc = new DongDaDoc(em, thuTu, congDangGiu);
         this.chuanTraLoi = new ChuanTraLoi(em);
     }
 
@@ -94,15 +94,15 @@ final class KiemTraCuoi implements TransactionSynchronization {
         truocKhiDoc();
         // Lần trước đã bị chen ngang ở những bảng này: giữ cổng rồi mới đọc, để lần này không ai ghi vào giữa lúc đọc và lúc ghi nữa.
         Class<?> loai = cauHoi.getClass();
-        SeTroToi troToi = loai.isAnnotationPresent(SeTroToi.class) && !cong.laH2() ? loai.getAnnotation(SeTroToi.class) : null; // H2 không khóa dòng cha khi chèn
+        SeTroToi troToi = loai.isAnnotationPresent(SeTroToi.class) && !congDangGiu.laH2() ? loai.getAnnotation(SeTroToi.class) : null; // H2 không khóa dòng cha khi chèn
         if (!trongLay && !daXacNhan) {
             Set<String> giuTruoc = new TreeSet<>(ThuTuKhoa.bangTungXungDot());
             if (troToi != null) giuTruoc.remove(BangEntity.tenBang(troToi.value())); // còn phải khóa dòng của bảng này
-            cong.giu(CongDangGiu.rieng(giuTruoc));
+            congDangGiu.giu(CongDangGiu.rieng(giuTruoc));
         }
         if (loai.isAnnotationPresent(KhongCanHoiLai.class)) {
             // Chỉ miễn hỏi lại. Dòng nạp lên mà chưa khóa thật vẫn bị so: MySQL khóa "of ho" thì dòng can_ho nối kèm không được khóa.
-            int moc = dongDaDoc.moc();
+            int moc = dongDaDoc.mocHienTai();
             T kq = chay.get();
             if (!trongLay) dongDaDoc.vuaGiu(moc, daXacNhan);
             return kq;
@@ -112,7 +112,7 @@ final class KiemTraCuoi implements TransactionSynchronization {
         if (giuNgay) giuThem(BANG_CUA_CAU_HOI.getOrDefault(loai, Set.of()));
         else if (daXacNhan && em.unwrap(Session.class).isDirty()) em.flush();
         Set<String> bang = new TreeSet<>();
-        int truocKhiHoi = dongDaDoc.moc();
+        int truocKhiHoi = dongDaDoc.mocHienTai();
         T kq = nghe(bang, chay);
         if (troToi != null) {
             // Có khi phải chờ người khác sửa xong mới khóa được, nên hỏi lại: câu trả lời đầu chỉ để biết khóa dòng nào.
@@ -128,23 +128,23 @@ final class KiemTraCuoi implements TransactionSynchronization {
             return kq;
         }
         if (giuNgay) return giuThem(bang) ? chay.get() : kq;
-        bang.removeIf(cong::giuRieng);
+        bang.removeIf(congDangGiu::giuRieng);
         if (!bang.isEmpty()) hoiSauGhi.add(new HoiSauGhi(bang, soLenhGhi));
         return kq;
     }
 
     /** Chỉ lấy ID, không nạp entity. Trả về các ID vừa khóa. */
-    private Set<Long> khoaDongCha(Class<? extends ThucThe> loai, Collection<?> dong, Set<Long> daKhoa) {
+    private Set<Long> khoaDongCha(Class<? extends ThucThe> loai, Collection<?> cacDongCon, Set<Long> daKhoa) {
         String bang = BangEntity.tenBang(loai);
-        Set<Long> can = dong.stream().map(d -> ((CoId) d).id()).collect(Collectors.toCollection(TreeSet::new));
-        can.removeAll(daKhoa);
-        List<Long> ids = List.copyOf(can);
+        Set<Long> idCanKhoa = cacDongCon.stream().map(d -> ((CoId) d).id()).collect(Collectors.toCollection(TreeSet::new));
+        idCanKhoa.removeAll(daKhoa);
+        List<Long> ids = List.copyOf(idCanKhoa);
         if (!ids.isEmpty()) thuTu.sapKhoa(bang);
         for (int i = 0; i < ids.size(); i += SO_DONG_TOI_DA) {
             em.createNativeQuery("select id from " + bang + " where id in (:ids) order by id for share")
                     .setParameter("ids", ids.subList(i, Math.min(ids.size(), i + SO_DONG_TOI_DA))).setFlushMode(FlushModeType.COMMIT).getResultList();
         }
-        return can;
+        return idCanKhoa;
     }
 
     /** Ghi xong mới hỏi, thường là để trả kết quả cho màn hình. Chỉ đáng lo khi sau đó còn ghi tiếp dựa vào câu trả lời. */
@@ -158,7 +158,7 @@ final class KiemTraCuoi implements TransactionSynchronization {
 
     private boolean giuThem(Collection<String> bang) {
         if (ThuTuKhoa.kinhNghiem() != null) ThuTuKhoa.kinhNghiem().hoiSauKhiGhi().addAll(bang);
-        return cong.giu(CongDangGiu.rieng(bang));
+        return congDangGiu.giu(CongDangGiu.rieng(bang));
     }
 
     private <T> T nghe(Set<String> bang, Supplier<T> chay) {
@@ -172,8 +172,8 @@ final class KiemTraCuoi implements TransactionSynchronization {
     }
 
     /** Hibernate vừa nạp một dòng. */
-    void daNap(ThucThe dong, Long id, Object[] giaTri, String[] ten) {
-        dongDaDoc.them(dong, id, giaTri, ten, soLenhGhi);
+    void daNap(ThucThe dongDuLieu, Long id, Object[] giaTri, String[] ten) {
+        dongDaDoc.them(dongDuLieu, id, giaTri, ten, soLenhGhi);
     }
 
     void coiNhuGiu(Class<? extends ThucThe> loai, Long id) {
@@ -187,7 +187,7 @@ final class KiemTraCuoi implements TransactionSynchronization {
     int batDauLay() {
         truocKhiDoc();
         trongLay = true;
-        return dongDaDoc.moc();
+        return dongDaDoc.mocHienTai();
     }
 
     void layXong(int moc) {
@@ -214,13 +214,13 @@ final class KiemTraCuoi implements TransactionSynchronization {
         try {
             Map<Class<? extends ThucThe>, TreeMap<Long, DongDaDoc.DaNap>> theoCong = dongDaDoc.kiem(daXacNhan, soLenhGhi);
             dongDaDoc.soDongXemTruocKhiGiu();
-            Map<String, Boolean> can = CongDangGiu.rieng(bangDaHoi);
-            theoCong.keySet().forEach(loai -> can.put(BangEntity.tenBang(loai), true));
-            if (ThuTuKhoa.kinhNghiem() != null) ThuTuKhoa.kinhNghiem().hoiSauKhiGhi().forEach(b -> can.put(b, true));
-            if (!can.isEmpty()) {
+            Map<String, Boolean> congCanGiu = CongDangGiu.rieng(bangDaHoi);
+            theoCong.keySet().forEach(loai -> congCanGiu.put(BangEntity.tenBang(loai), true));
+            if (ThuTuKhoa.kinhNghiem() != null) ThuTuKhoa.kinhNghiem().hoiSauKhiGhi().forEach(b -> congCanGiu.put(b, true));
+            if (!congCanGiu.isEmpty()) {
                 // Gộp chung cổng của theoCong, bangDaHoi và bảng sắp ghi thành MỘT lần xin theo đúng thứ tự chữ cái.
-                ThuTuKhoa.bangSeGhi().forEach(b -> can.putIfAbsent(b, false));
-                cong.giu(can);
+                ThuTuKhoa.bangSeGhi().forEach(b -> congCanGiu.putIfAbsent(b, false));
+                congDangGiu.giu(congCanGiu);
             }
             theoCong.forEach(dongDaDoc::soVoiHienTai);
             for (DaHoi h : List.copyOf(daHoi)) {
@@ -237,9 +237,9 @@ final class KiemTraCuoi implements TransactionSynchronization {
     }
 
     /** Chỉ những dòng nạp trước một lệnh ghi nào đó mới có thể ảnh hưởng tới việc ghi. */
-    private void kiemDong() {
+    private void kiemTraDongDaDoc() {
         Map<Class<? extends ThucThe>, TreeMap<Long, DongDaDoc.DaNap>> theoCong = dongDaDoc.kiem(daXacNhan, soLenhGhi);
-        cong.giu(CongDangGiu.rieng(theoCong.keySet().stream().map(BangEntity::tenBang).toList()));
+        congDangGiu.giu(CongDangGiu.rieng(theoCong.keySet().stream().map(BangEntity::tenBang).toList()));
         theoCong.forEach(dongDaDoc::soVoiHienTai);
     }
 
@@ -257,10 +257,10 @@ final class KiemTraCuoi implements TransactionSynchronization {
         }
     }
 
-    void sapChay(CongGhi.CauLenh cau) {
-        List<String> bang = cau.tu().stream().filter(thuTu::coBang).toList();
+    void sapChay(CongGhi.CauLenh cauLenh) {
+        List<String> bang = cauLenh.tu().stream().filter(thuTu::coBang).toList();
         if (bang.isEmpty()) return;
-        if (!cau.ghi()) {
+        if (!cauLenh.ghi()) {
             if (dangNghe != null) dangNghe.addAll(bang);
             return;
         }
@@ -268,13 +268,13 @@ final class KiemTraCuoi implements TransactionSynchronization {
             if (conCho()) throw new IllegalStateException("Có lệnh ghi không đi qua DbGateway: " + bang.getFirst());
             daXacNhan = true;
         }
-        String dich = bang.getFirst();
-        if (dongCong && !cong.dangGiu(dich)) throw new IllegalStateException("Ghi bảng " + dich + " khi giao dịch đã khép lại");
+        String bangDich = bang.getFirst();
+        if (daDongCong && !congDangGiu.dangGiu(bangDich)) throw new IllegalStateException("Ghi bảng " + bangDich + " khi giao dịch đã khép lại");
         soLenhGhi++;
-        bangDaGhi.add(dich);
+        bangDaGhi.add(bangDich);
         if (!trongLenh) return;
         trongLenh = false; // câu khóa cổng dưới đây cũng đi qua hàm này
-        giuThem(cau.kieu().equals("insert") ? bang.subList(1, bang.size()) : bang);
+        giuThem(cauLenh.kieu().equals("insert") ? bang.subList(1, bang.size()) : bang);
         trongLenh = true;
     }
 
@@ -286,11 +286,11 @@ final class KiemTraCuoi implements TransactionSynchronization {
         xacNhan();
         em.flush();
         xetHoiSauGhi();
-        kiemDong();
-        Map<String, Boolean> can = new TreeMap<>();
-        bangDaGhi.forEach(b -> can.put(b, false));
-        cong.giu(can);
-        dongCong = true;
+        kiemTraDongDaDoc();
+        Map<String, Boolean> congCanGiu = new TreeMap<>();
+        bangDaGhi.forEach(b -> congCanGiu.put(b, false));
+        congDangGiu.giu(congCanGiu);
+        daDongCong = true;
     }
 
     @Override

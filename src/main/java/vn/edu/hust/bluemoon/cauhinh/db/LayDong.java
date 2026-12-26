@@ -54,11 +54,11 @@ class LayDong {
         return khoaKy == KhoaKy.CHA;
     }
 
-    DaLay lay(CanDong<?>... can) {
+    DaLay lay(CanDong<?>... cacYeuCau) {
         KiemTraCuoi cuoi = KiemTraCuoi.cuaGiaoDich(entityManager, thuTuKhoa);
         int moc = cuoi == null ? 0 : cuoi.batDauLay();
         var nhom = new TreeMap<Class<? extends ThucThe>, Nhom>(thuTuKhoa);
-        for (CanDong<?> c : can) {
+        for (CanDong<?> c : cacYeuCau) {
             Nhom n = nhom.computeIfAbsent(c.loai(), k -> new Nhom());
             if (c.tinhSau() == null) c.ids().forEach(id -> n.them(id, c.ghi()));
             else n.tinhSau.add(c);
@@ -72,7 +72,7 @@ class LayDong {
 
         DaLay kq = new DaLay();
         nhom.forEach((loai, n) -> khoaMotBang(kq, loai, n, giuCha));
-        for (CanDong<?> c : can) if (c.phienBanDangXem() != null) kiemTraPhienBan(kq, c, nhom.get(c.loai()));
+        for (CanDong<?> c : cacYeuCau) if (c.phienBanDangXem() != null) kiemTraPhienBan(kq, c, nhom.get(c.loai()));
         if (cuoi != null) cuoi.layXong(moc);
         ChayLuatAspect.daGiuDong(kq);
         return kq;
@@ -98,15 +98,15 @@ class LayDong {
                 throw new IllegalStateException(loai.getSimpleName() + " có @KhoaCung nên phải biết ID ngay từ đầu để khóa dòng cha trước");
             }
         }
-        for (Long id : List.copyOf(n.dong.keySet())) {
-            if (!n.dong.get(id)) continue;
-            Object dong = entityManager.find(loai, id);
-            if (dong == null) { // coi như không có, để không khóa con khi chưa khóa cha
-                n.dong.remove(id);
+        for (Long id : List.copyOf(n.mucKhoaTheoId.keySet())) {
+            if (!n.mucKhoaTheoId.get(id)) continue;
+            Object dongCon = entityManager.find(loai, id);
+            if (dongCon == null) { // coi như không có, để không khóa con khi chưa khóa cha
+                n.mucKhoaTheoId.remove(id);
                 continue;
             }
             for (var cha : cacCha) {
-                nhom.computeIfAbsent(cha.loai(), k -> new Nhom()).them(khoaDong.idCua(cha.cua(Hibernate.unproxy(dong))), cha.ghi());
+                nhom.computeIfAbsent(cha.loai(), k -> new Nhom()).them(khoaDong.idCua(cha.cua(Hibernate.unproxy(dongCon))), cha.ghi());
             }
         }
     }
@@ -115,63 +115,63 @@ class LayDong {
     private void khoaSom(TreeMap<Class<? extends ThucThe>, Nhom> nhom, Class<? extends ThucThe> loai) {
         KinhNghiem k = ThuTuKhoa.kinhNghiem();
         if (k == null || !k.canKhoaSom() || !ThuTuKhoa.chuaKhoaGi()) return;
-        var dong = nhom.get(loai).dong.keySet();
-        if (dong.size() > KiemTraCuoi.SO_DONG_TOI_DA) return;
-        for (Long id : List.copyOf(dong)) khoaSomTu(nhom, k, loai, entityManager.find(loai, id));
+        var idCacDong = nhom.get(loai).mucKhoaTheoId.keySet();
+        if (idCacDong.size() > KiemTraCuoi.SO_DONG_TOI_DA) return;
+        for (Long id : List.copyOf(idCacDong)) khoaSomTu(nhom, k, loai, entityManager.find(loai, id));
     }
 
     /** Đi hết các đời cha, vì dòng cần giữ có thể là cha của cha (khoản phải thu, kỳ thu, khoản thu). */
-    private void khoaSomTu(TreeMap<Class<? extends ThucThe>, Nhom> nhom, KinhNghiem k, Class<? extends ThucThe> loai, Object dong) {
-        if (dong == null) return;
+    private void khoaSomTu(TreeMap<Class<? extends ThucThe>, Nhom> nhom, KinhNghiem k, Class<? extends ThucThe> loai, Object dongCon) {
+        if (dongCon == null) return;
         for (var cha : thuTuKhoa.chaDungTruoc(loai)) {
-            Object toi = cha.cua(Hibernate.unproxy(dong));
-            if (toi == null) continue;
-            if (k.canKhoaSom(cha.loai())) nhom.computeIfAbsent(cha.loai(), x -> new Nhom()).chiGiu(khoaDong.idCua(toi));
-            khoaSomTu(nhom, k, cha.loai(), toi);
+            Object dongCha = cha.cua(Hibernate.unproxy(dongCon));
+            if (dongCha == null) continue;
+            if (k.canKhoaSom(cha.loai())) nhom.computeIfAbsent(cha.loai(), x -> new Nhom()).chiGiu(khoaDong.idCua(dongCha));
+            khoaSomTu(nhom, k, cha.loai(), dongCha);
         }
     }
 
     private <T extends ThucThe> void khoaMotBang(DaLay kq, Class<T> loai, Nhom n, boolean giuCha) {
         String bang = BangEntity.tenBang(loai);
-        if (n.chiGiu.size() < n.dong.size() || !n.tinhSau.isEmpty() || n.dong.isEmpty()) kq.themBang(loai);
+        if (n.chiGiu.size() < n.mucKhoaTheoId.size() || !n.tinhSau.isEmpty() || n.mucKhoaTheoId.isEmpty()) kq.themBang(loai);
         boolean khoaHet = false;
         for (CanDong<?> c : n.tinhSau) {
             // Các bảng đứng trước đã khóa xong, nên danh sách đọc lúc này là danh sách cuối cùng.
-            var tl = danhBa.cua(c.tinhSau());
-            if (!tl.bang().equals(loai)) throw new IllegalStateException(c.tinhSau() + " không hỏi về bảng " + bang);
+            var cachTraLoi = danhBa.cua(c.tinhSau());
+            if (!cachTraLoi.bang().equals(loai)) throw new IllegalStateException(c.tinhSau() + " không hỏi về bảng " + bang);
             if (c.kieu() == CanDong.Kieu.KHOA_HET && c.phienBanDangXem() != null) {
                 throw new IllegalArgumentException("khoaHet không nạp dòng để so phiên bản");
             }
             @SuppressWarnings("unchecked")
-            List<Long> ids = (List<Long>) PhamViDb.trong(bang + ":" + HanhDongDb.R.ma(), () -> chayCauHoi.chay(tl, c.tinhSau()));
+            List<Long> ids = (List<Long>) PhamViDb.trong(bang + ":" + HanhDongDb.R.ma(), () -> chayCauHoi.chay(cachTraLoi, c.tinhSau()));
             n.idTheoYeuCau.put(c, ids);
             ids.forEach(id -> n.them(id, c.ghi()));
             khoaHet |= c.kieu() == CanDong.Kieu.KHOA_HET;
         }
-        thuTuKhoa.xinKhoa(bang, n.dong);
+        thuTuKhoa.xinKhoa(bang, n.mucKhoaTheoId);
         if (khoaHet) {
-            khoaDong.khoaCaNhom(bang, List.copyOf(n.dong.keySet()));
+            khoaDong.khoaCaNhom(bang, List.copyOf(n.mucKhoaTheoId.keySet()));
             return;
         }
-        n.dong.forEach((id, ghi) -> khoaDong.timVaKhoa(loai, id, ghi ? LockModeType.PESSIMISTIC_WRITE : LockModeType.PESSIMISTIC_READ)
-                .ifPresent(dong -> {
+        n.mucKhoaTheoId.forEach((id, ghi) -> khoaDong.timVaKhoa(loai, id, ghi ? LockModeType.PESSIMISTIC_WRITE : LockModeType.PESSIMISTIC_READ)
+                .ifPresent(dongDuLieu -> {
                     if (ghi && !giuCha) {
                         // Bên đổi dòng cha cũng phải khóa dòng này, nên từ đây tới lúc commit cha không đổi nữa.
-                        for (var cha : thuTuKhoa.khoaCung(loai)) if (!cha.ghi()) khoaDong.docLai(cha.loai(), cha.cua(Hibernate.unproxy(dong)));
+                        for (var cha : thuTuKhoa.khoaCung(loai)) if (!cha.ghi()) khoaDong.docLai(cha.loai(), cha.cua(Hibernate.unproxy(dongDuLieu)));
                     }
                     if (n.chiGiu.contains(id)) return;
-                    kq.them(loai, id, dong, ghi);
+                    kq.them(loai, id, dongDuLieu, ghi);
                     if (!ghi) return;
-                    napKem(loai, dong);
-                    events.publishEvent(new DbGateway.DaGhi(loai, dong, true));
+                    napKem(loai, dongDuLieu);
+                    events.publishEvent(new DbGateway.DaGhi(loai, dongDuLieu, true));
                 }));
     }
 
     /** Dòng lấy để sửa có sẵn các quan hệ mà findById khai nạp kèm, vì nơi hiển thị đọc chúng sau khi giao dịch đã đóng. */
-    private void napKem(Class<? extends ThucThe> loai, Object dong) {
-        for (String duong : danhBa.napKemCua(loai)) {
-            Object hienTai = dong;
-            for (String truong : duong.split("\\.")) {
+    private void napKem(Class<? extends ThucThe> loai, Object dongDuLieu) {
+        for (String duongDan : danhBa.napKemCua(loai)) {
+            Object hienTai = dongDuLieu;
+            for (String truong : duongDan.split("\\.")) {
                 hienTai = PropertyAccessorFactory.forDirectFieldAccess(Hibernate.unproxy(hienTai)).getPropertyValue(truong);
                 if (hienTai == null) break;
                 Hibernate.initialize(hienTai);
@@ -181,7 +181,7 @@ class LayDong {
 
     private static final class Nhom {
         /** ID tăng dần; true là khóa ghi. */
-        final TreeMap<Long, Boolean> dong = new TreeMap<>();
+        final TreeMap<Long, Boolean> mucKhoaTheoId = new TreeMap<>();
         final List<CanDong<?>> tinhSau = new ArrayList<>();
 
         /** Hai yêu cầu cùng bảng có thể cần đối chiếu hai tập ID khác nhau. */
@@ -192,11 +192,11 @@ class LayDong {
 
         void them(Long id, boolean ghi) {
             chiGiu.remove(id);
-            dong.merge(id, ghi, Boolean::logicalOr);
+            mucKhoaTheoId.merge(id, ghi, Boolean::logicalOr);
         }
 
         void chiGiu(Long id) {
-            if (dong.putIfAbsent(id, false) == null) chiGiu.add(id);
+            if (mucKhoaTheoId.putIfAbsent(id, false) == null) chiGiu.add(id);
         }
     }
 }

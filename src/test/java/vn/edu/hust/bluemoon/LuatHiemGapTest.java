@@ -18,8 +18,8 @@ import vn.edu.hust.bluemoon.chung.KhongTimThayException;
 import vn.edu.hust.bluemoon.chung.NghiepVuException;
 import vn.edu.hust.bluemoon.cudan.dto.ChuyenDiForm;
 import vn.edu.hust.bluemoon.cudan.dto.DoiChuHoForm;
-import vn.edu.hust.bluemoon.cudan.dto.DongHoForm;
-import vn.edu.hust.bluemoon.cudan.dto.DungTamTruForm;
+import vn.edu.hust.bluemoon.cudan.dto.NgungHoatDongHoForm;
+import vn.edu.hust.bluemoon.cudan.dto.KetThucTamTruForm;
 import vn.edu.hust.bluemoon.cudan.dto.NhapHoForm;
 import vn.edu.hust.bluemoon.cudan.dto.QuanHeForm;
 import vn.edu.hust.bluemoon.cudan.dto.TachHoForm;
@@ -126,9 +126,9 @@ class LuatHiemGapTest {
     @Test
     void khongDongHoTruocNgayLap() {
         jdbc.update("delete from bien_dong");
-        var f = new DongHoForm();
+        var f = new NgungHoatDongHoForm();
         f.setNgayDong(LocalDate.now().minusDays(1).toString());
-        var e = catchThrowableOfType(NghiepVuException.class, () -> bienDongHoService.dongHo(hoA, f, "admin"));
+        var e = catchThrowableOfType(NghiepVuException.class, () -> bienDongHoService.ngungHoatDongHo(hoA, f, "admin"));
         assertThat(e.getLoi()).containsOnlyKeys("ngayDong");
         assertThat(e.getMessage()).startsWith("Ngày đóng phải từ ngày lập hộ");
     }
@@ -137,12 +137,12 @@ class LuatHiemGapTest {
     @Test
     void khongDongHoTruocBienDongGanNhat() {
         jdbc.update("update ho set ngay_lap = ?", LocalDate.now().minusYears(1));
-        var f = new DongHoForm();
+        var f = new NgungHoatDongHoForm();
         f.setNgayDong(LocalDate.now().minusDays(1).toString());
         var g = CuDanTest.nhanKhau("LA3", "Người mới", "1990-01-01");
         g.setNgayChuyenDen(NAY);
         nhanKhauService.chuyenDen(hoA, g, "admin");
-        var e = catchThrowableOfType(NghiepVuException.class, () -> bienDongHoService.dongHo(hoA, f, "admin"));
+        var e = catchThrowableOfType(NghiepVuException.class, () -> bienDongHoService.ngungHoatDongHo(hoA, f, "admin"));
         assertThat(e).isNotNull();
         assertThat(e.getLoi()).containsOnlyKeys("ngayDong");
         assertThat(jdbc.queryForObject("select count(*) from ho where ngay_dong is not null", Integer.class)).isZero();
@@ -197,7 +197,7 @@ class LuatHiemGapTest {
         f.setDiaDiem("Quê");
         f.setLyDo("Thăm nhà");
         Long dot = tamTruService.ghi(hoA, f, "admin").getId();
-        khongThay("Không tìm thấy đợt tạm trú, tạm vắng của hộ này", () -> tamTruService.ketThuc(hoB, dot, new DungTamTruForm(NAY)));
+        khongThay("Không tìm thấy đợt tạm trú, tạm vắng của hộ này", () -> tamTruService.ketThuc(hoB, dot, new KetThucTamTruForm(NAY)));
     }
 
     // ---------- Một hộ một chủ hộ, dù khai qua đường nào ----------

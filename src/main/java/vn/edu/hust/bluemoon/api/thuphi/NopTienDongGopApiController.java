@@ -96,8 +96,8 @@ public class NopTienDongGopApiController {
 
     @GetMapping("/dong-gop/dot/{dotId}")
     public ChiTietDotDto chiTietDot(@PathVariable Long dotId) {
-        var ct = dongGopService.chiTietDot(dotId);
-        return new ChiTietDotDto(DotDto.tu(ct.dot()), ct.tong(), ct.ds());
+        var chiTiet = dongGopService.chiTietDot(dotId);
+        return new ChiTietDotDto(DotDto.tu(chiTiet.dot()), chiTiet.tong(), chiTiet.ds());
     }
 
     @GetMapping("/dong-gop/dot/{dotId}/xuat")

@@ -6,7 +6,7 @@ Luật tiền:
 - `soDaThu` của khoản luôn bằng tổng phiếu hợp lệ và không vượt `soPhaiThu`. Sửa phiếu thì sửa cả khoản trong cùng thao tác.
 - Phiếu không sửa, không xóa cứng. Sai thì hủy kèm lý do, hoặc hủy rồi lập phiếu thay thế.
 - Kỳ đã chốt thì không ghi, hủy, điều chỉnh gì nữa.
-- Người dùng có thể bấm Lưu hai lần, nên mỗi lần ghi tiền có `maPhien`. Thứ tự: `db.lay` khoản → tìm `maPhien` → đã có thì trả `cu.guiLai(moi)` → chưa có thì mới `p.nop(...)` hoặc `dot.nhan(...)`. Vì vậy "còn thiếu bao nhiêu", "đợt còn mở không" nằm trong hai hàm entity đó, không viết thành `@Luat`: lần đầu thành công có thể đã làm chúng đổi.
+- Người dùng có thể bấm Lưu hai lần, nên mỗi lần ghi tiền có `maPhien`. Thứ tự: `db.lay` khoản → tìm `maPhien` → đã có thì trả `cu.guiLai(moi)` → chưa có thì mới `p.nopThem(...)` hoặc `dot.nhanDongGopMoi(...)`. Vì vậy "còn thiếu bao nhiêu", "đợt còn mở không" nằm trong hai hàm entity đó, không viết thành `@Luat`: lần đầu thành công có thể đã làm chúng đổi.
 
 `DbGateway` tự giữ dòng cha (`@KhoaCung`): lấy `LanNop` để sửa thì giữ luôn `KhoanPhaiThu` để sửa; lấy `KhoanPhaiThu` để sửa thì trạng thái chốt của `KyThu` là mới nhất. Có ID phiếu là đủ, lấy khoản và kỳ qua `getKhoanPhaiThu()`, `getKyThu()`.
 
@@ -28,8 +28,8 @@ Luật tiền:
 - `Long getId()`, `KyThu getKyThu()`, `Ho getHo()`: một hộ trong một kỳ có đúng một dòng.
 - `BigDecimal getSoPhaiThu()`, `BigDecimal getSoConThieu()`: null khi chưa lập được vì căn hộ thiếu diện tích.
 - `BigDecimal getSoDaThu()`, `boolean isDaLap()`, `boolean isDaNopDu()`: tình trạng thu.
-- `void ghiNhan(BigDecimal soTien)`, `void huyGhiNhan(BigDecimal soTien)`: cộng, trừ số đã thu. Không tự kiểm tra; nộp mới thì dùng `nop`.
-- `void nop(BigDecimal soTien)`: hộ nộp thêm; 400 nếu kỳ đã chốt, chưa lập được, đã đủ hoặc vượt số còn thiếu.
+- `void congSoDaThu(BigDecimal soTien)`, `void truSoDaThu(BigDecimal soTien)`: cộng, trừ số đã thu. Không tự kiểm tra; nộp mới thì dùng `nopThem`.
+- `void nopThem(BigDecimal soTien)`: hộ nộp thêm; 400 nếu kỳ đã chốt, chưa lập được, đã đủ hoặc vượt số còn thiếu.
 - `void dieuChinh(BigDecimal soMoi, String lyDo)`: đổi số phải thu, giữ lại số tính ban đầu; 400 nếu kỳ đã chốt hoặc thấp hơn số đã nộp.
 - `static String lyDoChanNop(boolean kyDaChot, TrangThaiPhaiThu trangThai, BigDecimal conThieu)`: null nếu được nộp.
 
@@ -37,17 +37,17 @@ Luật tiền:
 - `LanNop(String maPhien, KhoanPhaiThu khoanPhaiThu, BigDecimal soTien, String nguoiNop, String nguoiThu, LocalDateTime thoiDiem, String ghiChu, String tenNguoiThu, HinhThucThanhToan hinhThuc)`: phiếu mới; chụp luôn tên chủ hộ.
 - `Long getId()`, `String getMaPhien()`, `KhoanPhaiThu getKhoanPhaiThu()`, `BigDecimal getSoTien()`, `String getNguoiNop()`, `String getNguoiThu()`, `LocalDateTime getThoiDiem()`, `String getGhiChu()`, `HinhThucThanhToan getHinhThuc()`: nội dung phiếu.
 - `String getMaGiaoDich()`: mã in trên giấy, có sau khi đã lưu.
-- `boolean isDaHuy()`, `void huy(String lyDo, String nguoiHuy, LocalDateTime luc)`: chỉ đánh dấu, phải tự gọi `huyGhiNhan` trên khoản.
+- `boolean isDaHuy()`, `void huy(String lyDo, String nguoiHuy, LocalDateTime luc)`: chỉ đánh dấu, phải tự gọi `truSoDaThu` trên khoản.
 - `LanNop guiLai(LanNop moi)`: `maPhien` đã có. Trả lại phiếu này; 409 nếu nội dung khác, 400 nếu phiếu đã hủy.
 - `LanNop thayThe(String maPhien, BigDecimal soTienMoi, HinhThucThanhToan hinhThucMoi, String ghiChuMoi)`: phiếu thay thế, giữ ngày thu và người thu gốc.
 
 ### `thuphi.entity.DongGop`
-- `DotDongGop getDot()`, `Ho getHo()`, `BigDecimal getSoTien()`, `boolean isDaHuy()`, `void huy(String lyDo, String nguoiHuy, LocalDateTime luc)`: phiếu đóng góp, không có số phải thu.
+- `DotDongGop getDotDongGop()`, `Ho getHo()`, `BigDecimal getSoTien()`, `boolean isDaHuy()`, `void huy(String lyDo, String nguoiHuy, LocalDateTime luc)`: phiếu đóng góp, không có số phải thu.
 - `DongGop guiLai(DongGop moi)`: như phiếu thu.
 
 ### `thuphi.entity.DotDongGop`
-- `KhoanThu getKhoanThu()`, `LocalDate getNgayBatDau()`, `LocalDate getNgayKetThuc()`, `boolean nhanDongGop(LocalDate ngay)`: đợt đóng góp.
-- `DongGop nhan(DongGop moi, LocalDate ngay)`: trả lại `moi` để `db.them`; 400 nếu đợt chưa bắt đầu, đã kết thúc, hoặc hộ đã đóng.
+- `KhoanThu getKhoanThu()`, `LocalDate getNgayBatDau()`, `LocalDate getNgayKetThuc()`, `boolean dangNhanDongGop(LocalDate ngay)`: đợt đóng góp.
+- `DongGop nhanDongGopMoi(DongGop moi, LocalDate ngay)`: trả lại `moi` để `db.them`; 400 nếu đợt chưa bắt đầu, đã kết thúc, hoặc hộ đã đóng.
 
 ### `thuphi.entity.CachTinh`
 - Giá trị `THEO_DIEN_TICH`, `THEO_HO`
@@ -95,7 +95,7 @@ DTO để hiển thị, báo cáo:
 - `ThucThuBatBuocTheoHinhThuc(LocalDateTime tu, LocalDateTime den)`, `ThucThuTuNguyenTheoHinhThuc(LocalDateTime tu, LocalDateTime den)`: `List<TongHinhThuc>`.
 
 Lệnh hàng loạt. Chạy xong thì mọi entity đã nạp trước đó không dùng tiếp được, `db.tim` lại nếu cần:
-- `ThemLoKhoan(List<DongLap> khoan)`: thêm nhanh cả lô, mỗi dòng lấy từ `KhoanPhaiThu.lap(…)`. Phải đang giữ kỳ; máy không kiểm tra giúp.
+- `ThemLoKhoan(List<KetQuaTinh> khoan)`: thêm nhanh cả lô, mỗi dòng lấy từ `KhoanPhaiThu.tinhChoHo(…)`. Phải đang giữ kỳ; máy không kiểm tra giúp.
 - `XoaKhoanCuaKy(Long kyThuId)`, `XoaKy(Long kyThuId)`: xóa khoản trước, kỳ sau. Phải đang giữ kỳ cùng mọi khoản, và kỳ chưa có phiếu.
 
 ## Service

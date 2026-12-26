@@ -110,14 +110,14 @@ final class LuatThuPhi {
 
     record DieuChinhPhaiThu(DaLay d, QuyenSuaPhieu quyen, Long id) {
         @Luat
-        String hoChuaDong() {
-            return quyen.lyDoHoDaDong(d.mot(KhoanPhaiThu.class, id).getHo().daDong());
+        String hoChuaNgungHoatDong() {
+            return quyen.lyDoHoDaNgungHoatDong(d.mot(KhoanPhaiThu.class, id).getHo().daNgungHoatDong());
         }
     }
 
     // ---------- Phiếu thu, phiếu đóng góp ----------
 
-    /** Luật về số tiền còn thiếu nằm trong {@link KhoanPhaiThu#nop}, vì gửi lại một phiếu đã lưu thì không xét. */
+    /** Luật về số tiền còn thiếu nằm trong {@link KhoanPhaiThu#nopThem}, vì gửi lại một phiếu đã lưu thì không xét. */
     record NopTien(DaLay d, NopTienForm f) {
         @Luat(truong = "hoId", loi = "Khoản phải thu không thuộc hộ đang chọn")
         boolean dungHoDangChon() {
@@ -158,9 +158,9 @@ final class LuatThuPhi {
 
         @Luat(truong = "lyDo")
         String lyDoDuCho() {
-            int dai = Stream.of(f.lyDoHuyPhieuCu(), f.ghiChuPhieuMoi(lan().getMaGiaoDich())).mapToInt(String::length).max().orElse(0);
-            int du = dai - BangEntity.doDaiCot(LanNop.class, "lyDoHuy");
-            return du > 0 ? "Lý do điều chỉnh dài quá " + du + " ký tự" : null;
+            int doDaiNhat = Stream.of(f.lyDoHuyPhieuCu(), f.ghiChuPhieuMoi(lan().getMaGiaoDich())).mapToInt(String::length).max().orElse(0);
+            int soKyTuThua = doDaiNhat - BangEntity.doDaiCot(LanNop.class, "lyDoHuy");
+            return soKyTuThua > 0 ? "Lý do điều chỉnh dài quá " + soKyTuThua + " ký tự" : null;
         }
 
         @Luat(truong = "soTienMoi")

@@ -36,7 +36,7 @@ public class LiveController {
             phienBan = jwt.phienBan();
             hetHan = jwt.hetHanGiay();
         }
-        return Map.of("ticket", veSse.cap(auth.getName(), phienBan, hetHan));
+        return Map.of("ticket", veSse.capVe(auth.getName(), phienBan, hetHan));
     }
 
     @GetMapping(produces = MediaType.TEXT_EVENT_STREAM_VALUE)

@@ -47,7 +47,7 @@ public class RedisCacheConfig {
 
     @Bean
     NhipNghe nhipNghe(StringRedisTemplate redis) {
-        return new NhipNghe(tin -> redis.convertAndSend(KENH_XOA_CACHE, tin), System::nanoTime);
+        return new NhipNghe(thongDiep -> redis.convertAndSend(KENH_XOA_CACHE, thongDiep), System::nanoTime);
     }
 
     @Bean
@@ -62,7 +62,7 @@ public class RedisCacheConfig {
         RedisCacheManager l2Manager = RedisCacheManager.builder(writer)
                 .cacheDefaults(macDinh)
                 .withInitialCacheConfigurations(khaiBao.stream().collect(
-                        Collectors.toMap(KhaiBaoCache::ten, k -> macDinh.entryTtl(k.motMay().ghi()))))
+                        Collectors.toMap(KhaiBaoCache::ten, k -> macDinh.entryTtl(k.motMay().sauKhiGhi()))))
                 .build();
         l2Manager.initializeCaches();
 
@@ -264,7 +264,7 @@ public class RedisCacheConfig {
                     return (T) v.get();
                 }
                 var moi = chot().nap(nguon);
-                if (moi.giaTri() != null && moi.duocCat()) {
+                if (moi.giaTri() != null && moi.duocLuu()) {
                     // Không ghi lên L2 nếu đã có lệnh ghi/xóa cục bộ hoặc đang còn lệnh xóa chưa gửi được lên Redis.
                     if (chot().conHopLe(truoc, key) && choXoaLai.isEmpty()) ghiL2(dot, key, moi.giaTri());
                     giuL1(key, moi.giaTri(), truoc);
@@ -331,10 +331,10 @@ public class RedisCacheConfig {
                     while (!daTat && !choXoaLai.isEmpty()) {
                         Thread.sleep(NGHI_GUI_LAI);
                         if (daTat) return;
-                        for (var cho : Map.copyOf(choXoaLai).entrySet()) {
+                        for (var mucChoXoa : Map.copyOf(choXoaLai).entrySet()) {
                             if (daTat) return;
-                            dotChung.sangDotMoi(cho.getKey());
-                            choXoaLai.remove(cho.getKey(), cho.getValue());
+                            dotChung.sangDotMoi(mucChoXoa.getKey());
+                            choXoaLai.remove(mucChoXoa.getKey(), mucChoXoa.getValue());
                         }
                         log.info("Đã xóa bù cache '{}' trên Redis", name);
                     }
@@ -351,7 +351,7 @@ public class RedisCacheConfig {
         }
 
         private void giuL1(Object key, Object value, long truoc) {
-            chot().cat(truoc, key, () -> l1.put(key, value));
+            chot().luuNeuConHopLe(truoc, key, () -> l1.put(key, value));
         }
 
         /** Null khi Redis lỗi: coi như chưa có trong cache và đọc CSDL, để cụm vẫn chạy được khi mất Redis. */

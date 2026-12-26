@@ -21,18 +21,18 @@ public final class ExcelHttp {
     public static void ghi(HttpServletResponse response, String ten, String sheet, List<String> cot,
                            XuatExcel.NguonDong nguon) throws IOException {
         // createTempFile chỉ cho chủ tiến trình đọc; tệp có dữ liệu cá nhân nên luôn xóa ngay sau khi gửi.
-        Path tam = Files.createTempFile("bluemoon-", ".xlsx");
+        Path tepTam = Files.createTempFile("bluemoon-", ".xlsx");
         try {
-            try (var out = new BufferedOutputStream(Files.newOutputStream(tam), 64 * 1024)) {
+            try (var out = new BufferedOutputStream(Files.newOutputStream(tepTam), 64 * 1024)) {
                 XuatExcel.ghiStream(out, sheet, cot, nguon);
             }
             response.setContentType(XuatExcel.KIEU_NOI_DUNG);
             response.setHeader(HttpHeaders.CONTENT_DISPOSITION,
                     ContentDisposition.attachment().filename(ten, StandardCharsets.UTF_8).build().toString());
-            response.setContentLengthLong(Files.size(tam));
-            Files.copy(tam, response.getOutputStream());
+            response.setContentLengthLong(Files.size(tepTam));
+            Files.copy(tepTam, response.getOutputStream());
         } finally {
-            Files.deleteIfExists(tam);
+            Files.deleteIfExists(tepTam);
         }
     }
 }

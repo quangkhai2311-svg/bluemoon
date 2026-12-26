@@ -29,9 +29,9 @@ public interface NhanKhauRepository extends JpaRepository<NhanKhau, Long> {
     @TraLoi(NhanKhauCuaHo.class)
     List<Long> idTheoHo(Long hoId, TrangThaiCuTru trangThai);
 
-    @Query("select n.maNhanKhau from NhanKhau n where n.soCccd = :soCccd and (:tru is null or n.id <> :tru)")
+    @Query("select n.maNhanKhau from NhanKhau n where n.soCccd = :soCccd and (:boQuaNhanKhauId is null or n.id <> :boQuaNhanKhauId)")
     @TraLoi(MaTheoCccd.class)
-    List<String> maTheoCccd(String soCccd, Long tru);
+    List<String> maTheoCccd(String soCccd, Long boQuaNhanKhauId);
 
     @TraLoi(SoNhanKhau.class)
     long countByTrangThai(TrangThaiCuTru trangThai);
@@ -46,7 +46,7 @@ public interface NhanKhauRepository extends JpaRepository<NhanKhau, Long> {
                       and n.trangThai = vn.edu.hust.bluemoon.cudan.entity.TrangThaiCuTru.DA_CHUYEN_DI)))
             from NhanKhau n join n.ho h join h.canHo c
             left join TamTruTamVang t on t.nhanKhau.id = n.id and t.ho.id = h.id
-                and t.ngayDung is null
+                and t.ngayNgungHieuLuc is null
                 and n.trangThai = vn.edu.hust.bluemoon.cudan.entity.TrangThaiCuTru.DANG_O
                 and t.tuNgay <= :homNay and t.denNgay >= :homNay
             where n.trangThai = :trangThai

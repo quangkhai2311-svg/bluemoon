@@ -16,7 +16,7 @@ import vn.edu.hust.bluemoon.cauhinh.db.DieuTietTheo;
 import vn.edu.hust.bluemoon.cauhinh.db.TheoLuat;
 import vn.edu.hust.bluemoon.chung.NgayThang;
 import vn.edu.hust.bluemoon.cudan.dto.DoiChuHoForm;
-import vn.edu.hust.bluemoon.cudan.dto.DongHoForm;
+import vn.edu.hust.bluemoon.cudan.dto.NgungHoatDongHoForm;
 import vn.edu.hust.bluemoon.cudan.dto.QuanHeForm;
 import vn.edu.hust.bluemoon.cudan.dto.TachHoForm;
 import vn.edu.hust.bluemoon.cudan.entity.BienDong;
@@ -25,7 +25,7 @@ import vn.edu.hust.bluemoon.cudan.entity.Ho;
 import vn.edu.hust.bluemoon.cudan.entity.LoaiBienDong;
 import vn.edu.hust.bluemoon.cudan.entity.NhanKhau;
 import vn.edu.hust.bluemoon.cudan.entity.TamTruTamVang;
-import vn.edu.hust.bluemoon.cudan.truyvan.HoiCuDan.DungTamTru;
+import vn.edu.hust.bluemoon.cudan.truyvan.HoiCuDan.NgungTamTru;
 import vn.edu.hust.bluemoon.cudan.truyvan.HoiCuDan.NhanKhauCuaHo;
 import vn.edu.hust.bluemoon.taikhoan.service.NhatKyKiemToanService;
 
@@ -87,15 +87,15 @@ public class BienDongHoService {
         moi.doiChuHo(chuHoMoi);
         nhatKyService.ghi("TACH_HO", cu.getMaHo(), "Tách " + quanHe.size() + " người sang hộ " + moi.getMaHo()
                 + ", chủ hộ " + chuHoMoi.getHoTen());
-        db.chay(new DungTamTru(quanHe.keySet(), hoId, ngay));
+        db.chay(new NgungTamTru(quanHe.keySet(), hoId, ngay));
         return moi;
     }
 
     /** Giữ lại hộ và lịch sử để tra cứu, trả căn hộ cho hộ sau. Còn nợ thì chưa cho đóng. */
     @YeuCauQuyen(ghi = {Ho.class, NhanKhau.class, BienDong.class, TamTruTamVang.class})
-    @TheoLuat(LuatCuDan.DongHo.class)
+    @TheoLuat(LuatCuDan.NgungHoatDongHo.class)
     @DieuTietTheo(Ho.class)
-    public Ho dongHo(Long hoId, @Valid DongHoForm f, String nguoiGhi) {
+    public Ho ngungHoatDongHo(Long hoId, @Valid NgungHoatDongHoForm f, String nguoiGhi) {
         DaLay d = db.lay(canSua(Ho.class, hoId).phienBan(f.getPhienBan()), canSua(NhanKhau.class, NhanKhauCuaHo.dangO(hoId)));
         Ho ho = d.mot(Ho.class, hoId);
         List<NhanKhau> conO = d.het(NhanKhau.class);
@@ -104,10 +104,10 @@ public class BienDongHoService {
             n.chuyenDi();
             soBienDong.ghi(n, LoaiBienDong.CHUYEN_DI, ngay, f.getNoiChuyenDen(), nguoiGhi);
         }
-        ho.dong(ngay);
+        ho.ngungHoatDong(ngay);
         nhatKyService.ghi("DONG_HO", ho.getMaHo(), "Đóng hộ từ " + ngay.format(NgayThang.HIEN_THI)
                 + ", " + conO.size() + " người chuyển đi, trả căn " + ho.getCanHo().getMaCanHo());
-        db.chay(new DungTamTru(conO.stream().map(NhanKhau::getId).toList(), hoId, ngay));
+        db.chay(new NgungTamTru(conO.stream().map(NhanKhau::getId).toList(), hoId, ngay));
         return ho;
     }
 }

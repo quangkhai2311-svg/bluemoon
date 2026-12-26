@@ -48,7 +48,7 @@ class ChayLuatAspect implements SmartInitializingSingleton {
         /** Null khi hợp lệ. */
         String loi(Object boLuat) {
             Object kq = ReflectionUtils.invokeMethod(ham, boLuat);
-            return kq instanceof Boolean dung ? (dung ? null : luat.loi()) : (String) kq;
+            return kq instanceof Boolean thoaMan ? (thoaMan ? null : luat.loi()) : (String) kq;
         }
     }
 
@@ -96,11 +96,11 @@ class ChayLuatAspect implements SmartInitializingSingleton {
     @Around("@annotation(vn.edu.hust.bluemoon.cauhinh.db.TheoLuat)")
     public Object chay(ProceedingJoinPoint jp) throws Throwable {
         DangCho ngoai = DANG_CHO.get();
-        DangCho cho = new DangCho(theoHam.get(((MethodSignature) jp.getSignature()).getMethod()), jp.getArgs());
-        DANG_CHO.set(cho);
+        DangCho luatDangCho = new DangCho(theoHam.get(((MethodSignature) jp.getSignature()).getMethod()), jp.getArgs());
+        DANG_CHO.set(luatDangCho);
         try {
             Object kq = jp.proceed();
-            if (cho.buoc != Buoc.DA_XET) throw new IllegalStateException(jp.getSignature().toShortString() + " có @TheoLuat nhưng không gọi db.lay");
+            if (luatDangCho.buoc != Buoc.DA_XET) throw new IllegalStateException(jp.getSignature().toShortString() + " có @TheoLuat nhưng không gọi db.lay");
             return kq;
         } finally {
             if (ngoai == null) DANG_CHO.remove();
@@ -110,27 +110,27 @@ class ChayLuatAspect implements SmartInitializingSingleton {
 
     /** Luật xét một lần, ở lần {@code db.lay} đầu tiên của thao tác. */
     static void daGiuDong(DaLay d) {
-        DangCho cho = DANG_CHO.get();
-        if (cho == null || cho.buoc == Buoc.DA_XET) return;
-        if (cho.buoc == Buoc.DANG_XET) throw new IllegalStateException("Luật không được gọi db.lay");
-        cho.buoc = Buoc.DANG_XET;
-        cho.boLuat.xet(d, cho.doiSo);
-        cho.buoc = Buoc.DA_XET;
+        DangCho luatDangCho = DANG_CHO.get();
+        if (luatDangCho == null || luatDangCho.buoc == Buoc.DA_XET) return;
+        if (luatDangCho.buoc == Buoc.DANG_XET) throw new IllegalStateException("Luật không được gọi db.lay");
+        luatDangCho.buoc = Buoc.DANG_XET;
+        luatDangCho.boLuat.xet(d, luatDangCho.doiSo);
+        luatDangCho.buoc = Buoc.DA_XET;
     }
 
     /** Từ chối lệnh ghi khi luật chưa xét xong; nhờ vậy chính luật cũng không ghi được. */
     static void phaiDaXet() {
-        DangCho cho = DANG_CHO.get();
-        if (cho != null && cho.buoc != Buoc.DA_XET) throw new IllegalStateException("Phải gọi db.lay để xét @TheoLuat trước khi ghi");
+        DangCho luatDangCho = DANG_CHO.get();
+        if (luatDangCho != null && luatDangCho.buoc != Buoc.DA_XET) throw new IllegalStateException("Phải gọi db.lay để xét @TheoLuat trước khi ghi");
     }
 
     static void xetHet(Object boLuat, List<MotLuat> luat) {
         Map<String, String> loi = new LinkedHashMap<>();
         for (MotLuat l : luat) {
-            String sai = l.loi(boLuat);
-            if (sai == null) continue;
-            if (l.luat().khongTimThay()) throw new KhongTimThayException(sai);
-            loi.putIfAbsent(l.luat().truong(), sai);
+            String cauBaoLoi = l.loi(boLuat);
+            if (cauBaoLoi == null) continue;
+            if (l.luat().khongTimThay()) throw new KhongTimThayException(cauBaoLoi);
+            loi.putIfAbsent(l.luat().truong(), cauBaoLoi);
             if (l.luat().chan()) break;
         }
         if (!loi.isEmpty()) throw new NghiepVuException(loi);

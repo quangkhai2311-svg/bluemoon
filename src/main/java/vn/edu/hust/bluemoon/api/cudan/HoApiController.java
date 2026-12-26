@@ -15,7 +15,7 @@ import vn.edu.hust.bluemoon.cauhinh.baomat.YeuCauQuyen;
 import vn.edu.hust.bluemoon.chung.PhanTrang;
 import vn.edu.hust.bluemoon.cudan.dto.ChuyenDiForm;
 import vn.edu.hust.bluemoon.cudan.dto.DoiChuHoForm;
-import vn.edu.hust.bluemoon.cudan.dto.DongHoForm;
+import vn.edu.hust.bluemoon.cudan.dto.NgungHoatDongHoForm;
 import vn.edu.hust.bluemoon.cudan.dto.HoDto;
 import vn.edu.hust.bluemoon.cudan.dto.HoForm;
 import vn.edu.hust.bluemoon.cudan.dto.HoXuatDto;
@@ -74,11 +74,11 @@ public class HoApiController {
 
     @GetMapping("/{id}")
     public ChiTietHoDto chiTiet(@PathVariable Long id) {
-        HoService.ChiTietHo ct = hoService.chiTiet(id);
+        HoService.ChiTietHo chiTiet = hoService.chiTiet(id);
         return new ChiTietHoDto(
-                HoDto.tu(ct.ho()),
-                ct.dangO().stream().map(this::dto).toList(),
-                ct.lichSu().stream().map(BienDongDto::tu).toList());
+                HoDto.tu(chiTiet.ho()),
+                chiTiet.dangO().stream().map(this::dto).toList(),
+                chiTiet.lichSu().stream().map(BienDongDto::tu).toList());
     }
 
     @PostMapping
@@ -109,40 +109,40 @@ public class HoApiController {
     }
 
     @PostMapping("/{id}/dong")
-    public HoDto dongHo(@PathVariable Long id, @RequestBody DongHoForm form, Principal p) {
-        Ho ho = bienDongHoService.dongHo(id, form, p.getName());
+    public HoDto ngungHoatDongHo(@PathVariable Long id, @RequestBody NgungHoatDongHoForm form, Principal p) {
+        Ho ho = bienDongHoService.ngungHoatDongHo(id, form, p.getName());
         return HoDto.tu(ho);
     }
 
     @PostMapping("/{id}/nhan-khau")
     @ResponseStatus(HttpStatus.CREATED)
     public NhanKhauDto themNhanKhau(@PathVariable Long id, @RequestBody NhanKhauForm form, Principal p) {
-        NhanKhau nk = nhanKhauService.them(id, form, p.getName());
-        return dto(nk);
+        NhanKhau nhanKhau = nhanKhauService.them(id, form, p.getName());
+        return dto(nhanKhau);
     }
 
     @PutMapping("/{id}/nhan-khau/{nhanKhauId}")
     public NhanKhauDto suaNhanKhau(@PathVariable Long id, @PathVariable Long nhanKhauId, @RequestBody NhanKhauForm form) {
-        NhanKhau nk = nhanKhauService.sua(id, nhanKhauId, form);
-        return dto(nk);
+        NhanKhau nhanKhau = nhanKhauService.sua(id, nhanKhauId, form);
+        return dto(nhanKhau);
     }
 
     @PostMapping("/{id}/chuyen-den")
     @ResponseStatus(HttpStatus.CREATED)
     public NhanKhauDto chuyenDen(@PathVariable Long id, @RequestBody NhanKhauForm form, Principal p) {
-        NhanKhau nk = nhanKhauService.chuyenDen(id, form, p.getName());
-        return dto(nk);
+        NhanKhau nhanKhau = nhanKhauService.chuyenDen(id, form, p.getName());
+        return dto(nhanKhau);
     }
 
     @PostMapping("/{id}/nhan-khau/{nhanKhauId}/chuyen-di")
     public NhanKhauDto chuyenDi(@PathVariable Long id, @PathVariable Long nhanKhauId,
                                 @RequestBody ChuyenDiForm form, Principal p) {
-        NhanKhau nk = nhanKhauService.chuyenDi(id, nhanKhauId, form, p.getName());
-        return dto(nk);
+        NhanKhau nhanKhau = nhanKhauService.chuyenDi(id, nhanKhauId, form, p.getName());
+        return dto(nhanKhau);
     }
 
     private NhanKhauDto dto(NhanKhau n) {
-        return NhanKhauDto.tu(n, quyenXemCccd.duoc());
+        return NhanKhauDto.tu(n, quyenXemCccd.duocXem());
     }
 
     public record NhanKhauDto(Long id, String maNhanKhau, String hoTen, LocalDate ngaySinh,

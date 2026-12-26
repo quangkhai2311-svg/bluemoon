@@ -72,7 +72,7 @@ public final class HoiThuPhi {
     /** Trả số khoản đã xóa. Phải đang giữ kỳ cùng mọi khoản, và kỳ chưa có phiếu thu. */
     public record XoaKhoanCuaKy(Long kyThuId) implements Lenh<Integer> {}
     /** Thêm một lô khoản mới lập, nhanh hơn thêm từng dòng. Mọi entity đã nạp trước đó không dùng tiếp được. */
-    public record ThemLoKhoan(List<KhoanPhaiThu.DongLap> khoan) implements Lenh<Integer> {}
+    public record ThemLoKhoan(List<KhoanPhaiThu.KetQuaTinh> khoan) implements Lenh<Integer> {}
 
     // ---- Lần nộp ----
     @KhongCanHoiLai("UNIQUE trên mã phiên")

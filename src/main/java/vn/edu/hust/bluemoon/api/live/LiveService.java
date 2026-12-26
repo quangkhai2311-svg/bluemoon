@@ -61,9 +61,9 @@ public class LiveService implements SmartLifecycle {
 
     public SseEmitter dangKy(Authentication auth) {
         if (!dangChay) {
-            SseEmitter dong = new SseEmitter(0L);
-            dong.complete();
-            return dong;
+            SseEmitter ketNoiDaDong = new SseEmitter(0L);
+            ketNoiDaDong.complete();
+            return ketNoiDaDong;
         }
         String nguoi = auth == null ? null : auth.getName();
         long phienBan = -1L;
@@ -74,9 +74,9 @@ public class LiveService implements SmartLifecycle {
             hetHanGiay = jwt.hetHanGiay();
             long conMs = (hetHanGiay - Instant.now(clock).getEpochSecond()) * 1000L;
             if (conMs <= 0) {
-                SseEmitter dong = new SseEmitter(0L);
-                dong.complete();
-                return dong;
+                SseEmitter ketNoiDaDong = new SseEmitter(0L);
+                ketNoiDaDong.complete();
+                return ketNoiDaDong;
             }
             timeoutMs = Math.min(conMs, HAN_MAC_DINH_MS);
         }
@@ -87,9 +87,9 @@ public class LiveService implements SmartLifecycle {
 
         SseEmitter emitter = new SseEmitter(timeoutMs);
         KetNoi kenh = new KetNoi(emitter, nguoi, phienBan, hetHanGiay, quyenDoc);
-        emitter.onCompletion(kenh::danhDauDaDong);
-        emitter.onTimeout(kenh::dong);
-        emitter.onError(e -> kenh.danhDauDaDong());
+        emitter.onCompletion(kenh::danhDauDaDongKetNoi);
+        emitter.onTimeout(kenh::dongKetNoi);
+        emitter.onError(e -> kenh.danhDauDaDongKetNoi());
         try {
             // Gửi sự kiện mở kết nối TRƯỚC khi đưa vào danh sách ketNoi để tránh cap-nhat tới trước ket-noi.
             emitter.send(SseEmitter.event().name("ket-noi").data(Map.of("trangThai", "ok", "thoiDiem", Instant.now(clock).toString())));
@@ -104,11 +104,11 @@ public class LiveService implements SmartLifecycle {
     private void gioiHanKetNoi(String nguoi) {
         if (nguoi != null) {
             var cuaNguoi = ketNoi.stream().filter(k -> nguoi.equals(k.nguoi)).toList();
-            for (int i = 0; i <= cuaNguoi.size() - TOI_DA_MOI_NGUOI; i++) cuaNguoi.get(i).dong();
+            for (int i = 0; i <= cuaNguoi.size() - TOI_DA_MOI_NGUOI; i++) cuaNguoi.get(i).dongKetNoi();
         }
         while (ketNoi.size() >= TOI_DA_TOAN_HE_THONG) {
             try {
-                ketNoi.getFirst().dong();
+                ketNoi.getFirst().dongKetNoi();
             } catch (RuntimeException e) {
                 break;
             }
@@ -129,19 +129,19 @@ public class LiveService implements SmartLifecycle {
         }
     }
 
-    public void dayXuongTrinhDuyet(SuKienLive sk) {
+    public void dayXuongTrinhDuyet(SuKienLive suKien) {
         if (!dangChay) return;
-        boolean kiemTraPhien = "TAI_KHOAN".equals(sk.nhom()) || "VAI_TRO".equals(sk.nhom());
+        boolean kiemTraPhien = "TAI_KHOAN".equals(suKien.nhom()) || "VAI_TRO".equals(suKien.nhom());
         Map<String, Object> payload = Map.of(
-                "nhom", sk.nhom(),
+                "nhom", suKien.nhom(),
                 "thoiDiem", Instant.now(clock).toString());
-        long nay = Instant.now(clock).getEpochSecond();
+        long giayHienTai = Instant.now(clock).getEpochSecond();
         for (KetNoi kenh : ketNoi) {
-            if (!kenh.conHopLe(nay, kiemTraPhien)) {
-                kenh.dong();
+            if (!kenh.conHopLe(giayHienTai, kiemTraPhien)) {
+                kenh.dongKetNoi();
                 continue;
             }
-            if (kenh.duocNhan(sk.nhom())) kenh.them(sk.nhom(), payload);
+            if (kenh.duocNhan(suKien.nhom())) kenh.them(suKien.nhom(), payload);
         }
     }
 
@@ -149,10 +149,10 @@ public class LiveService implements SmartLifecycle {
     @Scheduled(fixedDelayString = "${bluemoon.live.nhip:25s}")
     void guiNhip() {
         if (!dangChay) return;
-        long nay = Instant.now(clock).getEpochSecond();
+        long giayHienTai = Instant.now(clock).getEpochSecond();
         for (KetNoi kenh : ketNoi) {
-            if (!kenh.conHopLe(nay, true)) {
-                kenh.dong();
+            if (!kenh.conHopLe(giayHienTai, true)) {
+                kenh.dongKetNoi();
                 continue;
             }
             kenh.them(NHIP, Map.of());
@@ -168,7 +168,7 @@ public class LiveService implements SmartLifecycle {
     @Override
     public void stop() {
         dangChay = false;
-        for (KetNoi kenh : ketNoi) kenh.dong();
+        for (KetNoi kenh : ketNoi) kenh.dongKetNoi();
         ketNoi.clear();
     }
 
@@ -192,7 +192,7 @@ public class LiveService implements SmartLifecycle {
         private volatile Map<String, Integer> quyenDoc;
         private final LinkedHashMap<String, Map<String, Object>> choGui = new LinkedHashMap<>();
         private boolean dangGui;
-        private volatile boolean daDong;
+        private volatile boolean daDongKetNoi;
 
         KetNoi(SseEmitter emitter, String nguoi, long phienBan, long hetHanGiay, Map<String, Integer> quyenDoc) {
             this.emitter = emitter;
@@ -203,12 +203,12 @@ public class LiveService implements SmartLifecycle {
         }
 
         boolean conHopLe(long nayGiay, boolean kiemTraTaiKhoan) {
-            if (daDong || nayGiay >= hetHanGiay) return false;
+            if (daDongKetNoi || nayGiay >= hetHanGiay) return false;
             if (!kiemTraTaiKhoan || nguoi == null || phienBan < 0) return true;
             try {
-                var tk = nguonXacThuc.lay(nguoi).orElse(null);
-                if (tk == null || !tk.hoatDong() || tk.phienBan() != phienBan) return false;
-                quyenDoc = QuyenChuoi.tuAuthorities(tk.quyen());
+                var taiKhoan = nguonXacThuc.lay(nguoi).orElse(null);
+                if (taiKhoan == null || !taiKhoan.hoatDong() || taiKhoan.phienBan() != phienBan) return false;
+                quyenDoc = QuyenChuoi.tuAuthorities(taiKhoan.quyen());
                 return true;
             } catch (RuntimeException e) {
                 return true;
@@ -220,19 +220,19 @@ public class LiveService implements SmartLifecycle {
             return QuyenChuoi.thoaMan(quyenDoc, nhom.toLowerCase(Locale.ROOT) + ":r");
         }
 
-        void danhDauDaDong() {
+        void danhDauDaDongKetNoi() {
             synchronized (this) {
-                daDong = true;
+                daDongKetNoi = true;
                 choGui.clear();
             }
             ketNoi.remove(this);
         }
 
-        void dong() {
+        void dongKetNoi() {
             boolean tuDong;
             synchronized (this) {
-                if (daDong) return;
-                daDong = true;
+                if (daDongKetNoi) return;
+                daDongKetNoi = true;
                 choGui.clear();
                 tuDong = !dangGui;
             }
@@ -248,7 +248,7 @@ public class LiveService implements SmartLifecycle {
         }
 
         synchronized void them(String nhom, Map<String, Object> payload) {
-            if (daDong) return;
+            if (daDongKetNoi) return;
             choGui.put(nhom, payload);
             if (!dangGui) {
                 dangGui = true;
@@ -257,29 +257,29 @@ public class LiveService implements SmartLifecycle {
         }
 
         private void gui() {
-            boolean canDong = false;
+            boolean canDongKetNoi = false;
             Throwable loiGui = null;
             try {
                 while (true) {
-                    Map.Entry<String, Map<String, Object>> muc;
+                    Map.Entry<String, Map<String, Object>> suKienDauHang;
                     synchronized (this) {
-                        if (daDong) {
+                        if (daDongKetNoi) {
                             dangGui = false;
-                            canDong = true;
+                            canDongKetNoi = true;
                             return;
                         }
                         if (choGui.isEmpty()) {
                             dangGui = false;
                             return;
                         }
-                        muc = choGui.pollFirstEntry();
+                        suKienDauHang = choGui.pollFirstEntry();
                     }
-                    emitter.send(muc.getKey().equals(NHIP) ? SseEmitter.event().comment(NHIP)
-                            : SseEmitter.event().name("cap-nhat").data(muc.getValue()));
+                    emitter.send(suKienDauHang.getKey().equals(NHIP) ? SseEmitter.event().comment(NHIP)
+                            : SseEmitter.event().name("cap-nhat").data(suKienDauHang.getValue()));
                 }
             } catch (IOException | RuntimeException e) {
                 synchronized (this) {
-                    daDong = true;
+                    daDongKetNoi = true;
                     choGui.clear();
                     dangGui = false;
                 }
@@ -291,7 +291,7 @@ public class LiveService implements SmartLifecycle {
                         emitter.completeWithError(loiGui);
                     } catch (RuntimeException ignored) {
                     }
-                } else if (canDong) {
+                } else if (canDongKetNoi) {
                     hoanTat();
                 }
             }

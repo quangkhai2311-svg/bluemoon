@@ -23,7 +23,7 @@ public class DongGopForm {
     @SoTienHopLe
     private String soTien;
 
-    @ToiDaTrim(entity = DongGop.class, field = "nguoiDong", tenHienThi = "Người đóng")
+    @ToiDaTrim(entity = DongGop.class, field = "nguoiDongGop", tenHienThi = "Người đóng")
     private String nguoiDong;
 
     @ToiDaTrim(entity = DongGop.class, field = "ghiChu", tenHienThi = "Ghi chú")

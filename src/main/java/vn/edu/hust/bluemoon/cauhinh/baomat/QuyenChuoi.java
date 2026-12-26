@@ -28,12 +28,12 @@ public final class QuyenChuoi {
         for (String phan : chuoi.split(",")) {
             String p = phan.trim().toLowerCase();
             if (p.isEmpty()) continue;
-            String[] kv = p.split(":", -1);
-            if (kv.length != 2 || (!"*".equals(kv[0]) && !kv[0].matches("[a-z0-9_]+")) || kv[1].isEmpty()) {
+            String[] bangVaMuc = p.split(":", -1);
+            if (bangVaMuc.length != 2 || (!"*".equals(bangVaMuc[0]) && !bangVaMuc[0].matches("[a-z0-9_]+")) || bangVaMuc[1].isEmpty()) {
                 throw new NghiepVuException("quyenChuoi", "Định dạng quyền không hợp lệ: '" + p + "' (đúng dạng <bang>:<r|w|e>)");
             }
             int mask = 0;
-            for (char c : kv[1].toCharArray()) {
+            for (char c : bangVaMuc[1].toCharArray()) {
                 mask |= switch (c) {
                     case 'r' -> R;
                     case 'w' -> W;
@@ -42,7 +42,7 @@ public final class QuyenChuoi {
                     default -> throw new NghiepVuException("quyenChuoi", "Ký tự quyền không hợp lệ '" + c + "' (chỉ nhận r, w, e hoặc *)");
                 };
             }
-            map.merge(kv[0], mask, (a, b) -> a | b);
+            map.merge(bangVaMuc[0], mask, (a, b) -> a | b);
         }
         if (map.isEmpty()) {
             throw new NghiepVuException("quyenChuoi", "Chuỗi quyền không được rỗng");
@@ -64,10 +64,10 @@ public final class QuyenChuoi {
         Set<String> kq = new LinkedHashSet<>();
         for (String phan : chuoi.split(",")) {
             String p = phan.trim().toLowerCase();
-            String[] kv = p.split(":");
-            if (kv.length != 2) continue;
-            String bang = kv[0];
-            for (char c : kv[1].toCharArray()) {
+            String[] bangVaMuc = p.split(":");
+            if (bangVaMuc.length != 2) continue;
+            String bang = bangVaMuc[0];
+            for (char c : bangVaMuc[1].toCharArray()) {
                 if (c == '*') {
                     kq.add(PREFIX + bang + ":r");
                     kq.add(PREFIX + bang + ":w");
@@ -91,12 +91,12 @@ public final class QuyenChuoi {
         return map;
     }
 
-    public static boolean thoaMan(Map<String, Integer> co, String yeuCau) {
-        String[] kv = yeuCau.trim().toLowerCase().split(":");
-        if (kv.length != 2) return false;
-        int can = 0;
-        for (char c : kv[1].toCharArray()) {
-            can |= switch (c) {
+    public static boolean thoaMan(Map<String, Integer> quyenCo, String yeuCau) {
+        String[] bangVaMuc = yeuCau.trim().toLowerCase().split(":");
+        if (bangVaMuc.length != 2) return false;
+        int mucCan = 0;
+        for (char c : bangVaMuc[1].toCharArray()) {
+            mucCan |= switch (c) {
                 case 'r' -> R;
                 case 'w' -> W;
                 case 'e' -> E;
@@ -104,16 +104,16 @@ public final class QuyenChuoi {
                 default -> 0;
             };
         }
-        if (can == 0) return false;
-        int duoc = co.getOrDefault("*", 0) | co.getOrDefault(kv[0], 0);
-        return (duoc & can) == can;
+        if (mucCan == 0) return false;
+        int mucDuocCap = quyenCo.getOrDefault("*", 0) | quyenCo.getOrDefault(bangVaMuc[0], 0);
+        return (mucDuocCap & mucCan) == mucCan;
     }
 
     private static void themVaoMap(Map<String, Integer> map, String rule) {
-        String[] kv = rule.split(":");
-        if (kv.length != 2) return;
+        String[] bangVaMuc = rule.split(":");
+        if (bangVaMuc.length != 2) return;
         int mask = 0;
-        for (char c : kv[1].toCharArray()) {
+        for (char c : bangVaMuc[1].toCharArray()) {
             mask |= switch (c) {
                 case 'r' -> R;
                 case 'w' -> W;
@@ -122,6 +122,6 @@ public final class QuyenChuoi {
                 default -> 0;
             };
         }
-        map.merge(kv[0], mask, (a, b) -> a | b);
+        map.merge(bangVaMuc[0], mask, (a, b) -> a | b);
     }
 }

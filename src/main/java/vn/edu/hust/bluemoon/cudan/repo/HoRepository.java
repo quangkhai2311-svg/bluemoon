@@ -27,17 +27,17 @@ public interface HoRepository extends JpaRepository<Ho, Long> {
     boolean existsByIdAndChuHo_Id(Long id, Long chuHoId);
 
     @TraLoi(SoHoDangO.class)
-    long countByNgayDongIsNull();
+    long countByNgayNgungHoatDongIsNull();
 
     @Query("""
             select new vn.edu.hust.bluemoon.cudan.dto.SoHoTheoDienTich(c.dienTich, count(h))
-            from Ho h join h.canHo c where h.ngayDong is null group by c.dienTich""")
+            from Ho h join h.canHo c where h.ngayNgungHoatDong is null group by c.dienTich""")
     @TraLoi(SoHoTheoTungDienTich.class)
     List<SoHoTheoDienTich> demTheoDienTich();
 
     @Query("""
             select c.maCanHo from Ho h join h.canHo c
-            where h.ngayDong is null and (c.dienTich is null or c.dienTich <= 0) order by c.maCanHo""")
+            where h.ngayNgungHoatDong is null and (c.dienTich is null or c.dienTich <= 0) order by c.maCanHo""")
     @TraLoi(CanThieuDienTich.class)
     List<String> canThieuDienTich(Pageable pageable);
 
@@ -46,7 +46,7 @@ public interface HoRepository extends JpaRepository<Ho, Long> {
             select new vn.edu.hust.bluemoon.cudan.dto.HoXuatDto(h.id, h.maHo, c.maCanHo, c.dienTich, h.nguoiDaiDien, h.soDienThoai,
                 (select count(n) from NhanKhau n where n.ho.id = h.id
                     and n.trangThai = vn.edu.hust.bluemoon.cudan.entity.TrangThaiCuTru.DANG_O),
-                h.ngayLap, h.ngayDong)
+                h.ngayLap, h.ngayNgungHoatDong)
             from Ho h join h.canHo c
             where h.id > :sauId and (:mau is null or lower(h.maHo) like :mau escape '!'
                 or (:chiMaHo = false and (lower(c.maCanHo) like :mau escape '!' or lower(h.nguoiDaiDien) like :mau escape '!')))
@@ -64,30 +64,30 @@ public interface HoRepository extends JpaRepository<Ho, Long> {
 
     @Query("""
             select new vn.edu.hust.bluemoon.cudan.dto.HoLapKy(h.id, c.maCanHo, c.dienTich)
-            from Ho h join h.canHo c where h.id > :sauId and h.ngayDong is null order by h.id""")
+            from Ho h join h.canHo c where h.id > :sauId and h.ngayNgungHoatDong is null order by h.id""")
     @TraLoi(LoHoDangO.class)
     List<HoLapKy> loDangO(Long sauId, Pageable pageable);
 
     @Query("""
-            select new vn.edu.hust.bluemoon.cudan.dto.HoDto(h.id, h.maHo, c.id, c.maCanHo, c.dienTich, h.nguoiDaiDien, h.soDienThoai, h.ngayLap, h.phienBan, h.chuHo.id, h.ngayDong)
+            select new vn.edu.hust.bluemoon.cudan.dto.HoDto(h.id, h.maHo, c.id, c.maCanHo, c.dienTich, h.nguoiDaiDien, h.soDienThoai, h.ngayLap, h.phienBan, h.chuHo.id, h.ngayNgungHoatDong)
             from Ho h join h.canHo c where h.maHo = :ma""")
     @TraLoi(HoDungMa.class)
     List<HoDto> dungMaDto(String ma, Pageable pageable);
 
     @Query("""
-            select new vn.edu.hust.bluemoon.cudan.dto.HoDto(h.id, h.maHo, c.id, c.maCanHo, c.dienTich, h.nguoiDaiDien, h.soDienThoai, h.ngayLap, h.phienBan, h.chuHo.id, h.ngayDong)
+            select new vn.edu.hust.bluemoon.cudan.dto.HoDto(h.id, h.maHo, c.id, c.maCanHo, c.dienTich, h.nguoiDaiDien, h.soDienThoai, h.ngayLap, h.phienBan, h.chuHo.id, h.ngayNgungHoatDong)
             from Ho h join h.canHo c where h.maHo like :mau escape '!' order by h.maHo""")
     @TraLoi(HoDauMa.class)
     List<HoDto> dauMaDto(String mau, Pageable pageable);
 
     @Query("""
-            select new vn.edu.hust.bluemoon.cudan.dto.HoDto(h.id, h.maHo, c.id, c.maCanHo, c.dienTich, h.nguoiDaiDien, h.soDienThoai, h.ngayLap, h.phienBan, h.chuHo.id, h.ngayDong)
+            select new vn.edu.hust.bluemoon.cudan.dto.HoDto(h.id, h.maHo, c.id, c.maCanHo, c.dienTich, h.nguoiDaiDien, h.soDienThoai, h.ngayLap, h.phienBan, h.chuHo.id, h.ngayNgungHoatDong)
             from Ho h join h.canHo c order by h.maHo""")
     @TraLoi(DanhSachHo.class)
     List<HoDto> dsDto(Pageable pageable);
 
     @Query("""
-            select new vn.edu.hust.bluemoon.cudan.dto.HoDto(h.id, h.maHo, c.id, c.maCanHo, c.dienTich, h.nguoiDaiDien, h.soDienThoai, h.ngayLap, h.phienBan, h.chuHo.id, h.ngayDong)
+            select new vn.edu.hust.bluemoon.cudan.dto.HoDto(h.id, h.maHo, c.id, c.maCanHo, c.dienTich, h.nguoiDaiDien, h.soDienThoai, h.ngayLap, h.phienBan, h.chuHo.id, h.ngayNgungHoatDong)
             from Ho h join h.canHo c
             where lower(h.maHo) like :mau escape '!'
                or lower(c.maCanHo) like :mau escape '!'

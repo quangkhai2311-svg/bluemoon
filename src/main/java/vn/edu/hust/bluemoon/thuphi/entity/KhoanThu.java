@@ -116,12 +116,12 @@ public class KhoanThu implements CoPhienBan {
     }
 
     /** Đổi giá từ tháng này trở đi. */
-    public void datDonGia(LocalDate dauThang, MucGia gia) {
+    public void datDonGia(LocalDate dauThang, MucGia mucGia) {
         if (!isBatBuoc()) throw new NghiepVuException("donGia", lyDoKhongThuTheoKy());
-        if (gia.donGia().compareTo(donGiaTai(dauThang)) == 0) {
+        if (mucGia.donGia().compareTo(donGiaTai(dauThang)) == 0) {
             throw new NghiepVuException("donGia", "Tháng này đang áp dụng đúng đơn giá đó");
         }
-        bangGia.put(dauThang, gia);
+        bangGia.put(dauThang, mucGia);
     }
 
     public void capNhat(String tenKhoanThu, String ghiChu, boolean ngungApDung) {

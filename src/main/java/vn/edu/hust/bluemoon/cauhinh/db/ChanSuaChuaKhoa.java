@@ -27,42 +27,42 @@ class ChanSuaChuaKhoa {
     HibernatePropertiesCustomizer chanDongChuaKhoa(ObjectProvider<EntityManager> em) {
         return thuocTinh -> thuocTinh.put("hibernate.session_factory.interceptor", new Interceptor() {
             @Override
-            public boolean onLoad(Object dong, Object id, Object[] giaTri, String[] ten, Type[] kieu) {
+            public boolean onLoad(Object dongDuLieu, Object id, Object[] giaTri, String[] ten, Type[] kieu) {
                 KiemTraCuoi cuoi = KiemTraCuoi.hienTai();
-                if (cuoi != null && dong instanceof ThucThe t && id instanceof Long so) cuoi.daNap(t, so, giaTri, ten);
+                if (cuoi != null && dongDuLieu instanceof ThucThe t && id instanceof Long so) cuoi.daNap(t, so, giaTri, ten);
                 return false;
             }
 
             @Override
-            public boolean onPersist(Object dong, Object id, Object[] giaTri, String[] ten, Type[] kieu) {
-                for (Object o : giaTri) kiemTraThamChieu(dong, o);
+            public boolean onPersist(Object dongDuLieu, Object id, Object[] giaTri, String[] ten, Type[] kieu) {
+                for (Object o : giaTri) kiemTraThamChieu(dongDuLieu, o);
                 return false;
             }
 
             @Override
-            public boolean onFlushDirty(Object dong, Object id, Object[] moi, Object[] cu, String[] ten, Type[] kieu) {
-                if (!dangGiu(dong, LockMode.PESSIMISTIC_WRITE)) {
-                    throw new IllegalStateException("Sửa " + dong.getClass().getSimpleName() + " " + id
+            public boolean onFlushDirty(Object dongDuLieu, Object id, Object[] moi, Object[] cu, String[] ten, Type[] kieu) {
+                if (!dangGiu(dongDuLieu, LockMode.PESSIMISTIC_WRITE)) {
+                    throw new IllegalStateException("Sửa " + dongDuLieu.getClass().getSimpleName() + " " + id
                             + " khi chưa khóa, hãy lấy dòng này bằng db.lay(canSua(...))");
                 }
                 for (int i = 0; i < moi.length; i++) {
-                    if (cu == null || moi[i] != cu[i]) kiemTraThamChieu(dong, moi[i]);
+                    if (cu == null || moi[i] != cu[i]) kiemTraThamChieu(dongDuLieu, moi[i]);
                 }
                 return false;
             }
 
-            private void kiemTraThamChieu(Object dong, Object toi) {
+            private void kiemTraThamChieu(Object dongDuLieu, Object toi) {
                 if (!(toi instanceof ThucThe cha) || !ThuTuKhoa.dangTrongThaoTac()) return;
                 Class<? extends ThucThe> loai = Hibernate.getClassLazy(cha).asSubclass(ThucThe.class);
                 Object id = em.getObject().getEntityManagerFactory().getPersistenceUnitUtil().getIdentifier(cha);
                 if (ThuTuKhoa.dangGiu(BangEntity.tenBang(loai), id) || dangGiu(cha, LockMode.PESSIMISTIC_READ)) return;
-                throw new IllegalStateException(dong.getClass().getSimpleName() + " trỏ tới " + loai.getSimpleName() + " " + id
+                throw new IllegalStateException(dongDuLieu.getClass().getSimpleName() + " trỏ tới " + loai.getSimpleName() + " " + id
                         + " chưa khóa, hãy thêm canDua(" + loai.getSimpleName() + ".class, ...) vào db.lay(...)");
             }
 
-            private boolean dangGiu(Object dong, LockMode can) {
+            private boolean dangGiu(Object dongDuLieu, LockMode can) {
                 Session s = em.getObject().unwrap(Session.class);
-                return s.contains(dong) && KhoaDong.duKhoa(s.getCurrentLockMode(dong), can);
+                return s.contains(dongDuLieu) && KhoaDong.duKhoa(s.getCurrentLockMode(dongDuLieu), can);
             }
         });
     }

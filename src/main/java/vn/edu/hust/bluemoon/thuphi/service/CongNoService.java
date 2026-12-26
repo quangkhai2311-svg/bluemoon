@@ -94,24 +94,24 @@ public class CongNoService {
     }
 
     @FunctionalInterface
-    public interface NhanDong<E extends Exception> {
-        void nhan(PhaiThuDto dong, boolean quaHan) throws E;
+    public interface NhanTungDong<E extends Exception> {
+        void nhan(PhaiThuDto dongDuLieu, boolean quaHan) throws E;
     }
 
     /** Duyệt một snapshot, mỗi hộ có tối đa một dòng cho từng khoản trong kỳ. */
     public <E extends Exception> BigDecimal duyetCongNo(@Valid ThangNam ky, Long khoanThuId, boolean chiQuaHan,
-                                                      NhanDong<E> nhanDong) throws E {
-        LocalDate nay = LocalDate.now(clock);
+                                                      NhanTungDong<E> nhanTungDong) throws E {
+        LocalDate homNay = LocalDate.now(clock);
         BigDecimal tong = BigDecimal.ZERO;
         PhaiThuDto sau = null;
         while (true) {
-            var lo = loConThieu(ky, khoanThuId, chiQuaHan ? nay : null, sau);
-            for (var d : lo) {
-                nhanDong.nhan(d, KhoanPhaiThu.quaHan(d.hanNop(), nay, d.soConThieu()));
+            var motLo = loConThieu(ky, khoanThuId, chiQuaHan ? homNay : null, sau);
+            for (var d : motLo) {
+                nhanTungDong.nhan(d, KhoanPhaiThu.quaHan(d.hanNop(), homNay, d.soConThieu()));
                 tong = tong.add(d.soConThieu());
             }
-            if (lo.size() < PhanTrang.KICH_THUOC_LO) return tong;
-            sau = lo.getLast();
+            if (motLo.size() < PhanTrang.KICH_THUOC_LO) return tong;
+            sau = motLo.getLast();
         }
     }
 
@@ -133,7 +133,7 @@ public class CongNoService {
                         k.getSoPhaiThu(),
                         k.getSoDaThu(),
                         k.getTrangThai(),
-                        k.getLyDo(),
+                        k.getLyDoChuaLap(),
                         k.getSoTinhBanDau(),
                         k.getLyDoDieuChinh(),
                         homNay))

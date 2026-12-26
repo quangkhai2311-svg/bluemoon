@@ -69,7 +69,7 @@ public class TaiKhoanService {
         String ten = tenDangNhap.trim();
         Optional<TaiKhoan> tim = db.hoiHeThong(new TaiKhoanTheoTen(ten))
                 // So khớp chính xác bằng Java để tránh collation utf8mb4_0900_ai_ci của MySQL gộp biến thể có dấu ("ádmín" -> "admin")
-                .filter(tk -> tk.getTenDangNhap().equalsIgnoreCase(ten));
+                .filter(taiKhoan -> taiKhoan.getTenDangNhap().equalsIgnoreCase(ten));
         if (tim.isEmpty() || !tim.get().isHoatDong()) {
             encoder.matches(matKhau, bamGia);
             return Optional.empty();
@@ -79,68 +79,68 @@ public class TaiKhoanService {
 
     @YeuCauQuyen(ghi = TaiKhoan.class)
     public TaiKhoanDto dangKy(@Valid DangKyRequest f) {
-        VaiTroEntity vt = vaiTro(f.vaiTro());
-        phaiBaoTrumVaiTro(vt);
-        TaiKhoan tk = db.them(new TaiKhoan(f.tenDangNhap().toLowerCase(Locale.ROOT), encoder.encode(f.matKhau()), f.hoTen(), vt.getMaVaiTro()));
-        nhatKy.ghi("TAO_TAI_KHOAN", tk.getTenDangNhap(), "Vai trò " + vt.getMaVaiTro());
-        return new TaiKhoanDto(tk.getId(), tk.getTenDangNhap(), tk.getHoTen(), tk.getMaVaiTro(),
-                vt.getTenVaiTro(), tk.isHoatDong(), tk.getSoDienThoai());
+        VaiTroEntity vaiTro = vaiTro(f.vaiTro());
+        phaiBaoTrumVaiTro(vaiTro);
+        TaiKhoan taiKhoan = db.them(new TaiKhoan(f.tenDangNhap().toLowerCase(Locale.ROOT), encoder.encode(f.matKhau()), f.hoTen(), vaiTro.getMaVaiTro()));
+        nhatKy.ghi("TAO_TAI_KHOAN", taiKhoan.getTenDangNhap(), "Vai trò " + vaiTro.getMaVaiTro());
+        return new TaiKhoanDto(taiKhoan.getId(), taiKhoan.getTenDangNhap(), taiKhoan.getHoTen(), taiKhoan.getMaVaiTro(),
+                vaiTro.getTenVaiTro(), taiKhoan.isHoatDong(), taiKhoan.getSoDienThoai());
     }
 
     @YeuCauQuyen(ghiXuat = TaiKhoan.class)
     @TheoLuat(LuatTaiKhoan.DoiVaiTro.class)
     public void doiMaVaiTro(Long id, @NotBlank(message = "Chưa chọn vai trò")
             @PhaiCo(value = MaVaiTroDaCo.class, message = "Vai trò không tồn tại") String vaiTro, String nguoiThucHien) {
-        TaiKhoan tk = db.layDeSua(TaiKhoan.class, id);
-        phaiBaoTrumTaiKhoan(tk);
+        TaiKhoan taiKhoan = db.layDeSua(TaiKhoan.class, id);
+        phaiBaoTrumTaiKhoan(taiKhoan);
         VaiTroEntity moi = vaiTro(vaiTro);
         phaiBaoTrumVaiTro(moi);
-        String cu = tk.getMaVaiTro();
-        tk.doiMaVaiTro(moi.getMaVaiTro());
-        nhatKy.ghi("DOI_VAI_TRO", tk.getTenDangNhap(), cu + " -> " + moi.getMaVaiTro());
+        String cu = taiKhoan.getMaVaiTro();
+        taiKhoan.doiMaVaiTro(moi.getMaVaiTro());
+        nhatKy.ghi("DOI_VAI_TRO", taiKhoan.getTenDangNhap(), cu + " -> " + moi.getMaVaiTro());
     }
 
     @YeuCauQuyen(ghiXuat = TaiKhoan.class)
     @TheoLuat(LuatTaiKhoan.Khoa.class)
     public void khoa(Long id, String nguoiThucHien) {
-        TaiKhoan tk = db.layDeSua(TaiKhoan.class, id);
-        phaiBaoTrumTaiKhoan(tk);
-        tk.datHoatDong(false);
-        nhatKy.ghi("KHOA_TAI_KHOAN", tk.getTenDangNhap(), "Khóa tài khoản");
+        TaiKhoan taiKhoan = db.layDeSua(TaiKhoan.class, id);
+        phaiBaoTrumTaiKhoan(taiKhoan);
+        taiKhoan.datHoatDong(false);
+        nhatKy.ghi("KHOA_TAI_KHOAN", taiKhoan.getTenDangNhap(), "Khóa tài khoản");
     }
 
     @YeuCauQuyen(ghiXuat = TaiKhoan.class)
     public void moKhoa(Long id) {
-        TaiKhoan tk = db.layDeSua(TaiKhoan.class, id);
-        phaiBaoTrumTaiKhoan(tk);
-        tk.datHoatDong(true);
-        nhatKy.ghi("MO_KHOA_TAI_KHOAN", tk.getTenDangNhap(), "Mở khóa tài khoản");
+        TaiKhoan taiKhoan = db.layDeSua(TaiKhoan.class, id);
+        phaiBaoTrumTaiKhoan(taiKhoan);
+        taiKhoan.datHoatDong(true);
+        nhatKy.ghi("MO_KHOA_TAI_KHOAN", taiKhoan.getTenDangNhap(), "Mở khóa tài khoản");
     }
 
     /** Người dùng quên mật khẩu. Đổi mật khẩu làm tăng phiên bản tài khoản nên các phiên cũ bị thu hồi. */
     @YeuCauQuyen(ghiXuat = TaiKhoan.class)
     @TheoLuat(LuatTaiKhoan.CapLaiMatKhau.class)
     public void capLaiMatKhau(Long id, @Valid CapLaiMatKhauRequest f, String nguoiThucHien) {
-        TaiKhoan tk = db.layDeSua(TaiKhoan.class, id);
-        phaiBaoTrumTaiKhoan(tk);
-        tk.doiMatKhau(encoder.encode(f.matKhauMoi()));
-        nhatKy.ghi("CAP_LAI_MAT_KHAU", tk.getTenDangNhap(), "Cấp lại mật khẩu");
+        TaiKhoan taiKhoan = db.layDeSua(TaiKhoan.class, id);
+        phaiBaoTrumTaiKhoan(taiKhoan);
+        taiKhoan.doiMatKhau(encoder.encode(f.matKhauMoi()));
+        nhatKy.ghi("CAP_LAI_MAT_KHAU", taiKhoan.getTenDangNhap(), "Cấp lại mật khẩu");
     }
 
-    private void phaiBaoTrumVaiTro(VaiTroEntity vt) {
+    private void phaiBaoTrumVaiTro(VaiTroEntity vaiTro) {
         if (quyen.laQuanTri()) return;
-        String chuoi = VaiTro.QUAN_TRI.name().equalsIgnoreCase(vt.getMaVaiTro()) ? QuyenChuoi.TOAN_QUYEN : vt.getQuyenChuoi();
+        String chuoi = VaiTro.QUAN_TRI.name().equalsIgnoreCase(vaiTro.getMaVaiTro()) ? QuyenChuoi.TOAN_QUYEN : vaiTro.getQuyenChuoi();
         if (!quyen.baoTrum(chuoi)) {
             throw new AccessDeniedException("Không có quyền cấp hoặc gán vai trò vượt quá quyền hạn hiện tại");
         }
     }
 
-    private void phaiBaoTrumTaiKhoan(TaiKhoan tk) {
+    private void phaiBaoTrumTaiKhoan(TaiKhoan taiKhoan) {
         if (quyen.laQuanTri()) return;
-        if (VaiTro.QUAN_TRI.name().equalsIgnoreCase(tk.getMaVaiTro())) {
+        if (VaiTro.QUAN_TRI.name().equalsIgnoreCase(taiKhoan.getMaVaiTro())) {
             throw new AccessDeniedException("Không có quyền tác động lên tài khoản quản trị");
         }
-        if (!quyen.baoTrum(vaiTroService.quyenCua(tk.getMaVaiTro()))) {
+        if (!quyen.baoTrum(vaiTroService.quyenCua(taiKhoan.getMaVaiTro()))) {
             throw new AccessDeniedException("Không có quyền tác động lên tài khoản có quyền hạn cao hơn");
         }
     }

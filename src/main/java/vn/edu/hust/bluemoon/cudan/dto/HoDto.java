@@ -12,6 +12,6 @@ public record HoDto(Long id, String maHo, Long canHoId, String maCanHo, BigDecim
     public static HoDto tu(Ho h) {
         return new HoDto(h.getId(), h.getMaHo(), h.getCanHo().getId(), h.getCanHo().getMaCanHo(),
                 h.getCanHo().getDienTich(), h.getNguoiDaiDien(), h.getSoDienThoai(), h.getNgayLap(), h.getPhienBan(),
-                h.getChuHoId(), h.getNgayDong());
+                h.getChuHoId(), h.getNgayNgungHoatDong());
     }
 }

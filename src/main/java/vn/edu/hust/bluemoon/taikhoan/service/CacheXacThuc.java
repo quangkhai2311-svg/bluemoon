@@ -17,9 +17,9 @@ public class CacheXacThuc {
     @Bean
     static KhaiBaoCache khaiBaoCacheXacThuc() {
         return new KhaiBaoCache(TEN, 500, ThoiHan.giay(300, 60, 120), ThoiHan.giay(30, 15, 20), Map.of(
-                TaiKhoan.class, (dong, capNhat) -> dong instanceof TaiKhoan tk
-                        ? tk.getTenDangNhap().toLowerCase(Locale.ROOT) : KhaiBaoCache.TAT_CA,
+                TaiKhoan.class, (dongDuLieu, capNhat) -> dongDuLieu instanceof TaiKhoan taiKhoan
+                        ? taiKhoan.getTenDangNhap().toLowerCase(Locale.ROOT) : KhaiBaoCache.TAT_CA,
                 // Nhiều tài khoản dùng chung một vai trò
-                VaiTroEntity.class, (dong, capNhat) -> KhaiBaoCache.TAT_CA));
+                VaiTroEntity.class, (dongDuLieu, capNhat) -> KhaiBaoCache.TAT_CA));
     }
 }

@@ -96,7 +96,7 @@ public class NopTienService {
         // US-011 AC1: xét gửi lại trước số còn thiếu, để bấm lưu lại sau khi đã nộp đủ vẫn báo "đã lưu" chứ không báo lỗi
         Optional<LanNop> daLuu = db.hoi(new LanNopTheoMaPhien(f.getMaPhien()));
         if (daLuu.isPresent()) return new KetQuaGhiNop(daLuu.get().guiLai(moi), true);
-        p.nop(moi.getSoTien());
+        p.nopThem(moi.getSoTien());
         return new KetQuaGhiNop(db.them(moi), false);
     }
 
@@ -107,7 +107,7 @@ public class NopTienService {
     @DieuTietTheo(LanNop.class)
     public LanNopDto huy(Long lanNopId, @Valid HuyGiaoDichForm f, String nguoiSua) {
         LanNop lan = db.layDeSua(LanNop.class, lanNopId);
-        lan.getKhoanPhaiThu().huyGhiNhan(lan.getSoTien());
+        lan.getKhoanPhaiThu().truSoDaThu(lan.getSoTien());
         lan.huy(f.getLyDo(), nguoiSua, LocalDateTime.now(clock));
         nhatKy.ghi("HUY_LAN_NOP", lan.getMaGiaoDich(), "Hủy " + SoTien.hienThi(lan.getSoTien()) + " — Lý do: " + f.getLyDo());
         return layLanNopDto(lanNopId);
@@ -126,8 +126,8 @@ public class NopTienService {
         BigDecimal soTienMoi = SoTien.doc(f.getSoTienMoi());
         KhoanPhaiThu p = cu.getKhoanPhaiThu();
         cu.huy(f.lyDoHuyPhieuCu(), nguoiSua, LocalDateTime.now(clock));
-        p.huyGhiNhan(cu.getSoTien());
-        p.ghiNhan(soTienMoi);
+        p.truSoDaThu(cu.getSoTien());
+        p.congSoDaThu(soTienMoi);
         LanNop moi = db.them(cu.thayThe(UUID.randomUUID().toString(), soTienMoi, f.hinhThucMoi(cu.getHinhThuc()),
                 f.ghiChuPhieuMoi(cu.getMaGiaoDich())));
         nhatKy.ghi("DIEU_CHINH_LAN_NOP", cu.getMaGiaoDich() + "->" + moi.getMaGiaoDich(),

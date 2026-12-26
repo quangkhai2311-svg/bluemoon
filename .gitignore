@@ -19,3 +19,6 @@ docs/bao-cao/*.pdf
 docs/bao-cao/*.pptx
 docs/bao-cao/*.py
 docs/BRIEF_BAO_CAO_OPUS.md
+
+# Checklist nộp bài để ở thư mục riêng, không đưa lên GitHub
+docs/nop-bai/

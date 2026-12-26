@@ -104,8 +104,7 @@ public class DongGopService {
         return new ChiTietDot(layDot(dotId), tongHopLe(ds), ds);
     }
 
-    @Transactional(readOnly = true)
-    public List<DongGopDto> cuaDotDto(Long dotId) {
+    private List<DongGopDto> cuaDotDto(Long dotId) {
         return db.hoi(new DongGopCuaDot(dotId)).stream().map(quyenSua::voiQuyen).toList();
     }
 

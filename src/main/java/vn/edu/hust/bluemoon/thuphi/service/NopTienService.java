@@ -73,8 +73,7 @@ public class NopTienService {
         return db.hoi(new LichSuNop(pageable.getPageSize(), pageable.getOffset())).stream().map(quyenSua::voiQuyen).toList();
     }
 
-    @Transactional(readOnly = true)
-    public List<LanNopDto> lanNopDtoCuaHo(Long hoId) {
+    private List<LanNopDto> lanNopDtoCuaHo(Long hoId) {
         return db.hoi(new LanNopCuaHo(hoId)).stream().map(quyenSua::voiQuyen).toList();
     }
 

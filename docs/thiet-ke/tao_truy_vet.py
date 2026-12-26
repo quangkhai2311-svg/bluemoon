@@ -70,7 +70,7 @@ US = [
      ["NopTienPage"]),
     ("US-011", "Chống ghi trùng lần nộp", "E3", 2, 3, "Must", "Thủ quỹ",
      ["api/thuphi/NopTienDongGopApiController.ghiNop", "thuphi/service/NopTienService.ghi",
-      "thuphi/repo/LanNopRepository.findByMaPhien", "thuphi/entity/LanNop=private String maPhien"],
+      "thuphi/repo/LanNopRepository.findByMaPhien", "thuphi/entity/GiaoDichThu=private String maPhien"],
      ["ThuPhiTest.US011_ChongGhiTrung", "GiaoDichNopTienTest.US011_haiLanLuuCungLucChiGhiMotLan"], ["NopTienPage"]),
     ("US-012", "Ghi đóng góp tự nguyện", "E3", 3, 2, "Must", "Thủ quỹ",
      ["api/thuphi/NopTienDongGopApiController.dotDangMo", "api/thuphi/NopTienDongGopApiController.chiTietDot",

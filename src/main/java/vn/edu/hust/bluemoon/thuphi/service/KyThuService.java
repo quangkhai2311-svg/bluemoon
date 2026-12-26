@@ -152,10 +152,9 @@ public class KyThuService {
         long soHoThieuDienTich = 0;
         BigDecimal tong = so.phaiThu();
         List<String> canThieuDienTich = new ArrayList<>();
-        long sauId = 0;
-        while (true) {
-            List<HoLapKy> lo = db.hoi(new LoHoDangO(sauId, PageRequest.of(0, SO_HO_MOI_LO)));
-            if (lo.isEmpty()) break;
+        List<HoLapKy> tatCa = hoDangO();
+        for (int i = 0; i < tatCa.size(); i += SO_HO_MOI_LO) {
+            List<HoLapKy> lo = tatCa.subList(i, Math.min(tatCa.size(), i + SO_HO_MOI_LO));
             var daCo = khoanCuaLo(ky.getId(), lo);
             for (HoLapKy ho : lo) {
                 KhoanTrongKy cu = daCo.get(ho.id());
@@ -170,8 +169,6 @@ public class KyThuService {
                     tong = tong.add(tien);
                 }
             }
-            if (lo.size() < SO_HO_MOI_LO) break;
-            sauId = lo.getLast().id();
         }
         return new XemTruocKy(ky.getThang(), ky.getNam(), ky.getDonGia(), soHoLapDuoc, soHoThieuDienTich, canThieuDienTich, tong, truoc, true);
     }

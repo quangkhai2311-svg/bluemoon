@@ -33,16 +33,20 @@ Luật tiền:
 - `void dieuChinh(BigDecimal soMoi, String lyDo)`: đổi số phải thu, giữ lại số tính ban đầu; 400 nếu kỳ đã chốt hoặc thấp hơn số đã nộp.
 - `static String lyDoChanNop(boolean kyDaChot, TrangThaiPhaiThu trangThai, BigDecimal conThieu)`: null nếu được nộp.
 
+### `thuphi.entity.GiaoDichThu`
+Lớp cha của `LanNop` và `DongGop`: mọi thứ chung của một lần thu tiền. Mỗi loại vẫn có bảng riêng.
+- `Long getId()`, `String getMaPhien()`, `BigDecimal getSoTien()`, `String getNguoiThu()`, `LocalDateTime getThoiDiem()`, `String getGhiChu()`, `HinhThucThanhToan getHinhThuc()`: nội dung phiếu.
+- `boolean isDaHuy()`, `void huy(String lyDo, String nguoiHuy, LocalDateTime luc)`: chỉ đánh dấu. Với `LanNop` phải tự gọi `truSoDaThu` trên khoản.
+
 ### `thuphi.entity.LanNop`
 - `LanNop(String maPhien, KhoanPhaiThu khoanPhaiThu, BigDecimal soTien, String nguoiNop, String nguoiThu, LocalDateTime thoiDiem, String ghiChu, String tenNguoiThu, HinhThucThanhToan hinhThuc)`: phiếu mới; chụp luôn tên chủ hộ.
-- `Long getId()`, `String getMaPhien()`, `KhoanPhaiThu getKhoanPhaiThu()`, `BigDecimal getSoTien()`, `String getNguoiNop()`, `String getNguoiThu()`, `LocalDateTime getThoiDiem()`, `String getGhiChu()`, `HinhThucThanhToan getHinhThuc()`: nội dung phiếu.
+- `KhoanPhaiThu getKhoanPhaiThu()`, `String getNguoiNop()`: nộp cho khoản nào, ai nộp.
 - `String getMaGiaoDich()`: mã in trên giấy, có sau khi đã lưu.
-- `boolean isDaHuy()`, `void huy(String lyDo, String nguoiHuy, LocalDateTime luc)`: chỉ đánh dấu, phải tự gọi `truSoDaThu` trên khoản.
 - `LanNop guiLai(LanNop moi)`: `maPhien` đã có. Trả lại phiếu này; 409 nếu nội dung khác, 400 nếu phiếu đã hủy.
 - `LanNop thayThe(String maPhien, BigDecimal soTienMoi, HinhThucThanhToan hinhThucMoi, String ghiChuMoi)`: phiếu thay thế, giữ ngày thu và người thu gốc.
 
 ### `thuphi.entity.DongGop`
-- `DotDongGop getDotDongGop()`, `Ho getHo()`, `BigDecimal getSoTien()`, `boolean isDaHuy()`, `void huy(String lyDo, String nguoiHuy, LocalDateTime luc)`: phiếu đóng góp, không có số phải thu.
+- `DotDongGop getDotDongGop()`, `Ho getHo()`: phiếu đóng góp, không có số phải thu.
 - `DongGop guiLai(DongGop moi)`: như phiếu thu.
 
 ### `thuphi.entity.DotDongGop`

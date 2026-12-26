@@ -252,7 +252,7 @@ export default function NopTienPage({ nguoiDung, coQuyenGhi, coQuyenIn, coQuyenX
         {hoData && (
           <>
             {choGhiNop && (
-              <HienRa key={khoanDangNop.id}><form className="khung-nhap" style={{ margin: '20px 0 0' }} onSubmit={submitNop}>
+              <HienRa key={`nop-${khoanDangNop.id}`}><form className="khung-nhap" style={{ margin: '20px 0 0' }} onSubmit={submitNop}>
                 <h2>Ghi nộp {khoanDangNop.tenKhoanThu}, kỳ {khoanDangNop.thang}/{khoanDangNop.nam}</h2>
                 <div className="grid-2">
                   <div className="field">
@@ -284,7 +284,7 @@ export default function NopTienPage({ nguoiDung, coQuyenGhi, coQuyenIn, coQuyenX
                 </div>
               </form></HienRa>
             )}
-            <ChiaTrang key={hoId} ds={hoData.phaiThu}>{(dong) => (
+            <ChiaTrang key={`bang-${hoId}`} ds={hoData.phaiThu}>{(dong) => (
 <table style={{ marginTop: 20 }}>
               <thead>
                 <tr>

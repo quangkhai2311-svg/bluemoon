@@ -149,7 +149,7 @@ export default function KhoanThuPage({
       </div>
 
       {selected && (
-        <HienRa key={selected.khoanThu.id}>
+        <HienRa key={`khoan-${selected.khoanThu.id}`}>
         <div className="card">
           <h2>
             {selected.khoanThu.maKhoanThu} — {selected.khoanThu.tenKhoanThu}
@@ -176,7 +176,7 @@ export default function KhoanThuPage({
       )}
 
       {kyDetail && kyDetail.kyThu.id === kyIdDangChon && (
-        <HienRa key={kyIdDangChon}><BangPhaiThu du={bangPhaiThu} dieuChinh={dieuChinh} setDieuChinh={setDieuChinh} thaoTac={thaoTac} coQuyenPhaiThu={coQuyenPhaiThu} /></HienRa>
+        <HienRa key={`ky-${kyIdDangChon}`}><BangPhaiThu du={bangPhaiThu} dieuChinh={dieuChinh} setDieuChinh={setDieuChinh} thaoTac={thaoTac} coQuyenPhaiThu={coQuyenPhaiThu} /></HienRa>
       )}
     </div>
   );

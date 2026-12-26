@@ -195,7 +195,7 @@ function ChiTietHo({
       {err && <div className="alert error">{err}</div>}
 
       {suaDuocHo && kieuHo === 'SUA' && (
-        <SuaHo key={ho.id} ho={ho} onDong={() => setKieuHo(null)}
+        <SuaHo key={`${ho.id}-SUA`} ho={ho} onDong={() => setKieuHo(null)}
                onXong={(thongBao) => { setKieuHo(null); setMsg(thongBao); load(); }} />
       )}
       {coQuyenSua && kieuHo && kieuHo !== 'SUA' && (
@@ -215,13 +215,13 @@ function ChiTietHo({
         )}
       </div>
       {coQuyenSua && dangSua && (
-        <HienRa key={dangSua.id}><SuaNhanKhau hoId={id} nhanKhau={dangSua} laChuHo={dangSua.id === ho.chuHoId}
+        <HienRa key={`sua-${dangSua.id}`}><SuaNhanKhau hoId={id} nhanKhau={dangSua} laChuHo={dangSua.id === ho.chuHoId}
                      onDong={() => setSuaId(null)}
                      onXong={(thongBao) => { setSuaId(null); setErr(''); setMsg(thongBao); load(); }} /></HienRa>
       )}
 
       {doiDuocHo && chuyenDiId && (
-        <HienRa key={chuyenDiId}>
+        <HienRa key={`di-${chuyenDiId}`}>
         <div className="khung-nhap">
           <h2>Ghi chuyển đi: {dangO.find((n) => n.id === chuyenDiId)?.hoTen}</h2>
           <form onSubmit={submitChuyenDi}>

@@ -35,13 +35,16 @@ const DUONG = [
   [/^\/api\/ca-nhan/, { tenDangNhap: 'admin', hoTen: 'Q', tenVaiTro: 'Quản trị viên' }],
 ];
 const nghi = () => act(() => new Promise(x => setTimeout(x, 0)));
-const mo = async (duong, quyen = ['*:r', '*:w', '*:e']) => {
+/** Mọi bảng CSDL đều đếm từ 1, nên hộ, kỳ, khoản… trùng số thứ tự là chuyện thường. Ở đây cho trùng hết. */
+const trungSo = (x, i = 0) => (Array.isArray(x) ? x.map((y, j) => trungSo(y, j)) : x && typeof x === 'object'
+  ? Object.fromEntries(Object.entries(x).map(([k, v]) => [k, k === 'id' || /Id$/.test(k) ? 3 + i : trungSo(v)])) : x);
+const mo = async (duong, quyen = ['*:r', '*:w', '*:e'], doi = x => x) => {
   const nguoiDung = { tenDangNhap: 'admin', hoTen: 'Tên', tenVaiTro: 'Vai', quyen: quyen.map(q => `perm:${q}`) };
   vi.stubGlobal('fetch', vi.fn(async (u) => {
     u = String(u);
     if (u.startsWith('/api/auth/me')) return json({ nguoiDung, tongQuan: { soCanHo: 1, soHo: 1, soNhanKhau: 1 } });
     if (u.startsWith('/api/live')) return json({ ticket: 'v' });
-    return json(DUONG.find(([m]) => m.test(u))?.[1] ?? []);
+    return json(doi(DUONG.find(([m]) => m.test(doi === trungSo ? u.replace(/\/ho\/3/, '/ho/1') : u))?.[1] ?? []));
   }));
   render(<MemoryRouter initialEntries={[duong]}><App /></MemoryRouter>);
   await screen.findByRole('heading', { level: 1 });
@@ -74,6 +77,23 @@ describe('Mọi trang, kể cả khi mở hết form và tab', () => {
         fireEvent.click(nut);
         await nghi(); await nghi();
         soat(`bấm "${ten}"`);
+      }
+    }
+  });
+
+  it.each(TRANG)('%s: mọi thứ trùng số thứ tự mà bấm qua lại vẫn không sót form cũ', async (duong) => {
+    await mo(duong.replace('/ho/1', '/ho/3'), undefined, trungSo);
+    for (let vong = 0; vong < 3; vong++) {
+      for (const o of document.querySelectorAll('select')) {
+        if (o.options[0]?.text === 'Chọn hộ' && o.options[1]) fireEvent.change(o, { target: { value: o.options[1].value } });
+      }
+      await nghi(); await nghi();
+      for (const nut of [...document.querySelectorAll('.container button')]) {
+        if (!nut.isConnected || nut.disabled || !(nut.getAttribute('role') === 'tab' || MO_THEM.test(nut.textContent))) continue;
+        fireEvent.click(nut);
+        await nghi();
+        const khung = [...document.querySelectorAll('.khung-nhap')].map(k => k.textContent);
+        expect(khung, `sau khi bấm "${nut.textContent}"`).toHaveLength(new Set(khung).size);
       }
     }
   });

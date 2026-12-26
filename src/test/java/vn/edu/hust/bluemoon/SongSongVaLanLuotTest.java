@@ -73,7 +73,8 @@ import vn.edu.hust.bluemoon.thuphi.service.NopTienService;
  * Lấy vài thao tác thật của tầng service, chạy cùng lúc trên một CSDL nhỏ, rồi trả CSDL về lúc đầu và chạy lần lượt theo mọi thứ tự.
  * Kết quả chạy cùng lúc (mọi ô của mọi bảng, và thao tác nào được, thao tác nào bị từ chối vì sao) phải trùng với một thứ tự nào đó.
  * Không cần biết thao tác nào xung đột với thao tác nào, nên cũng tìm được lỗi giữa những cặp chưa ai nghĩ tới.
- * Tham số: -Dsongsong.hat, -Dsongsong.giay, -Dsongsong.cung (số thao tác chạy cùng lúc).
+ * Tham số: -Dsongsong.hat, -Dsongsong.giay, -Dsongsong.cung (số thao tác chạy cùng lúc), -Dsongsong.lap=true (lặp đúng một hạt, để tái hiện lỗi
+ * phụ thuộc thời điểm).
  */
 @SpringBootTest
 @Import(ChamNgauNhien.class)
@@ -351,11 +352,13 @@ class SongSongVaLanLuotTest {
         long hat = Long.getLong("songsong.hat", System.nanoTime());
         long het = System.nanoTime() + Integer.getInteger("songsong.giay", 12) * 1_000_000_000L;
         int cung = Integer.getInteger("songsong.cung", 3), ca = 0, coGhi = 0;
+        boolean lap = Boolean.getBoolean("songsong.lap");
         var ngu = SecurityContextHolder.getContext();
         dungGoc();
         try (var pool = Executors.newFixedThreadPool(cung)) {
             for (; System.nanoTime() < het; ca++) {
-                r = new Random(hat + ca);
+                long hatCuaCa = lap ? hat : hat + ca;
+                r = new Random(hatCuaCa);
                 traVeGoc();
                 tam = mot("ho", "1 = 1");
                 var viec = new ArrayList<Viec>();
@@ -386,12 +389,12 @@ class SongSongVaLanLuotTest {
                     for (int i : thuTu) tl[i] = chay(viec.get(i));
                     var kq = new KetQua(chup(), List.of(tl));
                     lanLuot.put(thuTu, kq);
-                    if (giong(songSong, kq)) {
+                    if (giong(songSong, kq, thuTu, viec)) {
                         khop = true;
                         break;
                     }
                 }
-                if (!khop) org.junit.jupiter.api.Assertions.fail(moTa(hat + ca, viec, songSong, lanLuot));
+                if (!khop) org.junit.jupiter.api.Assertions.fail(moTa(hatCuaCa, viec, songSong, lanLuot));
             }
         }
         System.out.printf("SONGSONG hat=%d ca=%d haiViecTroLenDuoc=%d%n", hat, ca, coGhi);
@@ -399,18 +402,33 @@ class SongSongVaLanLuotTest {
     }
 
     /**
-     * Từ chối thì không ghi gì, nhưng các ô của biểu mẫu được kiểm lần lượt nên có thể chỉ kịp thấy một phần lý do.
-     * Vẫn phải là bị từ chối, và lý do nào nêu ra cũng phải có thật.
+     * CSDL phải trùng từng ô, việc nào được và việc nào bị từ chối cũng phải trùng. Riêng lý do từ chối có thể khác, vì biểu mẫu được kiểm
+     * trước rồi mới tới luật cần dữ liệu đang giữ: việc khác ghi xong giữa hai chặng thì mỗi chặng thấy một lúc khác nhau.
+     * Khi đó lý do vẫn phải có thật: chính việc này gặp đúng lý do ấy khi chạy sau một phần các việc đứng trước nó trong cùng thứ tự.
      */
-    private static boolean giong(KetQua cungLuc, KetQua lanLuot) {
+    private boolean giong(KetQua cungLuc, KetQua lanLuot, List<Integer> thuTu, List<Viec> viec) {
         if (!cungLuc.csdl().equals(lanLuot.csdl())) return false;
-        for (int i = 0; i < cungLuc.traLoi().size(); i++) {
+        for (int i = 0; i < viec.size(); i++) {
             String a = cungLuc.traLoi().get(i), b = lanLuot.traLoi().get(i);
             if (a.equals(b)) continue;
             if (!a.startsWith(TU_CHOI) || !b.startsWith(TU_CHOI)) return false;
-            if (!Set.of(b.substring(TU_CHOI.length()).split("; ")).containsAll(List.of(a.substring(TU_CHOI.length()).split("; ")))) return false;
+            if (!nam(a, b) && !gapLyDo(a, i, thuTu.subList(0, thuTu.indexOf(i)), viec)) return false;
         }
         return true;
+    }
+
+    /** Các ô của biểu mẫu được kiểm lần lượt nên có thể chỉ kịp thấy một phần lý do. */
+    private static boolean nam(String a, String b) {
+        return b.startsWith(TU_CHOI) && Set.of(b.substring(TU_CHOI.length()).split("; ")).containsAll(List.of(a.substring(TU_CHOI.length()).split("; ")));
+    }
+
+    private boolean gapLyDo(String lyDo, int viecNay, List<Integer> dungTruoc, List<Viec> viec) {
+        for (int chon = 0; chon < 1 << dungTruoc.size(); chon++) {
+            traVeGoc();
+            for (int k = 0; k < dungTruoc.size(); k++) if ((chon >> k & 1) == 1) chay(viec.get(dungTruoc.get(k)));
+            if (nam(lyDo, chay(viec.get(viecNay)))) return true;
+        }
+        return false;
     }
 
     private static String moTa(long hat, List<Viec> viec, KetQua ss, Map<List<Integer>, KetQua> lanLuot) {

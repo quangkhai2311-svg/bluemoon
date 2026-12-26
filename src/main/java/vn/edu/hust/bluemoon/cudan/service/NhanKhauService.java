@@ -54,7 +54,7 @@ public class NhanKhauService {
     }
 
     @YeuCauQuyen(ghi = {Ho.class, NhanKhau.class, BienDong.class})
-    @TheoLuat(LuatCuDan.ThemNguoi.class)
+    @TheoLuat(LuatNhanKhau.ThemNguoi.class)
     @Validated(NhanKhauForm.ThemMoi.class)
     @DieuTietTheo(Ho.class)
     public NhanKhau them(Long hoId, @Valid NhanKhauForm f, String nguoiGhi) {
@@ -67,7 +67,7 @@ public class NhanKhauService {
 
     /** Sửa hồ sơ nhập sai. Người đứng chủ hộ đổi tên thì tên trên hộ đổi theo, nên lấy cả hộ để sửa. */
     @YeuCauQuyen(ghi = {Ho.class, NhanKhau.class})
-    @TheoLuat(LuatCuDan.SuaNguoi.class)
+    @TheoLuat(LuatNhanKhau.SuaNguoi.class)
     @DieuTietTheo(Ho.class)
     public NhanKhau sua(Long hoId, Long nhanKhauId, @Valid NhanKhauForm f) {
         DaLay d = db.lay(canSua(Ho.class, hoId), canSua(NhanKhau.class, nhanKhauId).phienBan(f.getPhienBan()));
@@ -88,7 +88,7 @@ public class NhanKhauService {
      * thì chuyển sang hộ này. Người đang ở một hộ phải ghi chuyển đi trước.
      */
     @YeuCauQuyen(ghi = {Ho.class, NhanKhau.class, BienDong.class})
-    @TheoLuat(LuatCuDan.ChuyenDen.class)
+    @TheoLuat(LuatNhanKhau.ChuyenDen.class)
     @Validated(NhanKhauForm.ChuyenDen.class)
     @DieuTietTheo(Ho.class)
     public NhanKhau chuyenDen(Long hoId, @Valid NhanKhauForm f, String nguoiGhi) {
@@ -108,7 +108,7 @@ public class NhanKhauService {
     }
 
     @YeuCauQuyen(ghi = {Ho.class, NhanKhau.class, BienDong.class, TamTruTamVang.class})
-    @TheoLuat(LuatCuDan.ChuyenDi.class)
+    @TheoLuat(LuatNhanKhau.ChuyenDi.class)
     @DieuTietTheo(Ho.class)
     public NhanKhau chuyenDi(Long hoId, Long nhanKhauId, @Valid ChuyenDiForm f, String nguoiGhi) {
         // Người thường đi thì chỉ dựa vào hộ; chủ hộ đi thì hộ cũng bị sửa, phải nói ngay từ đầu.

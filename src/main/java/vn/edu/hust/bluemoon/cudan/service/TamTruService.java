@@ -49,7 +49,7 @@ public class TamTruService {
     }
 
     @YeuCauQuyen(doc = Ho.class, ghi = {NhanKhau.class, TamTruTamVang.class})
-    @TheoLuat(LuatCuDan.GhiTamTru.class)
+    @TheoLuat(LuatTamTru.GhiTamTru.class)
     public TamTruTamVang ghi(Long hoId, @Valid TamTruForm f, String nguoiGhi) {
         NhanKhau nhanKhau = db.lay(canDua(Ho.class, hoId), canSua(NhanKhau.class, f.getNhanKhauId())).mot(NhanKhau.class, f.getNhanKhauId());
         return db.them(new TamTruTamVang(nhanKhau, f.getLoai(), NgayThang.doc(f.getTuNgay()), NgayThang.doc(f.getDenNgay()),
@@ -58,7 +58,7 @@ public class TamTruService {
 
     /** Người tạm vắng về sớm, người tạm trú đi sớm, hoặc đợt ghi nhầm. */
     @YeuCauQuyen(doc = Ho.class, ghi = {NhanKhau.class, TamTruTamVang.class})
-    @TheoLuat(LuatCuDan.KetThucTamTru.class)
+    @TheoLuat(LuatTamTru.KetThucTamTru.class)
     public TamTruTamVang ketThuc(Long hoId, Long id, @Valid KetThucTamTruForm f) {
         TamTruTamVang dot = db.lay(canDua(Ho.class, hoId), canSua(TamTruTamVang.class, id)).mot(TamTruTamVang.class, id);
         LocalDate ngay = NgayThang.doc(f.ngayDung());

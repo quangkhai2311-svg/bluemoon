@@ -110,9 +110,12 @@ Lệnh hàng loạt:
 - `void ghi(NhanKhau nhanKhau, LoaiBienDong loai, LocalDate ngay, String diaDiem, String nguoiGhi)`: thêm một dòng lịch sử vào hộ mà người đó đang thuộc về, nên đổi hộ trước rồi mới ghi dòng đến. `diaDiem` là nơi đi hoặc nơi đến, tối đa 255 ký tự. Phải đang giữ cả người và hộ.
 - `void tachSang(NhanKhau nhanKhau, Ho moi, String quanHe, LocalDate ngay, String nguoiGhi)`, `void nhapVao(NhanKhau nhanKhau, Ho moi, String quanHe, LocalDate ngay, String nguoiGhi)`: đổi hộ cho một người và ghi cả hai dòng lịch sử. Phải đang giữ người và hai hộ.
 
-### `cudan.service.LuatCuDan`
-Mỗi thao tác một record luật, gắn bằng `@TheoLuat`. Thao tác mới thì thêm một record vào đây. Thao tác trên một hộ thì cài `TrenHo` (cần `DaLay d`, `Long hoId`): có sẵn luật "hộ đang hoạt động", `ho()` và `nguoi()`. Thao tác ghi hồ sơ một người thì cài `GhiMotNguoi`, thao tác nhận danh sách `QuanHeForm` thì cài `KhaiQuanHe`: có sẵn luật một hộ một chủ hộ và không khai trùng người.
+### `cudan.service.LuatChungCuDan`
+Mỗi thao tác một record luật, gắn bằng `@TheoLuat`, viết trong file luật của service: `LuatBienDongHo`, `LuatNhapHo`, `LuatNhanKhau`, `LuatTamTru`. Phần dùng chung nằm ở `LuatChungCuDan`. Thao tác trên một hộ thì cài `TrenHo` (cần `DaLay d`, `Long hoId`): có sẵn luật "hộ đang hoạt động", `ho()` và `nguoi()`. Thao tác nhận danh sách `QuanHeForm` thì cài `KhaiQuanHe`: có sẵn luật một hộ một chủ hộ và không khai trùng người.
 - `static String truocBienDongGanNhat(DbGateway db, String ngayNhap, Stream<NhanKhau> nguoi)`: câu báo nếu ngày này trước biến động gần nhất của ai đó. Mọi thao tác ghi `BienDong` đều cần luật này.
+
+### `cudan.service.LuatNhanKhau`
+Thao tác ghi hồ sơ một người thì cài `GhiMotNguoi`: có sẵn luật của `TrenHo` và luật một hộ một chủ hộ.
 - `static String cccdDaCo(DbGateway db, String soCccd, Long boQuaNhanKhauId)`: câu báo nếu người khác đã mang số này.
 
 ### `cudan.service.DieuKienNgungHoatDong`

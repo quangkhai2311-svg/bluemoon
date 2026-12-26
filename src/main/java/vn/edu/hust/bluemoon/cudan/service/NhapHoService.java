@@ -40,7 +40,7 @@ public class NhapHoService {
 
     /** Trả về hộ B. */
     @YeuCauQuyen(ghi = {Ho.class, NhanKhau.class, BienDong.class, TamTruTamVang.class})
-    @TheoLuat(LuatCuDan.NhapHo.class)
+    @TheoLuat(LuatNhapHo.NhapHo.class)
     public Ho nhap(Long hoId, @Valid NhapHoForm f, String nguoiGhi) {
         DaLay d = db.lay(canSua(Ho.class, hoId).phienBan(f.getPhienBan()), canSua(Ho.class, f.getHoDichId()),
                 canSua(NhanKhau.class, NhanKhauCuaHo.dangO(hoId)));

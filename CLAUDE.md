@@ -10,7 +10,7 @@ controller (`api/`) → service → `DbGateway db` → repository → CSDL. Mỗ
 ```java
 // lớp service có @Service và @Transactional; mọi thứ tiêm qua constructor
 @YeuCauQuyen(ghi = {Ho.class, NhanKhau.class})
-@TheoLuat(LuatCuDan.ChuyenNguoi.class)
+@TheoLuat(LuatNhanKhau.ChuyenNguoi.class)
 public Ho chuyenNguoi(Long hoCu, Long hoMoi, @Valid ChuyenForm f) {              // form đã đúng khi vào tới đây
     DaLay d = db.lay(canDua(Ho.class, hoCu, hoMoi), canSua(NhanKhau.class, f.getNhanKhauId())); // giữ mọi dòng, rồi tự xét luật
     Ho ho = d.mot(Ho.class, hoMoi);                                               // không có thì tự báo 404
@@ -18,7 +18,7 @@ public Ho chuyenNguoi(Long hoCu, Long hoMoi, @Valid ChuyenForm f) {             
     return ho;
 }
 
-// trong LuatCuDan
+// trong LuatNhanKhau
 record ChuyenNguoi(DaLay d, Long hoCu, Long hoMoi, ChuyenForm f) {
     @Luat(chan = true)                                                            // String: null là đúng, có chữ là câu báo
     String hoMoiDangHoatDong() { return d.mot(Ho.class, hoMoi).lyDoDaNgungHoatDong(); }
@@ -98,7 +98,7 @@ Ngoài ra dùng annotation của Jakarta (`@NotBlank`, `@NotNull`, `@Pattern`). 
 - `boolean chan()`: sai thì dừng, không xét các luật sau.
 - `boolean khongTimThay()`: sai thì báo 404.
 
-Luật dùng chung cho nhiều thao tác thì viết thành hàm `default` có `@Luat` trong interface mà các record cùng cài đặt, ví dụ `TrenHo` trong `LuatCuDan`.
+Luật dùng chung cho nhiều thao tác thì viết thành hàm `default` có `@Luat` trong interface mà các record cùng cài đặt, ví dụ `TrenHo` trong `LuatChungCuDan`.
 
 ## Tiện ích
 ### `chung.Chuoi`

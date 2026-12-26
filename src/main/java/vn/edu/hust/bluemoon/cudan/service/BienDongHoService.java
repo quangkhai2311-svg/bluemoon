@@ -49,7 +49,7 @@ public class BienDongHoService {
     }
 
     @YeuCauQuyen(ghi = {Ho.class, NhanKhau.class})
-    @TheoLuat(LuatCuDan.DoiChuHo.class)
+    @TheoLuat(LuatBienDongHo.DoiChuHo.class)
     @DieuTietTheo(Ho.class)
     public Ho doiChuHo(Long hoId, @Valid DoiChuHoForm f) {
         DaLay d = db.lay(canSua(Ho.class, hoId).phienBan(f.getPhienBan()), canSua(NhanKhau.class, NhanKhauCuaHo.dangO(hoId)));
@@ -68,7 +68,7 @@ public class BienDongHoService {
 
     /** Hộ mới ở căn hộ khác vì phí tính theo căn. */
     @YeuCauQuyen(ghi = {Ho.class, NhanKhau.class, BienDong.class, TamTruTamVang.class})
-    @TheoLuat(LuatCuDan.TachHo.class)
+    @TheoLuat(LuatBienDongHo.TachHo.class)
     @DieuTietTheo(Ho.class)
     public Ho tachHo(Long hoId, @Valid TachHoForm f, String nguoiGhi) {
         DaLay d = db.lay(canDua(CanHo.class, f.getCanHoId()), canSua(Ho.class, hoId).phienBan(f.getPhienBan()),
@@ -93,7 +93,7 @@ public class BienDongHoService {
 
     /** Giữ lại hộ và lịch sử để tra cứu, trả căn hộ cho hộ sau. Còn nợ thì chưa cho đóng. */
     @YeuCauQuyen(ghi = {Ho.class, NhanKhau.class, BienDong.class, TamTruTamVang.class})
-    @TheoLuat(LuatCuDan.NgungHoatDongHo.class)
+    @TheoLuat(LuatBienDongHo.NgungHoatDongHo.class)
     @DieuTietTheo(Ho.class)
     public Ho ngungHoatDongHo(Long hoId, @Valid NgungHoatDongHoForm f, String nguoiGhi) {
         DaLay d = db.lay(canSua(Ho.class, hoId).phienBan(f.getPhienBan()), canSua(NhanKhau.class, NhanKhauCuaHo.dangO(hoId)));

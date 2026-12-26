@@ -38,11 +38,11 @@ const lichSu = [1, 2, 3].map(i => ({ id: i, maGiaoDich: `GD${i}`, maHo: `H${i}`,
 const PHIEU = {
   'thông báo phí': {
     mo: () => { const cho = giu(/thong-bao-phi/, u => (u.startsWith('/api/cong-no') ? congNo : [])); render(<MemoryRouter><CongNoPage liveTick={0} khoanThuTick={0} /></MemoryRouter>); return cho; },
-    nut: () => screen.findAllByRole('button', { name: 'Thông báo phí' }), tra: thongBao, dangHien: () => chu().match(/— Hộ (H\d)/)?.[1],
+    nut: () => screen.findAllByRole('button', { name: 'Thông báo phí' }), tra: thongBao, dangHien: () => chu().match(/Phiếu thông báo phí kỳ 12\/2026.*?Hộ(H\d)/)?.[1],
   },
   'giấy xác nhận thu tiền': {
     mo: () => { const cho = giu(/xac-nhan/, u => (u.startsWith('/api/nop-tien?') ? lichSu : [])); render(<MemoryRouter><NopTienPage coQuyenGhi coQuyenIn coQuyenDongGop liveTick={0} hoTick={0} dotTick={0} /></MemoryRouter>); return cho; },
-    nut: () => screen.findAllByRole('button', { name: 'Phiếu thu' }), tra: phieuThu, dangHien: () => chu().match(/thu tiền — GD(\d)/)?.[1].replace(/^/, 'H'),
+    nut: async () => { fireEvent.click(await screen.findByRole('tab', { name: 'Lịch sử nộp' })); return screen.findAllByRole('button', { name: 'Phiếu thu' }); }, tra: phieuThu, dangHien: () => chu().match(/thu tiền GD(\d)/)?.[1].replace(/^/, 'H'),
   },
 };
 
@@ -84,6 +84,30 @@ describe('Trả lời về không đúng thứ tự bấm', () => {
       }
     });
   }
+
+  it('bấm Thông báo phí ngay khoảnh khắc bảng vừa hiện: phiếu vẫn mở', async () => {
+    for (let lan = 0; lan < 20; lan++) {
+      vi.stubGlobal('fetch', vi.fn(async u => json(/thong-bao-phi/.test(u) ? thongBao(String(u)) : String(u).startsWith('/api/cong-no') ? congNo : [])));
+      let daBam = false;
+      const canh = new MutationObserver(() => {
+        const nut = [...document.querySelectorAll('button')].find(b => b.textContent === 'Thông báo phí');
+        if (nut && !daBam) { daBam = true; nut.click(); }
+      });
+      canh.observe(document.body, { childList: true, subtree: true });
+      globalThis.IS_REACT_ACT_ENVIRONMENT = false; // act chạy hết hiệu ứng ngay, che mất khoảng hở như trên trình duyệt thật
+      const { createRoot } = await import('react-dom/client');
+      const goc = document.body.appendChild(document.createElement('div'));
+      const cay = createRoot(goc);
+      try {
+        cay.render(<MemoryRouter><CongNoPage liveTick={0} khoanThuTick={0} /></MemoryRouter>);
+        for (let i = 0; i < 40 && !chu().includes('Phiếu thông báo phí'); i++) await new Promise(x => setTimeout(x, 5));
+        expect(daBam).toBe(true);
+        expect(chu(), `lần ${lan}`).toContain('Phiếu thông báo phí');
+      } finally {
+        canh.disconnect(); cay.unmount(); goc.remove(); globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+      }
+    }
+  });
 
   it('đổi từ hộ này sang hộ khác: không hiện dữ liệu hộ cũ dưới địa chỉ hộ mới', async () => {
     const ho = (i) => ({ ho: { id: i, maHo: `HO-${i}`, maCanHo: 'A' }, dangO: [], lichSu: [] });

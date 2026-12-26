@@ -8,6 +8,7 @@ import KhoanThuPage from '../pages/KhoanThuPage.jsx';
 import NopTienPage from '../pages/NopTienPage.jsx';
 import TaiKhoanPage from '../pages/TaiKhoanPage.jsx';
 import ThongKePage from '../pages/ThongKePage.jsx';
+import VaiTroPage from '../pages/VaiTroPage.jsx';
 
 vi.mock('../api.js', () => ({
   apiFetch: vi.fn(),
@@ -34,7 +35,7 @@ describe('UI Regression Suite (CongNo, TaiKhoan, KhoanThu, NopTien, ThongKe)', (
     render(<CongNoPage liveTick={0} khoanThuTick={0} />);
 
     await waitFor(() => {
-      expect(screen.getByText(/2 hộ chưa lập được/i)).toBeInTheDocument();
+      expect(screen.getByText('Chưa lập được').parentElement).toHaveTextContent('2 hộ');
       expect(screen.getByText(/hộ chưa lập được khoản thu/i)).toBeInTheDocument();
     });
     expect(screen.queryByText(/Không có hộ nào còn thiếu trong kỳ/i)).not.toBeInTheDocument();
@@ -65,13 +66,16 @@ describe('UI Regression Suite (CongNo, TaiKhoan, KhoanThu, NopTien, ThongKe)', (
     ['CongNoPage', () => import('../pages/CongNoPage.jsx')],
     ['ThongKePage', () => import('../pages/ThongKePage.jsx')],
   ])('%s: chỉ người có quyền xuất mới thấy nút Xuất Excel', async (_ten, nap) => {
-    apiFetch.mockImplementation(async (url) => (url.startsWith('/api/khoan-thu') ? [] : null));
+    apiFetch.mockImplementation(async (url) => (/khoan-thu|tinh-hinh/.test(url) ? [] : {
+      thang: 12, nam: 2026, ds: [], tongConThieu: 0, soHo: 0, coKy: true, soChuaLapDuoc: 0, coTrangSau: false,
+      tu: '2026-12-01', den: '2026-12-26', tongCong: 0, soGiaoDich: 0, batBuoc: [], tuNguyen: [],
+    }));
     const { default: Trang } = await nap();
     const { unmount } = render(<Trang liveTick={0} khoanThuTick={0} coQuyenXuat={true} />);
     expect(await screen.findByRole('button', { name: /Xuất Excel/i })).toBeInTheDocument();
     unmount();
     render(<Trang liveTick={0} khoanThuTick={0} coQuyenXuat={false} />);
-    await waitFor(() => expect(apiFetch).toHaveBeenCalled());
+    await screen.findByRole('heading', { name: /^(Kỳ 12\/2026|Thực thu từ)/ });
     expect(screen.queryByRole('button', { name: /Xuất Excel/i })).not.toBeInTheDocument();
   });
 
@@ -87,7 +91,8 @@ describe('UI Regression Suite (CongNo, TaiKhoan, KhoanThu, NopTien, ThongKe)', (
     await waitFor(() => {
       expect(screen.getByText(/Không tải được danh sách vai trò/i)).toBeInTheDocument();
     });
-    expect(screen.getByRole('button', { name: /Đăng ký tài khoản/i })).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Thêm tài khoản' }));
+    expect(screen.getByRole('button', { name: 'Lưu tài khoản' })).toBeDisabled();
   });
 
   it('NopTienPage: gọi ?chiPhaiThu=true khi chọn hộ và reset form đóng góp khi đổi đợt', async () => {
@@ -109,7 +114,7 @@ describe('UI Regression Suite (CongNo, TaiKhoan, KhoanThu, NopTien, ThongKe)', (
     render(<NopTienPage coQuyenDongGop={true} coQuyenGhi={true} liveTick={0} hoTick={0} dotTick={0} />);
 
     await waitFor(() => {
-      expect(screen.getByText(/Quỹ A — Đợt 1/)).toBeInTheDocument();
+      expect(screen.getByText(/Quỹ A, Đợt 1/)).toBeInTheDocument();
     });
 
     // Chọn hộ ở phần nộp tiền -> phải gọi ?chiPhaiThu=true
@@ -120,11 +125,13 @@ describe('UI Regression Suite (CongNo, TaiKhoan, KhoanThu, NopTien, ThongKe)', (
     });
 
     // Nhập số tiền đóng góp, rồi đổi đợt -> số tiền phải được reset sạch
+    fireEvent.click(await screen.findByRole('tab', { name: 'Đóng góp tự nguyện' }));
     const soTienInput = screen.getByPlaceholderText('VD: 200.000');
     fireEvent.change(soTienInput, { target: { value: '500.000' } });
     expect(soTienInput.value).toBe('500.000');
 
-    const dotSelect = selects[1];
+    const dotSelect = screen.getAllByRole('combobox')[0];
+    expect(dotSelect).toHaveTextContent('Quỹ B');
     fireEvent.change(dotSelect, { target: { value: '2' } });
     expect(soTienInput.value).toBe('');
   });
@@ -198,6 +205,7 @@ describe('UI Regression Suite (CongNo, TaiKhoan, KhoanThu, NopTien, ThongKe)', (
 
     render(<NopTienPage coQuyenDongGop={true} coQuyenGhi={true} liveTick={0} hoTick={0} dotTick={0} />);
     await waitFor(() => expect(screen.getByText('H01')).toBeInTheDocument());
+    fireEvent.click(await screen.findByRole('tab', { name: 'Lịch sử nộp' }));
     expect(screen.getAllByRole('button', { name: /^Điều chỉnh$/i })).toHaveLength(1);
     expect(screen.getAllByRole('button', { name: /^Hủy$/i })).toHaveLength(1);
     expect(screen.getByText('Đã hủy')).toBeInTheDocument();
@@ -216,6 +224,7 @@ describe('UI Regression Suite (CongNo, TaiKhoan, KhoanThu, NopTien, ThongKe)', (
 
     render(<NopTienPage coQuyenGhi={true} liveTick={0} hoTick={0} dotTick={0} />);
     await waitFor(() => expect(screen.getByText('H01')).toBeInTheDocument());
+    fireEvent.click(await screen.findByRole('tab', { name: 'Lịch sử nộp' }));
     for (const ten of [/^Điều chỉnh$/i, /^Hủy$/i]) {
       expect(screen.getAllByRole('button', { name: ten }).map((b) => b.disabled)).toEqual([false, true, true, true]);
     }
@@ -239,11 +248,11 @@ describe('UI Regression Suite (CongNo, TaiKhoan, KhoanThu, NopTien, ThongKe)', (
     await screen.findByRole('option', { name: /H01/ });
     fireEvent.change(screen.getByRole('combobox'), { target: { value: '10' } });
     fireEvent.click(await screen.findByRole('button', { name: 'Ghi nộp' }));
-    expect(screen.getByText('Lưu giao dịch nộp tiền')).toBeInTheDocument();
+    expect(screen.getByText('Lưu lần nộp')).toBeInTheDocument();
     chot = true;
     rerender(page(1));
     await screen.findByText('Đã chốt sổ');
-    expect(screen.queryByText('Lưu giao dịch nộp tiền')).not.toBeInTheDocument();
+    expect(screen.queryByText('Lưu lần nộp')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Ghi nộp' })).not.toBeInTheDocument();
   });
 
@@ -264,8 +273,8 @@ describe('UI Regression Suite (CongNo, TaiKhoan, KhoanThu, NopTien, ThongKe)', (
     });
     const page = tick => <KhoanThuPage coQuyenDongGop={true} liveTick={tick} />;
     const { rerender } = render(page(0));
-    fireEvent.click(await screen.findByText('Xem kỳ / đợt'));
-    fireEvent.click(await screen.findByText('Danh sách đóng góp'));
+    fireEvent.click(await screen.findByText(/^Xem (kỳ thu|đợt)$/));
+    fireEvent.click(await screen.findByText('Xem phiếu'));
     expect(await screen.findByTitle('Chỉ người lập phiếu')).toBeDisabled();
     choPhep = true;
     rerender(page(1));
@@ -283,6 +292,7 @@ describe('UI Regression Suite (CongNo, TaiKhoan, KhoanThu, NopTien, ThongKe)', (
       apiFetch.mockImplementation(async url => (url.startsWith('/api/nop-tien') ? ds : []));
       const page = tick => <NopTienPage coQuyenGhi={true} liveTick={tick} hoTick={0} dotTick={0} />;
       const { rerender } = render(page(0));
+      fireEvent.click(await screen.findByRole('tab', { name: 'Lịch sử nộp' }));
       fireEvent.click(await screen.findByRole('button', { name: 'Hủy' }));
       expect(screen.getByRole('heading', { name: /Hủy phiếu thu/ })).toBeInTheDocument();
       ds = dsSau;
@@ -302,20 +312,20 @@ describe('UI Regression Suite (CongNo, TaiKhoan, KhoanThu, NopTien, ThongKe)', (
     });
   });
 
-  it('TaiKhoanPage gửi phiên bản vai trò lúc mở form, không lấy bản mới tải sau đó', async () => {
+  it('VaiTroPage gửi phiên bản vai trò lúc bắt đầu sửa, không lấy bản mới tải sau đó', async () => {
     let phienBan = 4;
     apiFetch.mockImplementation(async url => (url === '/api/vai-tro'
       ? [{ id: 7, maVaiTro: 'KIEM_TOAN', tenVaiTro: 'Kiểm toán', quyenChuoi: 'ho:r', phienBan }] : []));
-    const page = tick => <TaiKhoanPage currentUser="admin" coQuyenVaiTro={true} liveTick={tick} />;
+    const page = tick => <VaiTroPage coQuyenSua liveTick={tick} />;
     const { rerender } = render(page(0));
-    fireEvent.click(await screen.findByRole('button', { name: 'Sửa quyền' }));
+    fireEvent.change(await screen.findByLabelText('Tên vai trò *'), { target: { value: 'Kiểm toán mới' } });
     phienBan = 5;
     rerender(page(1));
     await waitFor(() => expect(apiFetch.mock.calls.filter(([url]) => url === '/api/vai-tro')).toHaveLength(2));
     fireEvent.click(screen.getByRole('button', { name: 'Lưu vai trò' }));
     await waitFor(() => expect(apiFetch.mock.calls.some(([url]) => url === '/api/vai-tro/7')).toBe(true));
     const [, goi] = apiFetch.mock.calls.find(([url]) => url === '/api/vai-tro/7');
-    expect(JSON.parse(goi.body)).toEqual({ tenVaiTro: 'Kiểm toán', quyenChuoi: 'ho:r', phienBan: 4 });
+    expect(JSON.parse(goi.body)).toEqual({ tenVaiTro: 'Kiểm toán mới', quyenChuoi: 'ho:r', phienBan: 4 });
   });
 
   describe('HoDetailPage: biến động cấp hộ', () => {
@@ -422,7 +432,7 @@ describe('UI Regression Suite (CongNo, TaiKhoan, KhoanThu, NopTien, ThongKe)', (
 
     it('hộ đã đóng chỉ còn xem', async () => {
       moTrang({ chuHoId: null, ngayDong: '2026-12-20' }, []);
-      expect(await screen.findByText('Đã đóng từ 2026-12-20')).toBeInTheDocument();
+      expect(await screen.findByText('20/12/2026')).toBeInTheDocument();
       for (const ten of ['Chọn chủ hộ', 'Tách hộ', 'Nhập hộ', 'Đóng hộ', 'Lưu nhân khẩu']) {
         expect(screen.queryByRole('button', { name: ten })).not.toBeInTheDocument();
       }
@@ -451,7 +461,7 @@ describe('UI Regression Suite (CongNo, TaiKhoan, KhoanThu, NopTien, ThongKe)', (
   it('KhoanThuPage: xem lịch sử giá, xem trước kỳ và điều chỉnh số phải thu của một hộ', async () => {
     apiFetch.mockImplementation(apiKhoanThu);
     render(<KhoanThuPage coQuyenSua coQuyenPhaiThu liveTick={0} />);
-    fireEvent.click(await screen.findByRole('button', { name: 'Xem kỳ / đợt' }));
+    fireEvent.click(await screen.findByRole('button', { name: /^Xem (kỳ thu|đợt)$/ }));
     expect((await screen.findAllByText('Tháng 11/2026')).length).toBe(2);
     expect(screen.getByText('Ban đầu')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Xem trước' }));
@@ -469,10 +479,10 @@ describe('UI Regression Suite (CongNo, TaiKhoan, KhoanThu, NopTien, ThongKe)', (
   it('KhoanThuPage: thiếu quyền ghi khoản phải thu thì không có nút hủy kỳ, điều chỉnh', async () => {
     apiFetch.mockImplementation(apiKhoanThu);
     render(<KhoanThuPage liveTick={0} />);
-    fireEvent.click(await screen.findByRole('button', { name: 'Xem kỳ / đợt' }));
+    fireEvent.click(await screen.findByRole('button', { name: /^Xem (kỳ thu|đợt)$/ }));
     fireEvent.click(await screen.findByRole('button', { name: /Bảng phải thu/i }));
     expect(await screen.findByText(/Miễn giảm/)).toBeInTheDocument();
-    for (const ten of ['Hủy kỳ', 'Điều chỉnh', 'Đổi đơn giá', 'Ngừng áp dụng']) {
+    for (const ten of ['Hủy kỳ', 'Điều chỉnh', 'Lưu đơn giá', 'Ngừng áp dụng']) {
       expect(screen.queryByRole('button', { name: ten })).not.toBeInTheDocument();
     }
   });

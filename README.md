@@ -8,6 +8,21 @@ Phiên bản hiện tại: **Sprint 3 (14/12 – 25/12/2026)**:
 - Sprint 3: tra cứu và xuất danh sách cư dân; ghi đóng góp tự nguyện; giấy xác nhận giao dịch; lọc hộ còn thiếu theo kỳ;
   thống kê thực thu theo khoản và khoảng thời gian (xuất Excel); đổi mật khẩu, sửa thông tin cá nhân.
 
+## Test tiêu biểu
+
+Danh sách đầy đủ, kèm bảng lỗi đã sửa và test giữ từng lỗi: [docs/kiem-thu/Test_tieu_bieu.md](docs/kiem-thu/Test_tieu_bieu.md).
+
+| Nhóm | Kết quả | Test |
+|---|---|---|
+| **Hiệu năng (NFR-002)** | 100/100 lần dưới 2 giây; chậm nhất 53 ms với 500 hộ, 12.000 lần nộp | `HieuNangTest`, `HieuNangThucTeTest` |
+| Nhiều người dùng cùng lúc | Không ghi trùng, không thu quá số còn thiếu | `SongSongVaLanLuotTest`, `TronThaoTacTest`, `GiaoDichNopTienTest` |
+| Thao tác ngẫu nhiên | Khớp từng đồng với cuốn sổ viết riêng | `MoHinhThuPhiTest`, `MoHinhCuDanTest`, `GoiApiNgauNhienTest` |
+| Tiêu chí chấp nhận | 60/60 | [Ma_tran_AC_Test.md](docs/kiem-thu/Ma_tran_AC_Test.md) |
+
+```bash
+mvn test "-Dtest=HieuNangTest,HieuNangThucTeTest"
+```
+
 ## Công nghệ
 
 - Máy chủ: Java 21, Spring Boot 4 (REST API, Security với JWT, Data JPA), Flyway; cache Caffeine, thêm Redis khi chạy nhiều máy
@@ -97,7 +112,7 @@ Kết quả của từng tiêu chí chấp nhận: [docs/kiem-thu/Ma_tran_AC_Tes
 
 Người lập khoản thu, kỳ thu và người ghi nhận tiền là hai vai trò khác nhau để kiểm soát chéo.
 Bảng này được `GoiApiNgauNhienTest` đọc và so với API đang chạy. Tệp hộ còn thiếu có số điện thoại nên mặc định chỉ Quản trị viên xuất; giao cho vai trò khác bằng quyền `khoan_phai_thu:e`.
-Xuất danh sách cư dân ra file chỉ dành cho người có nhiệm vụ (NFR-003). Mọi vai trò đều tự đổi được mật khẩu, họ tên, số điện thoại ở trang **Thông tin cá nhân**.
+Xuất danh sách cư dân ra file chỉ dành cho người có nhiệm vụ (NFR-003). Mọi vai trò đều tự đổi được mật khẩu, họ tên, số điện thoại ở trang **Cá nhân** (bấm tên mình ở cuối menu).
 
 ## User Story và test tương ứng
 

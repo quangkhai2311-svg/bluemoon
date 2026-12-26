@@ -179,6 +179,65 @@ class HoiQuyThuPhiTest {
     }
 
     @Test
+    void BUG011_giayXacNhanTachRoChuHoVaNguoiNop() throws Exception {
+        taoHo(1);
+        long ky = gui(taoPhi("7000"), ThuPhiTest.thang(12, 2026), 201).get("kyThu").get("id").asLong();
+        var f = new NopTienForm();
+        f.setKhoanPhaiThuId(gui("/ky-thu/" + ky, null, 200).get("dsPhaiThu").get(0).get("id").asLong());
+        f.setMaPhien("phien-bug011");
+        f.setSoTien("1000");
+        f.setNguoiNop("Người nộp hộ");
+        var xn = gui("/xac-nhan/nop-tien/" + gui("/nop-tien", f, 201).get("lanNop").get("id").asLong(), null, 200);
+        assertThat(xn.get("chuHo").asText()).isEqualTo("Chủ hộ 1");
+        assertThat(xn.get("nguoiNop").asText()).isEqualTo("Người nộp hộ");
+    }
+
+    /** Bốn người cùng lưu một mã: đúng một người được, những người còn lại nhận lời báo trùng ở ô mã chứ không phải lỗi 500. */
+    @Test
+    void BUG012_cungTaoMotMaThiChiMotNguoiDuocVaKhongAiGapLoi500() throws Exception {
+        for (int lan = 0; lan < 10; lan++) {
+            var canHo = Map.of("maCanHo", "TR" + lan, "tang", 1, "dienTich", 50);
+            var khoanThu = ThuPhiTest.khoanThu("TR" + lan, LoaiKhoanThu.BAT_BUOC, CachTinh.THEO_DIEN_TICH, "7000");
+            for (var viec : Map.of("/can-ho", canHo, "/khoan-thu", (Object) khoanThu).entrySet()) {
+                byte[] than = json.writeValueAsBytes(viec.getValue());
+                var ma = GiaoDichNopTienTest.chayCungLuc(4, () -> mvc.perform(post("/api" + viec.getKey()).header("Authorization", bearer)
+                        .contentType(MediaType.APPLICATION_JSON).content(than)).andReturn().getResponse().getStatus());
+                assertThat(ma).as(viec.getKey() + " lần " + lan).containsOnlyOnce(201).allMatch(m -> m == 201 || m == 400 || m == 409);
+            }
+            assertThat(jdbc.queryForObject("select count(*) from can_ho where ma_can_ho = ?", Integer.class, "TR" + lan)).isEqualTo(1);
+            assertThat(jdbc.queryForObject("select count(*) from khoan_thu where ma_khoan_thu = ?", Integer.class, "TR" + lan)).isEqualTo(1);
+        }
+    }
+
+    /** Trang công nợ đọc danh sách rồi mới đọc phần quá hạn. Cho người khác nộp tiền đúng vào giữa hai lần đọc: các con số vẫn phải khớp nhau. */
+    @Test
+    void BUG017_congNoVaTongTienKhopNhauDuCoNguoiNopChenGiua() throws Exception {
+        taoHo(3);
+        long ky = gui(taoPhi("7000"), ThuPhiTest.thang(12, 2026), 201).get("kyThu").get("id").asLong();
+        jdbc.update("update ky_thu set han_nop = ?", LocalDate.now().minusDays(1));
+        var f = new NopTienForm();
+        f.setKhoanPhaiThuId(gui("/ky-thu/" + ky, null, 200).get("dsPhaiThu").get(0).get("id").asLong());
+        f.setMaPhien("phien-bug017");
+        f.setSoTien("1000");
+        var daChen = new AtomicInteger();
+        PhienHeThong.chay("khoan_phai_thu:r", () -> MoCong.doc(dbGateway, KhoanPhaiThu.class, () -> doAnswer(goi -> {
+            Object ds = mockingDetails(goi.getMock()).getMockCreationSettings().getDefaultAnswer().answer(goi);
+            if (daChen.getAndIncrement() == 0) {
+                GiaoDichNopTienTest.chayCungLuc(1, () -> gui("/nop-tien", f, 201));
+            }
+            return ds;
+        }).when(phaiThu).conThieuDto(anyInt(), anyInt(), any(), any(), any())));
+
+        var cn = gui("/cong-no?thang=12&nam=2026&size=200", null, 200);
+        long tong = 0;
+        for (JsonNode d : cn.get("ds")) tong += d.get("soConThieu").asLong();
+        assertThat(daChen.get()).isEqualTo(1);
+        assertThat(jdbc.queryForObject("select sum(so_da_thu) from khoan_phai_thu", Long.class)).isEqualTo(1000);
+        assertThat(cn.get("tongConThieu").asLong()).isEqualTo(tong);
+        assertThat(cn.get("tongQuaHan").asLong()).isEqualTo(tong);
+    }
+
+    @Test
     void thongBaoPhiDocDuocTongVuotTranTungKhoan() throws Exception {
         taoHo(1);
         jdbc.update("update can_ho set dien_tich=999999 where id=1");

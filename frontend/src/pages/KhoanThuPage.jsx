@@ -1,9 +1,10 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { apiFetch, formatTien } from '../api.js';
-import { useTrangBaoCao } from '../PhanTrang.jsx';
+import { useTrangBaoCao, ChiaTrang } from '../PhanTrang.jsx';
 import { useMotLan } from '../motLan.js';
 import { useThaoTac } from '../thaoTac.js';
 import { usePhieuXacNhan } from '../PhieuXacNhan.jsx';
+import { DauTrang, HienRa, Tabs } from '../giaoDien.jsx';
 import BangPhaiThu from './BangPhaiThu.jsx';
 import DonGiaKhoanThu from './DonGiaKhoanThu.jsx';
 import DotDongGop from './DotDongGop.jsx';
@@ -39,6 +40,7 @@ export default function KhoanThuPage({
   const [dangMoDot, motLanMoDot] = useMotLan();
   const [kyIdDangChon, setKyIdDangChon] = useState(null);
   const [dieuChinh, setDieuChinh] = useState(null);
+  const [moTao, setMoTao] = useState(false);
   const listAbortRef = useRef(null);
   const thaoTac = useThaoTac();
   const { msg, setMsg, err, setErr, dangChon } = thaoTac;
@@ -101,41 +103,41 @@ export default function KhoanThuPage({
 
   return (
     <div>
-      <div className="page-header">
-        <h1>Khoản thu &amp; Kỳ thu (US-008, US-009)</h1>
-      </div>
+      <DauTrang ten="Khoản thu">
+        {coQuyenSua && <button type="button" aria-expanded={moTao} onClick={() => setMoTao(!moTao)}>Thêm khoản thu</button>}
+      </DauTrang>
 
       {msg && <div className="alert success">{msg}</div>}
       {err && <div className="alert error">{err}</div>}
       {xacNhan.khung}
 
-      {coQuyenSua && <TaoKhoanThu thaoTac={thaoTac} onDaTao={loadList} onChon={loadDetail} />}
+      {coQuyenSua && moTao && <TaoKhoanThu onDong={() => setMoTao(false)} thaoTac={thaoTac} onDaTao={loadList} onChon={loadDetail} />}
 
       <div className="card">
-        <h2>Danh mục khoản thu ({list.length})</h2>
-        <table>
+        <ChiaTrang ds={list}>{(dong) => (
+<table>
           <thead>
             <tr>
               <th>Mã</th>
               <th>Tên khoản thu</th>
               <th>Loại</th>
               <th>Cách tính</th>
-              <th>Đơn giá</th>
-              <th>Chi tiết</th>
+              <th className="so">Đơn giá</th>
+              <th aria-label="Thao tác" />
             </tr>
           </thead>
           <tbody>
-            {list.map((k) => (
-              <tr key={k.id}>
+            {dong.map((k) => (
+              <tr key={k.id} className={dangChon.current?.id === k.id ? 'dang-chon' : undefined}>
                 <td><strong>{k.maKhoanThu}</strong></td>
-                <td>{k.tenKhoanThu}{k.ngungApDung && <> <span className="badge off">Đã ngừng</span></>}</td>
-                <td><span className="badge">{k.tenLoai}</span></td>
+                <td>{k.tenKhoanThu}{k.ngungApDung && <span className="badge">, đã ngừng</span>}</td>
+                <td>{k.tenLoai}</td>
                 <td>{k.tenCachTinh || '—'}</td>
-                <td>{k.donGia ? formatTien(k.donGia) : '—'}</td>
-                <td>
+                <td className="so">{k.donGia ? formatTien(k.donGia) : '—'}</td>
+                <td className="viec">
                   {(k.loai === 'BAT_BUOC' ? coQuyenXemKy : coQuyenXemDot) && (
-                    <button className="secondary sm" onClick={() => loadDetail(k.id)}>
-                      Xem kỳ / đợt
+                    <button type="button" onClick={() => loadDetail(k.id)}>
+                      {k.loai === 'BAT_BUOC' ? 'Xem kỳ thu' : 'Xem đợt'}
                     </button>
                   )}
                 </td>
@@ -143,18 +145,18 @@ export default function KhoanThuPage({
             ))}
           </tbody>
         </table>
+        )}</ChiaTrang>
       </div>
 
       {selected && (
+        <HienRa key={selected.khoanThu.id}>
         <div className="card">
           <h2>
-            {selected.khoanThu.maKhoanThu} — {selected.khoanThu.tenKhoanThu} ({selected.khoanThu.tenLoai})
+            {selected.khoanThu.maKhoanThu} — {selected.khoanThu.tenKhoanThu}
           </h2>
 
-          <DonGiaKhoanThu key={`DonGiaKhoanThu-${selected.khoanThu.id}`} chiTiet={selected} coQuyenSua={coQuyenSua} coQuyenDoiGia={coQuyenDoiGia}
-                          onXong={(thongBao) => { setErr(''); setMsg(thongBao); loadList(); taiLai(); }} />
-
-          {selected.khoanThu.loai === 'BAT_BUOC' ? (
+          <Tabs key={selected.khoanThu.id} nhan="Chi tiết khoản thu" ds={[
+            { ma: 'ky', ten: selected.khoanThu.loai === 'BAT_BUOC' ? 'Kỳ thu' : 'Đợt đóng góp', noiDung: selected.khoanThu.loai === 'BAT_BUOC' ? (
             <KyCuaKhoanThu key={`KyCuaKhoanThu-${selected.khoanThu.id}`} chiTiet={selected} kyForm={kyForm} setKyForm={setKyForm} thaoTac={thaoTac}
                            onTaiLai={taiLai} onXemKy={loadKy} onDaHuy={() => { load(null); taiLai(); }} onDaDoiChot={daDoiChot}
                            coQuyenLapKy={coQuyenLapKy} coQuyenLapLai={coQuyenLapLai} coQuyenChotKy={coQuyenChotKy}
@@ -163,12 +165,18 @@ export default function KhoanThuPage({
             <DotDongGop key={`DotDongGop-${selected.khoanThu.id}`} chiTiet={selected} dotForm={dotForm} setDotForm={setDotForm}
                         dangMo={dangMoDot} motLanMo={motLanMoDot} thaoTac={thaoTac} xacNhan={xacNhan} liveTick={liveTick} onTaiLai={taiLai}
                         coQuyenMoDot={coQuyenMoDot} coQuyenXuat={coQuyenXuat} coQuyenDongGop={coQuyenDongGop} coQuyenXemDongGop={coQuyenXemDongGop} />
-          )}
+            ) },
+            { ma: 'gia', ten: selected.khoanThu.loai === 'BAT_BUOC' ? 'Đơn giá, thông tin' : 'Thông tin', noiDung: (selected.khoanThu.loai === 'BAT_BUOC' || coQuyenSua) && (
+              <DonGiaKhoanThu key={`DonGiaKhoanThu-${selected.khoanThu.id}`} chiTiet={selected} coQuyenSua={coQuyenSua} coQuyenDoiGia={coQuyenDoiGia}
+                          onXong={(thongBao) => { setErr(''); setMsg(thongBao); loadList(); taiLai(); }} />
+            ) },
+          ]} />
         </div>
+        </HienRa>
       )}
 
       {kyDetail && kyDetail.kyThu.id === kyIdDangChon && (
-        <BangPhaiThu du={bangPhaiThu} dieuChinh={dieuChinh} setDieuChinh={setDieuChinh} thaoTac={thaoTac} coQuyenPhaiThu={coQuyenPhaiThu} />
+        <HienRa key={kyIdDangChon}><BangPhaiThu du={bangPhaiThu} dieuChinh={dieuChinh} setDieuChinh={setDieuChinh} thaoTac={thaoTac} coQuyenPhaiThu={coQuyenPhaiThu} /></HienRa>
       )}
     </div>
   );

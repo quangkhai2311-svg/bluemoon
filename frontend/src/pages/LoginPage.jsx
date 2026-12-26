@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { apiFetch, setToken } from '../api.js';
 
@@ -8,6 +8,7 @@ export default function LoginPage({ onSuccess }) {
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const navigate = useNavigate();
+  useEffect(() => { document.title = 'Đăng nhập | BlueMoon'; }, []);
 
   const submit = async (e) => {
     e.preventDefault();
@@ -30,25 +31,21 @@ export default function LoginPage({ onSuccess }) {
 
   return (
     <div className="login-wrap">
-      <div className="card login-box">
-        <h1 style={{ marginTop: 0, fontSize: 22 }}>Đăng nhập BlueMoon</h1>
-        <p style={{ color: '#64748b', fontSize: 13, marginTop: -6 }}>
-          Phần mềm quản lý và thu phí chung cư
-        </p>
+      <div className="login-box">
+        <h1>Đăng nhập BlueMoon</h1>
         {error && <div className="alert error">{error}</div>}
         <form onSubmit={submit}>
-          <div className="field" style={{ marginBottom: 12 }}>
+          <div className="field">
             <label htmlFor="tenDangNhap">Tên đăng nhập</label>
             <input
               id="tenDangNhap"
               value={tenDangNhap}
               onChange={(e) => setTenDangNhap(e.target.value)}
-              placeholder="VD: admin"
               autoFocus
               required
             />
           </div>
-          <div className="field" style={{ marginBottom: 16 }}>
+          <div className="field">
             <label htmlFor="matKhau">Mật khẩu</label>
             <input
               id="matKhau"
@@ -58,7 +55,7 @@ export default function LoginPage({ onSuccess }) {
               required
             />
           </div>
-          <button type="submit" disabled={submitting} style={{ width: '100%' }}>
+          <button type="submit" disabled={submitting}>
             {submitting ? 'Đang đăng nhập...' : 'Đăng nhập'}
           </button>
         </form>

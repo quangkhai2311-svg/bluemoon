@@ -2,10 +2,11 @@ import React, { useState } from 'react';
 import { flushSync } from 'react-dom';
 import { apiFetch, formatTien } from './api.js';
 import { hienThoiDiem } from './ngayGio.js';
+import { HienRa } from './giaoDien.jsx';
 import { useMotLan } from './motLan.js';
 import { useLanCuoi } from './PhanTrang.jsx';
 
-/** US-013: xem và in giấy xác nhận. loai: 'nop-tien' hoặc 'dong-gop'. Trang chỉ việc đặt `khung` vào chỗ muốn hiện. */
+/** Xem và in giấy xác nhận. loai: 'nop-tien' hoặc 'dong-gop'. Trang chỉ việc đặt `khung` vào chỗ muốn hiện. */
 export function usePhieuXacNhan({ coQuyenIn, onError }) {
   const hoi = useLanCuoi();
   const [dangIn, inMotLan] = useMotLan();
@@ -61,35 +62,42 @@ export function usePhieuXacNhan({ coQuyenIn, onError }) {
     dong,
     /** Phiếu vừa bị hủy hoặc thay thế thì không để bản cũ trên màn hình. */
     dongNeuLa: (loai, id) => { if (dang?.loai === loai && dang.id === id) dong(); },
-    khung: dang && <KhungPhieu phieu={dang.phieu} dangIn={dangIn} onIn={inPhieu} onDong={dong} />,
+    khung: dang && <HienRa key={`${dang.loai}-${dang.id}`}><KhungPhieu phieu={dang.phieu} dangIn={dangIn} onIn={inPhieu} onDong={dong} /></HienRa>,
   };
 }
 
 function KhungPhieu({ phieu: p, dangIn, onIn, onDong }) {
   return (
-    <div className="card khung-in" style={{ border: '2px solid #2563eb' }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
+    <div className="khung-nhap khung-in">
+      <div className="dau-khoi">
         <h2>
-          Giấy xác nhận thu tiền — {p.maGiaoDich || p.maPhieu}
-          {p.laBanSao && <span className="badge" style={{ marginLeft: 8 }}>BẢN SAO{p.soLanIn > 0 && ` (Lần in #${p.soLanIn})`}</span>}
-          {p.trangThai === 'DA_HUY' && <span className="badge off" style={{ marginLeft: 8 }}>ĐÃ HỦY</span>}
+          Giấy xác nhận thu tiền {p.maGiaoDich || p.maPhieu}
+          {p.laBanSao && <span className="badge">, BẢN SAO{p.soLanIn > 0 && ` lần in ${p.soLanIn}`}</span>}
+          {p.trangThai === 'DA_HUY' && <span className="badge off">, ĐÃ HỦY</span>}
         </h2>
-        <div className="khong-in" style={{ display: 'flex', gap: 8 }}>
+        <div className="actions khong-in" style={{ margin: 0 }}>
           <button type="button" className="sm" disabled={dangIn} onClick={onIn}>In phiếu</button>
           <button type="button" className="secondary sm" onClick={onDong}>Đóng</button>
         </div>
       </div>
-      <p><strong>Hộ / Căn hộ:</strong> {p.maHo} ({p.maCanHo}) — Chủ hộ: {p.chuHo}</p>
-      <p><strong>Nội dung:</strong> {p.noiDung}</p>
-      <p>
-        <strong>Số tiền:</strong> {formatTien(p.soTien)} <em>({p.soTienBangChu})</em>
-        {' '}| <strong>Hình thức:</strong> {p.tenHinhThuc || 'Tiền mặt'}
-      </p>
-      <p><strong>Người nộp:</strong> {p.nguoiNop || p.chuHo} &nbsp;|&nbsp; <strong>Người thu:</strong> {p.nguoiThu}</p>
-      <p><strong>Thời điểm:</strong> {hienThoiDiem(p.thoiDiem)} {p.ghiChu ? `| Ghi chú: ${p.ghiChu}` : ''}</p>
-      {p.trangThai === 'DA_HUY' && (
-        <p style={{ color: '#b91c1c' }}><strong>Lý do hủy:</strong> {p.lyDoHuy}</p>
-      )}
+      <dl className="thong-tin">
+        <div><dt>Hộ</dt><dd>{p.maHo}</dd></div>
+        <div><dt>Căn hộ</dt><dd>{p.maCanHo}</dd></div>
+        <div><dt>Chủ hộ</dt><dd>{p.chuHo}</dd></div>
+        <div><dt>Nội dung</dt><dd>{p.noiDung}</dd></div>
+      </dl>
+      <dl className="thong-tin">
+        <div><dt>Số tiền</dt><dd>{formatTien(p.soTien)}</dd></div>
+        <div><dt>Bằng chữ</dt><dd>{p.soTienBangChu}</dd></div>
+        <div><dt>Hình thức</dt><dd>{p.tenHinhThuc || 'Tiền mặt'}</dd></div>
+      </dl>
+      <dl className="thong-tin" style={{ margin: 0 }}>
+        <div><dt>Người nộp</dt><dd>{p.nguoiNop || p.chuHo}</dd></div>
+        <div><dt>Người thu</dt><dd>{p.nguoiThu}</dd></div>
+        <div><dt>Thời điểm</dt><dd>{hienThoiDiem(p.thoiDiem)}</dd></div>
+        {p.ghiChu && <div><dt>Ghi chú</dt><dd>{p.ghiChu}</dd></div>}
+        {p.trangThai === 'DA_HUY' && <div><dt>Lý do hủy</dt><dd className="loi-chu">{p.lyDoHuy}</dd></div>}
+      </dl>
     </div>
   );
 }

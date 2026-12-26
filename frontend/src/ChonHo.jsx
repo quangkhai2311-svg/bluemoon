@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { PhanTrang, useDanhSach } from './PhanTrang.jsx';
+import { PhanTrang, SO_MUC_O_CHON, useDanhSach } from './PhanTrang.jsx';
 
 const MAC_DINH = () => true;
 
@@ -11,7 +11,7 @@ export default function ChonHo({ value, onChange, liveTick, disabled, onError, l
     const timer = setTimeout(() => setQuery(q.trim()), 220);
     return () => clearTimeout(timer);
   }, [q]);
-  const data = useDanhSach('/api/ho?q=' + encodeURIComponent(query), liveTick, onError);
+  const data = useDanhSach('/api/ho?q=' + encodeURIComponent(query), liveTick, onError, SO_MUC_O_CHON);
   useEffect(() => {
     if (!disabled && value && data.ready && !data.list.filter(loc).some(h => String(h.id) === value)) onChange('');
   }, [data.list, data.ready, value, disabled, onChange, loc]);
@@ -24,8 +24,8 @@ export default function ChonHo({ value, onChange, liveTick, disabled, onError, l
                if (data.page) data.changePage(0);
              }} />
       <select aria-label={nhan} value={value} disabled={disabled || !data.ready || q.trim() !== query} onChange={e => onChange(e.target.value)}>
-        <option value="">-- Chọn hộ --</option>
-        {data.list.filter(loc).map(h => <option key={h.id} value={h.id}>{h.maHo} — {h.maCanHo} ({h.nguoiDaiDien}){h.ngayDong ? ' — đã đóng' : ''}</option>)}
+        <option value="">Chọn hộ</option>
+        {data.list.filter(loc).map(h => <option key={h.id} value={h.id}>{h.maHo}, căn {h.maCanHo}, {h.nguoiDaiDien}{h.ngayDong ? ', đã đóng' : ''}</option>)}
       </select>
       <PhanTrang data={data} disabled={disabled} onChange={onChange} />
     </>

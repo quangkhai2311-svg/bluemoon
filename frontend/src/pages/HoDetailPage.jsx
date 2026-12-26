@@ -1,8 +1,10 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { apiFetch } from '../api.js';
-import { useLanCuoi } from '../PhanTrang.jsx';
+import { useLanCuoi, ChiaTrang } from '../PhanTrang.jsx';
+import { DauTrang, HienRa, Tabs } from '../giaoDien.jsx';
 import { useMotLan } from '../motLan.js';
+import { docNgay, hienNgay } from '../ngayGio.js';
 import BienDongHo from './BienDongHo.jsx';
 import SuaHo from './SuaHo.jsx';
 import SuaNhanKhau from './SuaNhanKhau.jsx';
@@ -31,13 +33,14 @@ function ChiTietHo({
   const [tamTruList, setTamTruList] = useState([]);
   const [ttForm, setTtForm] = useState({ nhanKhauId: '', loai: 'TAM_TRU', tuNgay: '', denNgay: '', diaDiem: '', lyDo: '' });
   const [nkForm, setNkForm] = useState(EMPTY_NK);
-  const [mode, setMode] = useState('THEM'); // THEM | CHUYEN_DEN
+  const [mode, setMode] = useState(null); // THEM | CHUYEN_DEN | null là đang đóng
   const [chuyenDiId, setChuyenDiId] = useState(null);
   const [suaId, setSuaId] = useState(null);
   const [cdForm, setCdForm] = useState({ ngayChuyenDi: '', noiChuyenDen: '' });
   const [kieuHo, setKieuHo] = useState(null); // SUA | CHU_HO | TACH | NHAP | DONG
   const [msg, setMsg] = useState('');
   const [err, setErr] = useState('');
+  const [moTamTru, setMoTamTru] = useState(false);
   const [fieldErr, setFieldErr] = useState({});
   const [cuTru, setCuTru] = useState(null); // id nhân khẩu → chữ; null là chưa biết hoặc không có quyền
   const [dangGui, motLan] = useMotLan();
@@ -70,7 +73,7 @@ function ChiTietHo({
           method: 'POST',
           body: JSON.stringify({ ...ttForm, nhanKhauId: ttForm.nhanKhauId ? Number(ttForm.nhanKhauId) : null }),
         });
-        setMsg('Đã ghi tạm trú / tạm vắng');
+        setMsg('Đã ghi tạm trú, tạm vắng');
         setTtForm({ nhanKhauId: '', loai: 'TAM_TRU', tuNgay: '', denNgay: '', diaDiem: '', lyDo: '' });
         load();
       } catch (e2) {
@@ -84,17 +87,19 @@ function ChiTietHo({
     load();
   }, [load, liveTick]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     setKieuHo(null);
     setSuaId(null);
   }, [id]);
 
   const ketThucTamTru = (t) => motLan(async () => {
     const homNay = new Date().toLocaleDateString('sv-SE');
-    const ngayDung = window.prompt(`Dừng ${t.tenLoai.toLowerCase()} của ${t.hoTen} từ ngày nào (năm-tháng-ngày)?`,
-      t.tuNgay > homNay ? t.tuNgay : t.denNgay < homNay ? t.denNgay : homNay);
-    if (!ngayDung) return;
+    const nhap = window.prompt(`Dừng ${t.tenLoai.toLowerCase()} của ${t.hoTen} từ ngày nào? Ví dụ: 05/12/2026`,
+      hienNgay(t.tuNgay > homNay ? t.tuNgay : t.denNgay < homNay ? t.denNgay : homNay));
+    if (!nhap) return;
     setMsg('');
+    const ngayDung = docNgay(nhap);
+    if (!ngayDung) { setErr('Ngày dừng phải có dạng ngày/tháng/năm, ví dụ 05/12/2026'); return; }
     setErr('');
     try {
       await apiFetch(`/api/ho/${id}/tam-tru/${t.id}/ket-thuc`, { method: 'POST', body: JSON.stringify({ ngayDung }) });
@@ -153,38 +158,38 @@ function ChiTietHo({
   const suaDuocHo = coQuyenSuaHo && !ho.ngayDong;
   const ghiDuocBienDong = coQuyenSua && coQuyenBienDong;
   const doiDuocHo = ghiDuocBienDong && coQuyenTamTruGhi;
-  const moForm = (kieu) => { setMsg(''); setErr(''); setChuyenDiId(null); setSuaId(null); setKieuHo(kieu); };
+  /** Mỗi lúc chỉ mở một form. Chữ đang gõ dở ở form thêm người vẫn được giữ. */
+  const moForm = ({ kieu = null, sua = null, di = null, them = null }) => {
+    setMsg(''); setErr(''); setFieldErr({});
+    setKieuHo(kieu); setSuaId(sua); setChuyenDiId(di); setMode(them);
+  };
   const dangSua = dangO.find((n) => n.id === suaId);
 
   return (
     <div>
-      <div className="page-header">
-        <h1>Hộ {ho.maHo} — Căn hộ {ho.maCanHo} ({ho.dienTich} m²)</h1>
-        <Link className="btn secondary" to="/ho">← Quay lại danh sách</Link>
-      </div>
-
-      <div className="card">
-        <strong>{ho.chuHoId ? 'Chủ hộ' : 'Người đại diện'}:</strong> {ho.nguoiDaiDien}
-        {!ho.chuHoId && !ho.ngayDong && ' (chưa gắn với nhân khẩu)'} &nbsp;|&nbsp;
-        <strong>Điện thoại:</strong> {ho.soDienThoai || '—'} &nbsp;|&nbsp;
-        <strong>Ngày lập:</strong> {ho.ngayLap}
-        {ho.ngayDong && <> &nbsp;|&nbsp; <span className="badge">Đã đóng từ {ho.ngayDong}</span></>}
-        {(suaDuocHo || coQuyenSua) && (
-          <div className="actions">
-            {suaDuocHo && <button type="button" className="secondary sm" onClick={() => moForm('SUA')}>Sửa thông tin</button>}
-            {coQuyenSua && <>
-            <button type="button" className="secondary sm" disabled={!dangO.some(n => n.id !== ho.chuHoId)}
-                    onClick={() => moForm('CHU_HO')}>{ho.chuHoId ? 'Đổi chủ hộ' : 'Chọn chủ hộ'}</button>
-            <button type="button" className="secondary sm" disabled={!doiDuocHo || !coQuyenXemCanHo || dangO.length < 2}
-                    onClick={() => moForm('TACH')}>Tách hộ</button>
-            <button type="button" className="danger sm" disabled={!doiDuocHo || !dangO.length}
-                    onClick={() => moForm('NHAP')}>Nhập hộ</button>
-            <button type="button" className="danger sm" disabled={!doiDuocHo}
-                    onClick={() => moForm('DONG')}>Đóng hộ</button>
-            </>}
-          </div>
+      <DauTrang ten={`Hộ ${ho.maHo}`} quayLai={{ den: '/ho', ten: 'Hộ gia đình' }}>
+        {suaDuocHo && <button type="button" className="secondary" onClick={() => moForm({ kieu: 'SUA' })}>Sửa thông tin</button>}
+        {coQuyenSua && (
+          <>
+            <button type="button" className="secondary" disabled={!dangO.some(n => n.id !== ho.chuHoId)}
+                    onClick={() => moForm({ kieu: 'CHU_HO' })}>{ho.chuHoId ? 'Đổi chủ hộ' : 'Chọn chủ hộ'}</button>
+            <button type="button" className="secondary" disabled={!doiDuocHo || !coQuyenXemCanHo || dangO.length < 2}
+                    onClick={() => moForm({ kieu: 'TACH' })}>Tách hộ</button>
+            <button type="button" className="secondary" disabled={!doiDuocHo || !dangO.length}
+                    onClick={() => moForm({ kieu: 'NHAP' })}>Nhập hộ</button>
+            <button type="button" className="secondary" disabled={!doiDuocHo}
+                    onClick={() => moForm({ kieu: 'DONG' })}>Đóng hộ</button>
+          </>
         )}
-      </div>
+      </DauTrang>
+
+      <dl className="thong-tin">
+        <div><dt>{ho.chuHoId ? 'Chủ hộ' : 'Người đại diện'}</dt><dd>{ho.nguoiDaiDien}</dd></div>
+        <div><dt>Căn hộ</dt><dd>{ho.maCanHo}, {ho.dienTich} m²</dd></div>
+        <div><dt>Điện thoại</dt><dd>{ho.soDienThoai || '—'}</dd></div>
+        <div><dt>Ngày lập</dt><dd>{hienNgay(ho.ngayLap)}</dd></div>
+        {ho.ngayDong && <div><dt>Đã đóng từ</dt><dd>{hienNgay(ho.ngayDong)}</dd></div>}
+      </dl>
 
       {msg && <div className="alert success">{msg}</div>}
       {err && <div className="alert error">{err}</div>}
@@ -198,57 +203,27 @@ function ChiTietHo({
                     onXong={(thongBao) => { setKieuHo(null); setMsg(thongBao); load(); }} />
       )}
 
-      <div className="card">
-        <h2>Nhân khẩu đang ở ({dangO.length})</h2>
-        <table>
-          <thead>
-            <tr>
-              <th>Mã NK</th>
-              <th>Họ tên</th>
-              <th>Ngày sinh</th>
-              <th>Giới tính</th>
-              {coQuyenXemCccd && <th>Số CCCD</th>}
-              <th>Quan hệ chủ hộ</th>
-              {cuTru && <th>Cư trú</th>}
-              {coQuyenSua && <th>Biến động</th>}
-            </tr>
-          </thead>
-          <tbody>
-            {dangO.map((n) => (
-              <tr key={n.id}>
-                <td><strong>{n.maNhanKhau}</strong></td>
-                <td>{n.hoTen}{n.id === ho.chuHoId && <> <span className="badge">Chủ hộ</span></>}</td>
-                <td>{n.ngaySinh}</td>
-                <td>{n.tenGioiTinh || '—'}</td>
-                {coQuyenXemCccd && <td>{n.soCccd || '—'}</td>}
-                <td>{n.quanHeChuHo || '—'}</td>
-                {cuTru && <td>{cuTru[n.id] || 'Thường trú'}</td>}
-                {coQuyenSua && (
-                  <td>
-                    <button type="button" className="secondary sm" onClick={() => { setKieuHo(null); setChuyenDiId(null); setSuaId(n.id); }}>Sửa</button>{' '}
-                    <button className="danger sm" disabled={!doiDuocHo} onClick={() => { setKieuHo(null); setSuaId(null); setChuyenDiId(n.id); setCdForm({ ngayChuyenDi: '', noiChuyenDen: '' }); }}>
-                      Chuyển đi
-                    </button>
-                  </td>
-                )}
-              </tr>
-            ))}
-            {dangO.length === 0 && (
-              <tr><td colSpan={5 + (coQuyenXemCccd ? 1 : 0) + (coQuyenSua ? 1 : 0) + (cuTru ? 1 : 0)} style={{ color: '#64748b' }}>Chưa có nhân khẩu nào.</td></tr>
-            )}
-          </tbody>
-        </table>
+      <Tabs nhan="Thông tin của hộ" ds={[
+        { ma: 'nk', ten: 'Nhân khẩu', noiDung: <>
+      <div className="dau-khoi">
+        <h2>Nhân khẩu đang ở</h2>
+        {ghiDuocBienDong && (
+          <div className="actions" style={{ margin: 0 }}>
+            <button type="button" className="secondary sm" aria-expanded={mode === 'THEM'} onClick={() => moForm({ them: mode === 'THEM' ? null : 'THEM' })}>Thêm nhân khẩu</button>
+            <button type="button" className="secondary sm" aria-expanded={mode === 'CHUYEN_DEN'} onClick={() => moForm({ them: mode === 'CHUYEN_DEN' ? null : 'CHUYEN_DEN' })}>Ghi chuyển đến</button>
+          </div>
+        )}
       </div>
-
       {coQuyenSua && dangSua && (
-        <SuaNhanKhau key={dangSua.id} hoId={id} nhanKhau={dangSua} laChuHo={dangSua.id === ho.chuHoId}
+        <HienRa key={dangSua.id}><SuaNhanKhau hoId={id} nhanKhau={dangSua} laChuHo={dangSua.id === ho.chuHoId}
                      onDong={() => setSuaId(null)}
-                     onXong={(thongBao) => { setSuaId(null); setErr(''); setMsg(thongBao); load(); }} />
+                     onXong={(thongBao) => { setSuaId(null); setErr(''); setMsg(thongBao); load(); }} /></HienRa>
       )}
 
       {doiDuocHo && chuyenDiId && (
-        <div className="card">
-          <h2>Ghi chuyển đi (US-005)</h2>
+        <HienRa key={chuyenDiId}>
+        <div className="khung-nhap">
+          <h2>Ghi chuyển đi: {dangO.find((n) => n.id === chuyenDiId)?.hoTen}</h2>
           <form onSubmit={submitChuyenDi}>
             <div className="grid-2">
               <div className="field">
@@ -268,17 +243,13 @@ function ChiTietHo({
             </div>
           </form>
         </div>
+        </HienRa>
       )}
 
-      {ghiDuocBienDong && (
-        <div className="card">
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
-            <h2 style={{ margin: 0 }}>{mode === 'THEM' ? 'Thêm nhân khẩu (US-004)' : 'Ghi chuyển đến (US-005)'}</h2>
-            <div style={{ display: 'flex', gap: 6 }}>
-              <button type="button" className={mode === 'THEM' ? 'sm' : 'secondary sm'} onClick={() => setMode('THEM')}>Thêm mới</button>
-              <button type="button" className={mode === 'CHUYEN_DEN' ? 'sm' : 'secondary sm'} onClick={() => setMode('CHUYEN_DEN')}>Chuyển đến</button>
-            </div>
-          </div>
+      {ghiDuocBienDong && mode && (
+        <HienRa key={mode}>
+        <div className="khung-nhap">
+          <h2>{mode === 'THEM' ? 'Nhân khẩu mới' : 'Người chuyển đến'}</h2>
           <form onSubmit={submitNk}>
             <div className="grid-2">
               <div className="field">
@@ -331,51 +302,71 @@ function ChiTietHo({
             </div>
             <div className="actions">
               <button type="submit" disabled={dangGui}>{mode === 'THEM' ? 'Lưu nhân khẩu' : 'Lưu chuyển đến'}</button>
+              <button type="button" className="secondary" onClick={() => setMode(null)}>Đóng</button>
             </div>
           </form>
         </div>
+        </HienRa>
       )}
 
       <div className="card">
-        <h2>Lịch sử biến động ({lichSu.length})</h2>
-        <table>
+        <ChiaTrang ds={dangO}>{(dong) => (
+<table>
           <thead>
             <tr>
-              <th>Ngày hiệu lực</th>
-              <th>Loại</th>
-              <th>Nhân khẩu</th>
-              <th>Địa điểm</th>
-              <th>Người ghi</th>
+              <th>Mã</th>
+              <th>Họ tên</th>
+              <th>Ngày sinh</th>
+              <th>Giới tính</th>
+              {coQuyenXemCccd && <th>Số CCCD</th>}
+              <th>Quan hệ</th>
+              {cuTru && <th>Cư trú</th>}
+              {coQuyenSua && <th aria-label="Thao tác" />}
             </tr>
           </thead>
           <tbody>
-            {lichSu.map((b) => (
-              <tr key={b.id}>
-                <td>{b.ngayHieuLuc}</td>
-                <td><span className="badge">{b.tenLoai}</span></td>
-                <td>{b.maNhanKhau} — {b.hoTen}</td>
-                <td>{b.diaDiem || '—'}</td>
-                <td>{b.nguoiGhi}</td>
+            {dong.map((n) => (
+              <tr key={n.id} className={n.id === suaId || n.id === chuyenDiId ? 'dang-chon' : undefined}>
+                <td><strong>{n.maNhanKhau}</strong></td>
+                <td>{n.hoTen}</td>
+                <td>{hienNgay(n.ngaySinh)}</td>
+                <td>{n.tenGioiTinh || '—'}</td>
+                {coQuyenXemCccd && <td>{n.soCccd || '—'}</td>}
+                <td>{n.id === ho.chuHoId ? 'Chủ hộ' : n.quanHeChuHo || '—'}</td>
+                {cuTru && <td>{cuTru[n.id] || 'Thường trú'}</td>}
+                {coQuyenSua && (
+                  <td className="viec">
+                    <button type="button" onClick={() => moForm({ sua: n.id })}>Sửa</button>
+                    <button type="button" className="danger" disabled={!doiDuocHo} onClick={() => { moForm({ di: n.id }); setCdForm({ ngayChuyenDi: '', noiChuyenDen: '' }); }}>
+                      Chuyển đi
+                    </button>
+                  </td>
+                )}
               </tr>
             ))}
-            {lichSu.length === 0 && (
-              <tr><td colSpan={5} style={{ color: '#64748b' }}>Chưa có biến động nào.</td></tr>
+            {dangO.length === 0 && (
+              <tr><td colSpan={5 + (coQuyenXemCccd ? 1 : 0) + (coQuyenSua ? 1 : 0) + (cuTru ? 1 : 0)} className="trong">Chưa có nhân khẩu nào.</td></tr>
             )}
           </tbody>
         </table>
+        )}</ChiaTrang>
       </div>
-
-      {coQuyenTamTruDoc && (
+        </> },
+        { ma: 'tt', ten: 'Tạm trú, tạm vắng', noiDung: coQuyenTamTruDoc && (
         <div className="card">
-          <h2>Tạm trú / Tạm vắng — US-006 ({tamTruList.length})</h2>
-          {coQuyenGhiTamTru && dangO.length > 0 && (
-            <form onSubmit={submitTamTru} style={{ marginBottom: 16 }}>
+          {coQuyenGhiTamTru && dangO.length > 0 && !moTamTru && (
+            <div className="actions" style={{ margin: '0 0 12px' }}>
+              <button type="button" className="secondary sm" onClick={() => setMoTamTru(true)}>Ghi tạm trú, tạm vắng</button>
+            </div>
+          )}
+          {coQuyenGhiTamTru && dangO.length > 0 && moTamTru && (
+            <form className="khung-nhap" onSubmit={submitTamTru}>
               <div className="grid-2">
                 <div className="field">
                   <label>Nhân khẩu *</label>
                   <select value={ttForm.nhanKhauId} onChange={(e) => setTtForm({ ...ttForm, nhanKhauId: e.target.value })}>
-                    <option value="">-- Chọn nhân khẩu --</option>
-                    {dangO.map((n) => <option key={n.id} value={n.id}>{n.maNhanKhau} — {n.hoTen}</option>)}
+                    <option value="">Chọn nhân khẩu</option>
+                    {dangO.map((n) => <option key={n.id} value={n.id}>{n.maNhanKhau} {n.hoTen}</option>)}
                   </select>
                   {fieldErr.nhanKhauId && <span className="err">{fieldErr.nhanKhauId}</span>}
                 </div>
@@ -408,11 +399,13 @@ function ChiTietHo({
                 </div>
               </div>
               <div className="actions">
-                <button type="submit" disabled={dangGui}>Ghi tạm trú / tạm vắng</button>
+                <button type="submit" disabled={dangGui}>Lưu tạm trú, tạm vắng</button>
+                <button type="button" className="secondary" onClick={() => setMoTamTru(false)}>Đóng</button>
               </div>
             </form>
           )}
-          <table>
+          <ChiaTrang ds={tamTruList}>{(dong) => (
+<table>
             <thead>
               <tr>
                 <th>Nhân khẩu</th>
@@ -420,29 +413,62 @@ function ChiTietHo({
                 <th>Thời hạn</th>
                 <th>Địa điểm</th>
                 <th>Lý do</th>
-                {coQuyenGhiTamTru && <th>Thao tác</th>}
+                {coQuyenGhiTamTru && <th aria-label="Thao tác" />}
               </tr>
             </thead>
             <tbody>
-              {tamTruList.map((t) => (
+              {dong.map((t) => (
                 <tr key={t.id}>
-                  <td>{t.maNhanKhau} — {t.hoTen}</td>
-                  <td><span className="badge">{t.tenLoai}</span></td>
-                  <td>{t.tuNgay} → {t.denNgay}{t.ngayDung && ` (dừng từ ${t.ngayDung})`}</td>
-                  <td>{t.diaDiem || '—'}</td>
-                  <td>{t.lyDo || '—'}</td>
+                  <td>{t.hoTen}, {t.maNhanKhau}</td>
+                  <td>{t.tenLoai}</td>
+                  <td>{hienNgay(t.tuNgay)} đến {hienNgay(t.denNgay)}{t.ngayDung && `, dừng từ ${hienNgay(t.ngayDung)}`}</td>
+                  <td className="dai">{t.diaDiem || '—'}</td>
+                  <td className="dai">{t.lyDo || '—'}</td>
                   {coQuyenGhiTamTru && (
-                    <td>{!t.ngayDung && <button type="button" className="secondary sm" disabled={dangGui} onClick={() => ketThucTamTru(t)}>Dừng</button>}</td>
+                    <td className="viec">{!t.ngayDung && <button type="button" disabled={dangGui} onClick={() => ketThucTamTru(t)}>Dừng</button>}</td>
                   )}
                 </tr>
               ))}
               {tamTruList.length === 0 && (
-                <tr><td colSpan={coQuyenGhiTamTru ? 6 : 5} style={{ color: '#64748b' }}>Chưa có đăng ký tạm trú / tạm vắng.</td></tr>
+                <tr><td colSpan={coQuyenGhiTamTru ? 6 : 5} className="trong">Chưa có đăng ký tạm trú, tạm vắng.</td></tr>
               )}
             </tbody>
           </table>
+          )}</ChiaTrang>
         </div>
-      )}
+      ) },
+        { ma: 'ls', ten: 'Lịch sử biến động', noiDung:
+      <div className="card">
+        <ChiaTrang ds={lichSu}>{(dong) => (
+<table>
+          <thead>
+            <tr>
+              <th>Ngày hiệu lực</th>
+              <th>Loại</th>
+              <th>Nhân khẩu</th>
+              <th>Địa điểm</th>
+              <th>Người ghi</th>
+            </tr>
+          </thead>
+          <tbody>
+            {dong.map((b) => (
+              <tr key={b.id}>
+                <td>{hienNgay(b.ngayHieuLuc)}</td>
+                <td>{b.tenLoai}</td>
+                <td>{b.hoTen}, {b.maNhanKhau}</td>
+                <td className="dai">{b.diaDiem || '—'}</td>
+                <td>{b.nguoiGhi}</td>
+              </tr>
+            ))}
+            {lichSu.length === 0 && (
+              <tr><td colSpan={5} className="trong">Chưa có biến động nào.</td></tr>
+            )}
+          </tbody>
+        </table>
+        )}</ChiaTrang>
+      </div>
+        },
+      ]} />
     </div>
   );
 }

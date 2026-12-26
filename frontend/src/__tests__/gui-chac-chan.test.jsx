@@ -47,8 +47,8 @@ const nut = (ten) => screen.queryByRole('button', { name: ten });
 async function nop(ho, tien) {
   await chonHo(ho);
   fireEvent.click(nut('Ghi nộp'));
-  fireEvent.change(screen.getByRole('heading', { name: /Ghi nhận lần nộp/ }).closest('form').querySelector('input'), { target: { value: String(tien) } });
-  fireEvent.click(nut('Lưu giao dịch nộp tiền'));
+  fireEvent.change(screen.getByRole('heading', { name: /^Ghi nộp / }).closest('form').querySelector('input'), { target: { value: String(tien) } });
+  fireEvent.click(nut('Lưu lần nộp'));
   await nghi(2);
 }
 
@@ -61,8 +61,8 @@ describe('Mất mạng khi ghi tiền', () => {
     await chonHo(1);
     m.hong = 've';
     fireEvent.click(nut('Ghi nộp'));
-    fireEvent.change(screen.getByRole('heading', { name: /Ghi nhận lần nộp/ }).closest('form').querySelector('input'), { target: { value: '300' } });
-    fireEvent.click(nut('Lưu giao dịch nộp tiền'));
+    fireEvent.change(screen.getByRole('heading', { name: /^Ghi nộp / }).closest('form').querySelector('input'), { target: { value: '300' } });
+    fireEvent.click(nut('Lưu lần nộp'));
     await nghi(5);
     m.hong = null;
     cleanup(); mo();
@@ -76,7 +76,7 @@ describe('Mất mạng khi ghi tiền', () => {
   it('còn lần chưa rõ thì không ghi lần khác; người khác đăng nhập không thấy lần đó', async () => {
     const m = mayChu(); mo();
     await chonHo(1); m.hong = 'di';
-    fireEvent.click(nut('Ghi nộp')); fireEvent.click(nut('Lưu giao dịch nộp tiền')); await nghi(5);
+    fireEvent.click(nut('Ghi nộp')); fireEvent.click(nut('Lưu lần nộp')); await nghi(5);
     m.hong = null;
     const truoc = m.lanGui;
     await nop(2, 100);
@@ -108,10 +108,10 @@ describe('Mất mạng khi ghi tiền', () => {
           await chonHo(ho);
           if (!nut('Ghi nộp')) continue;
           fireEvent.click(nut('Ghi nộp'));
-          fireEvent.change(screen.getByRole('heading', { name: /Ghi nhận lần nộp/ }).closest('form').querySelector('input'), { target: { value: String(tien) } });
+          fireEvent.change(screen.getByRole('heading', { name: /^Ghi nộp / }).closest('form').querySelector('input'), { target: { value: String(tien) } });
           m.hong = kieu < 0.4 ? null : ['di', 've', '500', '409'][Math.floor(r() * 4)];
           vet.push(`nộp ${ho}:${tien}/${m.hong}`);
-          fireEvent.click(nut('Lưu giao dịch nộp tiền')); await nghi(2);
+          fireEvent.click(nut('Lưu lần nộp')); await nghi(2);
           if (m.hong !== '409') muon.push(`${ho}:${tien}`);
         }
         m.hong = null;
@@ -129,6 +129,7 @@ describe('Mất mạng khi ghi tiền', () => {
     const m = mayChu();
     const trang = () => render(<NopTienPage nguoiDung="an" coQuyenDongGop liveTick={0} hoTick={0} dotTick={0} />);
     trang(); await nghi(3);
+    fireEvent.click(await screen.findByRole('tab', { name: 'Đóng góp tự nguyện' }));
     const chon = (chu, v) => fireEvent.change(screen.getAllByRole('combobox').filter(s => [...s.options].some(o => o.text.startsWith(chu))).at(-1), { target: { value: v } });
     chon('Quỹ', '5'); chon('H1', '1');
     fireEvent.change(screen.getByPlaceholderText('VD: 200.000'), { target: { value: '200' } });

@@ -40,7 +40,7 @@ public class SecurityConfig {
                 .requestMatchers("/error").permitAll()
                 .requestMatchers(HttpMethod.GET, "/", "/index.html", "/favicon.ico", "/assets/**",
                         "/dang-nhap", "/can-ho", "/ho", "/ho/*", "/tra-cuu", "/khoan-thu",
-                        "/nop-tien", "/cong-no", "/thong-ke", "/tai-khoan", "/nhat-ky", "/ca-nhan").permitAll()
+                        "/nop-tien", "/cong-no", "/thong-ke", "/tai-khoan", "/vai-tro", "/nhat-ky", "/ca-nhan").permitAll()
                 .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                 .requestMatchers(HttpMethod.POST, "/api/auth/login").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/health", "/actuator/health", "/actuator/health/**").permitAll()

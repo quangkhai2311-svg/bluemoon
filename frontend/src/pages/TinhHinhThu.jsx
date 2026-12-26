@@ -19,7 +19,7 @@ export default function TinhHinhThu({ liveTick }) {
   return (
     <div className="card">
       <h2>Tình hình thu theo kỳ</h2>
-      <div className="field" style={{ maxWidth: 160 }}>
+      <div className="field" style={{ maxWidth: 120, marginBottom: 10 }}>
         <label htmlFor="tinh-hinh-nam">Năm</label>
         <input id="tinh-hinh-nam" type="number" min="2000" max="2100" value={nam}
                onChange={(e) => setNam(e.target.value)} />
@@ -27,25 +27,25 @@ export default function TinhHinhThu({ liveTick }) {
       {err && <div className="alert error">{err}</div>}
       <table>
         <thead>
-          <tr><th>Kỳ</th><th>Khoản thu</th><th>Số hộ nộp đủ</th><th>Phải thu</th><th>Đã thu</th><th>Còn thiếu</th><th>Tỷ lệ</th></tr>
+          <tr><th>Kỳ</th><th>Khoản thu</th><th>Số hộ nộp đủ</th><th className="so">Phải thu</th><th className="so">Đã thu</th><th className="so">Còn thiếu</th><th className="so">Tỷ lệ</th></tr>
         </thead>
         <tbody>
           {(kq?.ds || []).map((k) => (
             <tr key={k.kyThuId}>
-              <td>Tháng {k.thang}/{k.nam}{k.daChot && <> <span className="badge">Đã chốt</span></>}</td>
+              <td>Tháng {k.thang}/{k.nam}{k.daChot && <span className="badge">, đã chốt</span>}</td>
               <td>{k.tenKhoanThu}</td>
               <td>
                 {k.soHoNopDu}/{k.soHo}
-                {k.soHoChuaLap > 0 && <> <span className="badge off">{k.soHoChuaLap} chưa lập được</span></>}
+                {k.soHoChuaLap > 0 && <>, <span className="badge off">{k.soHoChuaLap} chưa lập được</span></>}
               </td>
-              <td>{formatTien(k.phaiThu)}</td>
-              <td>{formatTien(k.daThu)}</td>
-              <td><strong>{formatTien(k.conThieu)}</strong></td>
-              <td>{k.tyLe == null ? '—' : `${Number(k.tyLe).toLocaleString('vi-VN')}%`}</td>
+              <td className="so">{formatTien(k.phaiThu)}</td>
+              <td className="so">{formatTien(k.daThu)}</td>
+              <td className="so"><strong>{formatTien(k.conThieu)}</strong></td>
+              <td className="so">{k.tyLe == null ? '—' : `${Number(k.tyLe).toLocaleString('vi-VN')}%`}</td>
             </tr>
           ))}
           {kq?.ds.length === 0 && (
-            <tr><td colSpan={7} style={{ color: '#64748b' }}>Năm {kq.nam} chưa lập kỳ thu nào.</td></tr>
+            <tr><td colSpan={7} className="trong">Năm {kq.nam} chưa lập kỳ thu nào.</td></tr>
           )}
         </tbody>
       </table>

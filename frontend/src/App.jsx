@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { NavLink, Navigate, Route, Routes, useNavigate } from 'react-router-dom';
+import { NavLink, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { apiFetch, connectLive, getToken, setToken } from './api.js';
 import { useLanCuoi } from './PhanTrang.jsx';
 import LoginPage from './pages/LoginPage.jsx';
@@ -13,10 +13,35 @@ import NopTienPage from './pages/NopTienPage.jsx';
 import CongNoPage from './pages/CongNoPage.jsx';
 import ThongKePage from './pages/ThongKePage.jsx';
 import TaiKhoanPage from './pages/TaiKhoanPage.jsx';
+import VaiTroPage from './pages/VaiTroPage.jsx';
 import NhatKyPage from './pages/NhatKyPage.jsx';
 import CaNhanPage from './pages/CaNhanPage.jsx';
 
+/** Menu theo nhóm việc. Nhóm không có mục nào được phép xem thì không hiện. */
+const MENU = [
+  { nhom: null, muc: [['/', 'Tổng quan']] },
+  { nhom: 'Cư dân', muc: [
+    ['/can-ho', 'Căn hộ', 'can_ho:r'],
+    ['/ho', 'Hộ gia đình', 'ho:r'],
+    ['/tra-cuu', 'Tra cứu cư dân', 'nhan_khau:r', 'tam_tru_tam_vang:r'],
+  ] },
+  { nhom: 'Thu phí', muc: [
+    ['/khoan-thu', 'Khoản thu', 'khoan_thu:r'],
+    ['/nop-tien', 'Nộp tiền', 'lan_nop:r'],
+    ['/cong-no', 'Công nợ', 'khoan_phai_thu:r', 'ky_thu:r', 'khoan_thu:r'],
+    ['/thong-ke', 'Thống kê', 'lan_nop:r', 'dong_gop:r'],
+  ] },
+  { nhom: 'Quản trị', muc: [
+    ['/tai-khoan', 'Tài khoản', 'tai_khoan:r'],
+    ['/vai-tro', 'Vai trò', 'vai_tro:r'],
+    ['/nhat-ky', 'Nhật ký', 'nhat_ky_kiem_toan:r'],
+  ] },
+];
+
 export default function App() {
+  const [moMenu, setMoMenu] = useState(false);
+  const { pathname } = useLocation();
+  useEffect(() => setMoMenu(false), [pathname]);
   const [user, setUser] = useState(null);
   const [tongQuan, setTongQuan] = useState(null);
   const [loading, setLoading] = useState(!!getToken());
@@ -132,38 +157,34 @@ export default function App() {
   };
 
   return (
-    <>
-      <header className="topbar">
-        <div style={{ display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap' }}>
+    <div className="khung-app">
+      <aside className={moMenu ? 'menu mo' : 'menu'}>
+        <div className="dau-menu">
           <NavLink to="/" className="brand">BlueMoon</NavLink>
-          <nav>
-            <NavLink to="/" end>Tổng quan</NavLink>
-            {coQuyen('can_ho:r') && <NavLink to="/can-ho">Căn hộ</NavLink>}
-            {coQuyen('ho:r') && <NavLink to="/ho">Hộ &amp; NK</NavLink>}
-            {coQuyen('nhan_khau:r') && coQuyen('tam_tru_tam_vang:r') && <NavLink to="/tra-cuu">Tra cứu</NavLink>}
-            {coQuyen('khoan_thu:r') && <NavLink to="/khoan-thu">Khoản thu</NavLink>}
-            {coQuyen('lan_nop:r') && <NavLink to="/nop-tien">Nộp tiền</NavLink>}
-            {coQuyen('khoan_phai_thu:r') && coQuyen('ky_thu:r') && coQuyen('khoan_thu:r') && <NavLink to="/cong-no">Công nợ</NavLink>}
-            {coQuyen('lan_nop:r') && coQuyen('dong_gop:r') && <NavLink to="/thong-ke">Thống kê</NavLink>}
-            {coQuyen('tai_khoan:r') && <NavLink to="/tai-khoan">Tài khoản</NavLink>}
-            {coQuyen('nhat_ky_kiem_toan:r') && <NavLink to="/nhat-ky">Nhật ký</NavLink>}
-          </nav>
+          <button type="button" className="nut-menu secondary sm" aria-expanded={moMenu} onClick={() => setMoMenu(!moMenu)}>Menu</button>
         </div>
-        <div className="user-area">
-          <span className="live-pill" title="Cập nhật trực tiếp qua SSE">
-            <span className={`live-dot ${liveOn ? 'on' : ''}`} />
-            {liveOn ? 'Live' : 'Offline'}
-          </span>
-          <NavLink to="/ca-nhan" style={{ color: 'inherit', textDecoration: 'none' }}>
-            {user.hoTen} ({user.tenVaiTro})
-          </NavLink>
-          <button className="secondary sm" onClick={logout}>Đăng xuất</button>
+        <nav aria-label="Menu chính">
+          {MENU.map(({ nhom, muc }) => {
+            const duocXem = muc.filter(([, , ...yeuCau]) => yeuCau.every(coQuyen));
+            return duocXem.length > 0 && (
+              <React.Fragment key={nhom || 'chung'}>
+                {nhom && <h2>{nhom}</h2>}
+                {duocXem.map(([den, ten]) => <NavLink key={den} to={den} end={den === '/'}>{ten}</NavLink>)}
+              </React.Fragment>
+            );
+          })}
+        </nav>
+        <div className="nguoi-dung">
+          {!liveOn && <span className="mat-noi" role="status">Mất kết nối, đang nối lại</span>}
+          <NavLink to="/ca-nhan">{user.hoTen}</NavLink>
+          {user.tenVaiTro !== user.hoTen && <span>{user.tenVaiTro}</span>}
+          <button type="button" className="chu" onClick={logout}>Đăng xuất</button>
         </div>
-      </header>
+      </aside>
 
       <main className="container">
         <Routes>
-          <Route path="/" element={<DashboardPage user={user} tongQuan={tongQuan} liveTick={tick('TAM_TRU_TAM_VANG', 'NHAN_KHAU', 'HO', 'CAN_HO')} />} />
+          <Route path="/" element={<DashboardPage coQuyen={coQuyen} tongQuan={tongQuan} liveTick={tick('TAM_TRU_TAM_VANG', 'NHAN_KHAU', 'HO', 'CAN_HO')} thuPhiTick={tick('KY_THU', 'KHOAN_PHAI_THU', 'LAN_NOP', 'HO', 'CAN_HO', 'KHOAN_THU')} />} />
           <Route path="/ca-nhan" element={<CaNhanPage onProfileUpdated={loadMe} />} />
           {coQuyen('can_ho:r') && (
             <Route path="/can-ho" element={<CanHoPage coQuyenSua={coQuyen('can_ho:w')} liveTick={tick('CAN_HO')} />} />
@@ -212,11 +233,13 @@ export default function App() {
                   coQuyenVaiTro={coQuyen('vai_tro:r')}
                   coQuyenTao={coQuyen('tai_khoan:w') && coQuyen('vai_tro:r')}
                   coQuyenSua={coQuyen('tai_khoan:we')}
-                  coQuyenSuaVaiTro={coQuyen('vai_tro:w')}
                   liveTick={tick('TAI_KHOAN', 'VAI_TRO')}
                 />
               )}
             />
+          )}
+          {coQuyen('vai_tro:r') && (
+            <Route path="/vai-tro" element={<VaiTroPage coQuyenSua={coQuyen('vai_tro:w')} liveTick={tick('VAI_TRO')} />} />
           )}
           {coQuyen('nhat_ky_kiem_toan:r') && (
             <Route
@@ -227,6 +250,6 @@ export default function App() {
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </main>
-    </>
+    </div>
   );
 }

@@ -19,7 +19,7 @@ it('ô nhập điền từ bản cũ thì gửi phiên bản cũ, dù trang đã
   const trang = () => <DonGiaKhoanThu chiTiet={{ khoanThu: { ...k }, bangGia: [] }} coQuyenSua onXong={() => {}} />;
   const { rerender } = render(trang());
   const luu = async () => { fireEvent.click(screen.getByText('Lưu thông tin')); await nghi(); };
-  const doiGia = async () => { fireEvent.change(document.getElementById('gia-moi'), { target: { value: '9.000' } }); fireEvent.click(screen.getByText('Đổi đơn giá')); await nghi(); };
+  const doiGia = async () => { fireEvent.change(document.getElementById('gia-moi'), { target: { value: '9.000' } }); fireEvent.click(screen.getByText('Lưu đơn giá')); await nghi(); };
 
   await luu(); rerender(trang());
   await doiGia(); rerender(trang());

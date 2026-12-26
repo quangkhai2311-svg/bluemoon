@@ -1,11 +1,13 @@
 import React, { useState } from 'react';
 import { PhanTrang, useDanhSach } from '../PhanTrang.jsx';
 import { apiFetch } from '../api.js';
+import { DauTrang, HienRa } from '../giaoDien.jsx';
 
 const EMPTY = { maCanHo: '', tang: '', dienTich: '', ghiChu: '', phienBan: null };
 
 export default function CanHoPage({ coQuyenSua, liveTick }) {
   const [form, setForm] = useState(EMPTY);
+  const [mo, setMo] = useState(false);
   const [editingId, setEditingId] = useState(null);
   const [saving, setSaving] = useState(false);
   const [msg, setMsg] = useState('');
@@ -32,7 +34,8 @@ export default function CanHoPage({ coQuyenSua, liveTick }) {
     try {
       if (editingId) {
         await apiFetch(`/api/can-ho/${editingId}`, { method: 'PUT', body: JSON.stringify(payload) });
-        setMsg(`Đã cập nhật căn hộ ${form.maCanHo}`);
+        setMsg(`Đã sửa căn hộ ${form.maCanHo}`);
+        setMo(false);
       } else {
         await apiFetch('/api/can-ho', { method: 'POST', body: JSON.stringify(payload) });
         setMsg(`Đã thêm căn hộ ${form.maCanHo}`);
@@ -48,7 +51,10 @@ export default function CanHoPage({ coQuyenSua, liveTick }) {
     }
   };
 
+  const dong = () => { setMo(false); setEditingId(null); setForm(EMPTY); setFieldErr({}); };
+
   const startEdit = (c) => {
+    setMo(true);
     setEditingId(c.id);
     setForm({
       maCanHo: c.maCanHo,
@@ -64,16 +70,17 @@ export default function CanHoPage({ coQuyenSua, liveTick }) {
 
   return (
     <div>
-      <div className="page-header">
-        <h1>Danh mục căn hộ (US-001)</h1>
-      </div>
+      <DauTrang ten="Căn hộ">
+        {coQuyenSua && <button type="button" aria-expanded={mo && !editingId} onClick={() => { const dangMo = mo && !editingId; dong(); setMo(!dangMo); }}>Thêm căn hộ</button>}
+      </DauTrang>
 
       {msg && <div className="alert success">{msg}</div>}
       {err && <div className="alert error">{err}</div>}
 
-      {coQuyenSua && (
-        <div className="card">
-          <h2>{editingId ? `Sửa căn hộ ${form.maCanHo}` : 'Thêm căn hộ mới'}</h2>
+      {coQuyenSua && mo && (
+        <HienRa key={editingId || 'moi'}>
+        <div className="khung-nhap">
+          <h2>{editingId ? `Sửa căn hộ ${form.maCanHo}` : 'Căn hộ mới'}</h2>
           <form onSubmit={submit}>
             <div className="grid-2">
               <div className="field">
@@ -116,15 +123,12 @@ export default function CanHoPage({ coQuyenSua, liveTick }) {
               </div>
             </div>
             <div className="actions">
-              <button type="submit" disabled={saving}>{editingId ? 'Lưu cập nhật' : 'Thêm căn hộ'}</button>
-              {editingId && (
-                <button type="button" className="secondary" disabled={saving} onClick={() => { setEditingId(null); setForm(EMPTY); }}>
-                  Hủy
-                </button>
-              )}
+              <button type="submit" disabled={saving}>Lưu căn hộ</button>
+              <button type="button" className="secondary" disabled={saving} onClick={dong}>{editingId ? 'Hủy' : 'Đóng'}</button>
             </div>
           </form>
         </div>
+        </HienRa>
       )}
 
       <div className="card">
@@ -133,9 +137,9 @@ export default function CanHoPage({ coQuyenSua, liveTick }) {
             <tr>
               <th>Mã căn hộ</th>
               <th>Tầng</th>
-              <th>Diện tích (m²)</th>
+              <th className="so">Diện tích (m²)</th>
               <th>Ghi chú</th>
-              {coQuyenSua && <th>Thao tác</th>}
+              {coQuyenSua && <th aria-label="Thao tác" />}
             </tr>
           </thead>
           <tbody>
@@ -143,17 +147,17 @@ export default function CanHoPage({ coQuyenSua, liveTick }) {
               <tr key={c.id}>
                 <td><strong>{c.maCanHo}</strong></td>
                 <td>{c.tang ?? '—'}</td>
-                <td>{c.dienTich}</td>
-                <td>{c.ghiChu || '—'}</td>
+                <td className="so">{c.dienTich}</td>
+                <td className="dai">{c.ghiChu || '—'}</td>
                 {coQuyenSua && (
-                  <td>
-                    <button className="secondary sm" onClick={() => startEdit(c)}>Sửa</button>
+                  <td className="viec">
+                    <button type="button" onClick={() => startEdit(c)}>Sửa</button>
                   </td>
                 )}
               </tr>
             ))}
             {data.trong && (
-              <tr><td colSpan={coQuyenSua ? 5 : 4} style={{ color: '#64748b' }}>Chưa có căn hộ nào.</td></tr>
+              <tr><td colSpan={coQuyenSua ? 5 : 4} className="trong">Chưa có căn hộ nào.</td></tr>
             )}
           </tbody>
         </table>

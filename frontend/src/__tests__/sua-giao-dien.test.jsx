@@ -85,7 +85,7 @@ const moKhoanThu = (props) => {
     [/dong-gop\/9\/huy$/, () => json({}), 'POST'], [/mo-chot$/, () => json({}), 'POST']);
   return render(<KhoanThuPage liveTick={0} {...props} />);
 };
-const xem = async (ten) => fireEvent.click(within((await screen.findByText(ten)).closest('tr')).getByRole('button', { name: /Xem kỳ/ }));
+const xem = async (ten) => fireEvent.click(within((await screen.findByText(ten)).closest('tr')).getByRole('button', { name: /^Xem (kỳ thu|đợt)$/ }));
 
 describe('Khoản thu', () => {
   it('chỉ người có quyền mới thấy Mở chốt, chỉ ở kỳ đã chốt, và phải xác nhận', async () => {
@@ -111,7 +111,7 @@ describe('Khoản thu', () => {
   it('US-013: xem, in giấy xác nhận đóng góp; hủy phiếu đó thì giấy tự đóng', async () => {
     moKhoanThu({ coQuyenDongGop: true });
     await xem('QKH');
-    fireEvent.click(await screen.findByRole('button', { name: 'Danh sách đóng góp' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Xem phiếu' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Giấy xác nhận' }));
     const khung = (await screen.findByText(/DG-000009/)).closest('.khung-in');
     expect(khung.textContent).toContain('15:00 20/12/2026');
@@ -125,8 +125,9 @@ describe('Khoản thu', () => {
 
   it('đổi sang tự nguyện thì đơn giá gõ từ trước không được gửi theo', async () => {
     moKhoanThu({ coQuyenSua: true });
+    fireEvent.click(screen.getByRole('button', { name: 'Thêm khoản thu' }));
     fireEvent.change(await screen.findByPlaceholderText('VD: 7.000'), { target: { value: 'abc' } });
-    const form = screen.getByRole('button', { name: 'Tạo khoản thu' }).closest('form');
+    const form = screen.getByRole('button', { name: 'Lưu khoản thu' }).closest('form');
     fireEvent.change(form.querySelector('select'), { target: { value: 'TU_NGUYEN' } });
     fireEvent.submit(form);
     await waitFor(() => expect(gui(/khoan-thu$/, 'POST')).toHaveLength(1));
@@ -159,8 +160,8 @@ describe('Công nợ', () => {
     const dong = (id, hanNop) => ({ id, hoId: id, maHo: `H${id}`, tenKhoanThu: 'Phí', hanNop, soPhaiThu: 5, soDaThu: 0, soConThieu: 5 });
     tra.push([/^\/api\/cong-no\?/, () => json({ thang: 1, nam: 2001, homNay: '2001-01-15', ds: [dong(1, '2001-01-14'), dong(2, '2001-01-15')], tongConThieu: 10, soHo: 2, coKy: true, soChuaLapDuoc: 0, coTrangSau: false })]);
     render(<CongNoPage liveTick={0} khoanThuTick={0} />);
-    expect((await screen.findByText('H1')).closest('tr').textContent).toContain('Quá hạn');
-    expect(screen.getByText('H2').closest('tr').textContent).not.toContain('Quá hạn');
+    expect((await screen.findByText('H1')).closest('tr').textContent).toContain('quá hạn');
+    expect(screen.getByText('H2').closest('tr').textContent).not.toMatch(/quá hạn/i);
   });
 
   it('Tình hình thu: gõ dở năm thì câu báo vẫn nói đúng năm của bảng', async () => {
@@ -179,10 +180,13 @@ it('Nộp tiền: lỗi số tiền của đóng góp không hiện ở ô nộp
     [/nop-tien\/ho\/1/, () => json({ phaiThu: [{ id: 10, hoId: 1, tenKhoanThu: 'Phí', thang: 12, nam: 2026, soPhaiThu: 5, soDaThu: 0, soConThieu: 5, coTheNop: true, trangThai: 'DA_LAP', nguoiDaiDien: 'An' }] })],
     [/^\/api\/dong-gop$/, () => json({ thongBao: 'Sai', loi: { soTien: 'Chưa nhập số tiền' } }, 400), 'POST']);
   render(<NopTienPage nguoiDung="em" coQuyenGhi coQuyenDongGop liveTick={0} hoTick={0} dotTick={0} />);
-  await waitFor(() => expect(screen.getAllByRole('option', { name: /^H1/ })).toHaveLength(2));
-  expect(screen.getAllByRole('option', { name: /^H2/ })).toHaveLength(1);
+  // Hai tab đều có ô chọn hộ; tab đang ẩn vẫn được dựng nên phải đếm cả nó.
+  const an = { hidden: true };
+  await waitFor(() => expect(screen.getAllByRole('option', { name: /^H1/, ...an })).toHaveLength(2));
+  expect(screen.getAllByRole('option', { name: /^H2/, ...an })).toHaveLength(1);
   fireEvent.change(screen.getAllByRole('option', { name: /^H1/ })[0].closest('select'), { target: { value: '1' } });
   fireEvent.click(await screen.findByRole('button', { name: 'Ghi nộp' }));
+  fireEvent.click(await screen.findByRole('tab', { name: 'Đóng góp tự nguyện' }));
   fireEvent.click(screen.getByRole('button', { name: 'Lưu đóng góp' }));
   const loi = await screen.findAllByText('Chưa nhập số tiền');
   expect(loi).toHaveLength(1);

@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { apiFetch, setToken } from '../api.js';
+import { DauTrang } from '../giaoDien.jsx';
 import { useMotLan } from '../motLan.js';
 
 export default function CaNhanPage({ onProfileUpdated }) {
@@ -63,21 +64,22 @@ export default function CaNhanPage({ onProfileUpdated }) {
 
   return (
     <div>
-      <div className="page-header">
-        <h1>Thông tin cá nhân (US-018)</h1>
-        <span className="badge">{info.tenVaiTro}</span>
-      </div>
+      <DauTrang ten="Cá nhân" />
 
       {msg && <div className="alert success">{msg}</div>}
       {err && <div className="alert error">{err}</div>}
 
-      <div className="card">
-        <h2>Cập nhật họ tên &amp; số điện thoại</h2>
+      <div className="khung-nhap">
+        <h2>Thông tin</h2>
         <form onSubmit={luuThongTin}>
           <div className="grid-2">
             <div className="field">
               <label>Tên đăng nhập</label>
               <input value={info.tenDangNhap} disabled />
+            </div>
+            <div className="field">
+              <label>Vai trò</label>
+              <input value={info.tenVaiTro} disabled />
             </div>
             <div className="field">
               <label>Họ tên *</label>
@@ -96,7 +98,7 @@ export default function CaNhanPage({ onProfileUpdated }) {
         </form>
       </div>
 
-      <div className="card">
+      <div className="khung-nhap">
         <h2>Đổi mật khẩu</h2>
         <form onSubmit={doiMatKhau}>
           <div className="grid-2">
@@ -106,8 +108,8 @@ export default function CaNhanPage({ onProfileUpdated }) {
               {fieldErr.matKhauCu && <span className="err">{fieldErr.matKhauCu}</span>}
             </div>
             <div className="field">
-              <label>Mật khẩu mới (8–64 ký tự) *</label>
-              <input type="password" value={mkForm.matKhauMoi} onChange={(e) => setMkForm({ ...mkForm, matKhauMoi: e.target.value })} />
+              <label>Mật khẩu mới *</label>
+              <input type="password" value={mkForm.matKhauMoi} placeholder="8 đến 64 ký tự" onChange={(e) => setMkForm({ ...mkForm, matKhauMoi: e.target.value })} />
               {fieldErr.matKhauMoi && <span className="err">{fieldErr.matKhauMoi}</span>}
             </div>
             <div className="field">

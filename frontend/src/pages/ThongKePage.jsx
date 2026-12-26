@@ -1,5 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { apiDownload, apiFetch, formatTien } from '../api.js';
+import { DauTrang } from '../giaoDien.jsx';
+import { hienNgay } from '../ngayGio.js';
 import TinhHinhThu from './TinhHinhThu.jsx';
 
 function formatLocalDate(d) {
@@ -47,14 +49,11 @@ export default function ThongKePage({ coQuyenXuat, coQuyenTinhHinh, liveTick }) 
 
   return (
     <div>
-      <div className="page-header">
-        <h1>Thống kê thực thu (US-015)</h1>
-        {coQuyenXuat && <button disabled={!data} onClick={xuat}>Xuất Excel (.xlsx)</button>}
-      </div>
+      <DauTrang ten="Thống kê" />
 
       {err && <div className="alert error">{err}</div>}
 
-      <div className="card">
+      <div className="khung-nhap">
         <form onSubmit={(e) => { e.preventDefault(); setRange({ tu, den }); }}>
           <div className="grid-2">
             <div className="field">
@@ -74,45 +73,30 @@ export default function ThongKePage({ coQuyenXuat, coQuyenTinhHinh, liveTick }) 
 
       {data && (
         <>
-          <p>Kết quả từ {data.tu} đến {data.den}</p>
-          <div className="stats">
-            <div className="stat-card">
-              <div className="label">Phí bắt buộc</div>
-              <div className="value">{formatTien(data.tongBatBuoc)}</div>
-            </div>
-            <div className="stat-card">
-              <div className="label">Đóng góp tự nguyện</div>
-              <div className="value">{formatTien(data.tongTuNguyen)}</div>
-            </div>
-            <div className="stat-card">
-              <div className="label">Tổng thực thu ({data.soGiaoDich} GD)</div>
-              <div className="value">{formatTien(data.tongCong)}</div>
-            </div>
-            <div className="stat-card">
-              <div className="label">Tiền mặt ({data.soGiaoDichTienMat || 0} GD)</div>
-              <div className="value">{formatTien(data.tongTienMat || 0)}</div>
-            </div>
-            <div className="stat-card">
-              <div className="label">Chuyển khoản ({data.soGiaoDichChuyenKhoan || 0} GD)</div>
-              <div className="value">{formatTien(data.tongChuyenKhoan || 0)}</div>
-            </div>
+          <div className="dau-khoi">
+            <h2>Thực thu từ {hienNgay(data.tu)} đến {hienNgay(data.den)}</h2>
+            {coQuyenXuat && <button type="button" className="secondary sm" onClick={xuat}>Xuất Excel</button>}
           </div>
+          <dl className="thong-tin so-lon">
+            <div><dt>Tổng thực thu</dt><dd>{formatTien(data.tongCong)}</dd><dd className="phu">{data.soGiaoDich} giao dịch</dd></div>
+            <div><dt>Phí bắt buộc</dt><dd>{formatTien(data.tongBatBuoc)}</dd></div>
+            <div><dt>Đóng góp tự nguyện</dt><dd>{formatTien(data.tongTuNguyen)}</dd></div>
+            <div><dt>Tiền mặt</dt><dd>{formatTien(data.tongTienMat || 0)}</dd><dd className="phu">{data.soGiaoDichTienMat || 0} giao dịch</dd></div>
+            <div><dt>Chuyển khoản</dt><dd>{formatTien(data.tongChuyenKhoan || 0)}</dd><dd className="phu">{data.soGiaoDichChuyenKhoan || 0} giao dịch</dd></div>
+          </dl>
 
           {Number(data.tongCong) > 0 && (
             <div className="card">
-              <h2>Biểu đồ cơ cấu thực thu</h2>
+              <h2>Cơ cấu thực thu</h2>
               {[...data.batBuoc, ...data.tuNguyen].map((d) => {
                 const pct = Math.max(1, Math.round((Number(d.tong) / Number(data.tongCong)) * 100));
-                const color = d.loai === 'BAT_BUOC' ? '#2563eb' : '#16a34a';
                 return (
-                  <div key={d.maKhoanThu} style={{ marginBottom: 10 }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13, marginBottom: 4 }}>
-                      <span><strong>{d.tenKhoanThu}</strong> ({d.soGiaoDich} GD)</span>
-                      <span><strong>{formatTien(d.tong)}</strong> ({pct}%)</span>
+                  <div key={d.maKhoanThu} style={{ marginBottom: 14 }}>
+                    <div className="dau-khoi" style={{ margin: 0 }}>
+                      <span>{d.tenKhoanThu}</span>
+                      <span className="so">{formatTien(d.tong)}, {pct}%</span>
                     </div>
-                    <div style={{ background: '#e2e8f0', borderRadius: 6, height: 10, overflow: 'hidden' }}>
-                      <div style={{ width: `${pct}%`, background: color, height: '100%' }} />
-                    </div>
+                    <div className="thanh-ty-le"><div style={{ width: `${pct}%` }} /></div>
                   </div>
                 );
               })}
@@ -123,19 +107,19 @@ export default function ThongKePage({ coQuyenXuat, coQuyenTinhHinh, liveTick }) 
             <h2>Phí bắt buộc</h2>
             <table>
               <thead>
-                <tr><th>Mã</th><th>Tên khoản thu</th><th>Số giao dịch</th><th>Thực thu</th></tr>
+                <tr><th>Mã</th><th>Tên khoản thu</th><th className="so">Số giao dịch</th><th className="so">Thực thu</th></tr>
               </thead>
               <tbody>
                 {data.batBuoc.map((d) => (
                   <tr key={d.maKhoanThu}>
-                    <td><strong>{d.maKhoanThu}</strong></td>
+                    <td>{d.maKhoanThu}</td>
                     <td>{d.tenKhoanThu}</td>
-                    <td>{d.soGiaoDich}</td>
-                    <td><strong>{formatTien(d.tong)}</strong></td>
+                    <td className="so">{d.soGiaoDich}</td>
+                    <td className="so"><strong>{formatTien(d.tong)}</strong></td>
                   </tr>
                 ))}
                 {data.batBuoc.length === 0 && (
-                  <tr><td colSpan={4} style={{ color: '#64748b' }}>Không có giao dịch phí bắt buộc trong khoảng này.</td></tr>
+                  <tr><td colSpan={4} className="trong">Không có giao dịch phí bắt buộc trong khoảng này.</td></tr>
                 )}
               </tbody>
             </table>
@@ -145,19 +129,19 @@ export default function ThongKePage({ coQuyenXuat, coQuyenTinhHinh, liveTick }) 
             <h2>Đóng góp tự nguyện</h2>
             <table>
               <thead>
-                <tr><th>Mã</th><th>Tên khoản thu</th><th>Số giao dịch</th><th>Thực thu</th></tr>
+                <tr><th>Mã</th><th>Tên khoản thu</th><th className="so">Số giao dịch</th><th className="so">Thực thu</th></tr>
               </thead>
               <tbody>
                 {data.tuNguyen.map((d) => (
                   <tr key={d.maKhoanThu}>
-                    <td><strong>{d.maKhoanThu}</strong></td>
+                    <td>{d.maKhoanThu}</td>
                     <td>{d.tenKhoanThu}</td>
-                    <td>{d.soGiaoDich}</td>
-                    <td><strong>{formatTien(d.tong)}</strong></td>
+                    <td className="so">{d.soGiaoDich}</td>
+                    <td className="so"><strong>{formatTien(d.tong)}</strong></td>
                   </tr>
                 ))}
                 {data.tuNguyen.length === 0 && (
-                  <tr><td colSpan={4} style={{ color: '#64748b' }}>Không có giao dịch đóng góp tự nguyện trong khoảng này.</td></tr>
+                  <tr><td colSpan={4} className="trong">Không có giao dịch đóng góp tự nguyện trong khoảng này.</td></tr>
                 )}
               </tbody>
             </table>

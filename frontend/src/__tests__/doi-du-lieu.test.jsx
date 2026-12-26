@@ -22,12 +22,12 @@ it('US-007 AC2 – xóa lọc thất bại thì không xuất toàn bộ thay ch
   await screen.findByText('NK1');
   fireEvent.click(screen.getByText('Xóa lọc'));
   await screen.findByText('Lỗi tải lại');
-  const nut = screen.queryByText(/Xuất Excel/);
+  const nut = screen.queryByText('Xuất Excel trang này');
   expect(nut).toBeEnabled();
   await act(async () => { fireEvent.click(nut); });
   expect(apiDownload).toHaveBeenCalledTimes(1);
-  expect(apiDownload.mock.calls[0][0]).toBe('/api/nhan-khau/xuat?maHo=H001&page=0&size=100');
-  await act(async () => { fireEvent.click(screen.getByText('Xuất toàn bộ kết quả lọc')); });
+  expect(apiDownload.mock.calls[0][0]).toBe('/api/nhan-khau/xuat?maHo=H001&page=0&size=20');
+  await act(async () => { fireEvent.click(screen.getByText('Xuất Excel tất cả')); });
   expect(apiDownload.mock.calls[1][0]).toBe('/api/nhan-khau/xuat?maHo=H001');
 });
 
@@ -36,14 +36,14 @@ it('US-015 – đổi khoảng ngày thất bại thì không xuất khoảng m�
   apiFetch.mockImplementationOnce(async url => ({ ...cu, ...Object.fromEntries(new URL(url, 'http://localhost').searchParams) }))
     .mockRejectedValueOnce(Error('Lỗi tải lại'));
   const { container } = render(<ThongKePage coQuyenXuat liveTick={0} />);
-  await screen.findByText(/5 GD/);
+  await screen.findByText(/5 giao dịch/);
   const loc = new URL(apiFetch.mock.calls[0][0], 'http://localhost').searchParams;
   const tu = (Number(loc.get('tu').slice(0, 4)) - 1) + '-01-01';
   fireEvent.change(container.querySelector('input'), { target: { value: tu } });
   fireEvent.click(screen.getByText('Xem thống kê'));
   await screen.findByText('Lỗi tải lại');
   const nut = screen.queryByText(/Xuất Excel/);
-  expect(screen.getByText(/5 GD/)).toBeInTheDocument();
+  expect(screen.getByText(/5 giao dịch/)).toBeInTheDocument();
   expect(nut).toBeEnabled();
   await act(async () => { fireEvent.click(nut); });
   expect(apiDownload).toHaveBeenCalledTimes(1);
@@ -102,7 +102,7 @@ it('chuyển sang tháng 6 khi phản hồi chậm, không gửi điều chỉnh
     throw Error(url);
   });
   render(<KhoanThuPage coQuyenSua coQuyenPhaiThu liveTick={0} />);
-  fireEvent.click(await screen.findByText('Xem kỳ / đợt'));
+  fireEvent.click(await screen.findByText(/^Xem (kỳ thu|đợt)$/));
   const nut = await screen.findAllByText('Bảng phải thu');
   fireEvent.click(nut[0]);
   await screen.findByText('Điều chỉnh');
@@ -110,7 +110,7 @@ it('chuyển sang tháng 6 khi phản hồi chậm, không gửi điều chỉnh
   const sua = screen.queryByText('Điều chỉnh');
   if (sua && !sua.disabled) fireEvent.click(sua);
   await act(async () => { traLoi(bang(6)); });
-  await screen.findByText(/Bảng phải thu — Dịch vụ .*6\/2026/);
+  await screen.findByText(/Bảng phải thu — Dịch vụ, tháng 6\/2026/);
   if (screen.queryByText('Lưu điều chỉnh')) {
     fireEvent.change(screen.getByPlaceholderText('0 nếu miễn toàn bộ'), { target: { value: '50000' } });
     fireEvent.change(screen.getByPlaceholderText(/VD: Miễn giảm/), { target: { value: 'Miễn giảm tháng 6' } });

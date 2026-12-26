@@ -27,8 +27,8 @@ export default function SuaNhanKhau({ hoId, nhanKhau: n, laChuHo, onDong, onXong
   };
 
   return (
-    <div className="card">
-      <h2>Sửa hồ sơ {n.maNhanKhau}</h2>
+    <div className="khung-nhap">
+      <h2>Sửa hồ sơ {n.hoTen}</h2>
       {loi.chung && <div className="alert error">{loi.chung}</div>}
       <form onSubmit={luu}>
         <div className="grid-2">

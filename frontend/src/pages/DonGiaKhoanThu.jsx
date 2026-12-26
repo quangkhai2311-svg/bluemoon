@@ -36,29 +36,30 @@ export default function DonGiaKhoanThu({ chiTiet, coQuyenSua, coQuyenDoiGia = co
       {loi.chung && <div className="alert error">{loi.chung}</div>}
       {k.loai === 'BAT_BUOC' && (
         <>
-          <h3 style={{ fontSize: 15 }}>Đơn giá theo thời gian</h3>
+          <h3>Đơn giá đã áp dụng</h3>
           <table>
-            <thead><tr><th>Áp dụng từ kỳ</th><th>Đơn giá</th><th>Người đặt</th></tr></thead>
+            <thead><tr><th>Áp dụng từ kỳ</th><th className="so">Đơn giá</th><th>Người đặt</th></tr></thead>
             <tbody>
               {bangGia.map((g) => (
                 <tr key={g.tuThang || 'dau'}>
                   <td>{g.tuThang ? `Tháng ${thangCua(g.tuThang)}` : 'Ban đầu'}</td>
-                  <td>{formatTien(g.donGia)}</td>
+                  <td className="so">{formatTien(g.donGia)}</td>
                   <td>{g.nguoiDat}</td>
                 </tr>
               ))}
             </tbody>
           </table>
           {coQuyenDoiGia && (
-            <form style={{ marginTop: 12 }} onSubmit={(e) => {
+            <form className="khung-nhap" style={{ marginTop: 20 }} onSubmit={(e) => {
               e.preventDefault();
               gui(`/api/khoan-thu/${k.id}/don-gia`, 'POST',
                 { thang: Number(gia.thang), nam: Number(gia.nam), donGia: gia.donGia, phienBan: k.phienBan },
                 `Đơn giá mới áp dụng từ kỳ tháng ${gia.thang}/${gia.nam}, các kỳ đã lập không đổi`);
             }}>
+              <h3>Đổi đơn giá</h3>
               <div className="grid-2">
                 <div className="field">
-                  <label htmlFor="gia-moi">Đơn giá mới (đồng) *</label>
+                  <label htmlFor="gia-moi">Đơn giá mới, đồng *</label>
                   <input id="gia-moi" value={gia.donGia} placeholder="VD: 8.000"
                          onChange={(e) => setGia({ ...gia, donGia: e.target.value })} />
                   {loi.donGia && <span className="err">{loi.donGia}</span>}
@@ -76,13 +77,14 @@ export default function DonGiaKhoanThu({ chiTiet, coQuyenSua, coQuyenDoiGia = co
                   {loi.nam && <span className="err">{loi.nam}</span>}
                 </div>
               </div>
-              <div className="actions"><button type="submit" disabled={saving}>Đổi đơn giá</button></div>
+              <div className="actions"><button type="submit" disabled={saving}>Lưu đơn giá</button></div>
             </form>
           )}
         </>
       )}
       {coQuyenSua && (
-        <form style={{ marginTop: 12 }} onSubmit={(e) => { e.preventDefault(); luuThongTin(k.ngungApDung, 'Đã lưu khoản thu'); }}>
+        <form className="khung-nhap" onSubmit={(e) => { e.preventDefault(); luuThongTin(k.ngungApDung, 'Đã lưu khoản thu'); }}>
+          <h3>Thông tin khoản thu</h3>
           <div className="grid-2">
             <div className="field">
               <label htmlFor="kt-ten">Tên khoản thu *</label>
@@ -96,8 +98,8 @@ export default function DonGiaKhoanThu({ chiTiet, coQuyenSua, coQuyenDoiGia = co
             </div>
           </div>
           <div className="actions">
-            <button type="submit" className="secondary" disabled={saving}>Lưu thông tin</button>
-            <button type="button" className={k.ngungApDung ? 'secondary' : 'danger'} disabled={saving}
+            <button type="submit" disabled={saving}>Lưu thông tin</button>
+            <button type="button" className="secondary" disabled={saving}
                     onClick={() => luuThongTin(!k.ngungApDung, k.ngungApDung ? 'Đã áp dụng lại khoản thu' : 'Đã ngừng khoản thu, các kỳ đã lập vẫn thu tiếp')}>
               {k.ngungApDung ? 'Áp dụng lại' : 'Ngừng áp dụng'}
             </button>

@@ -41,7 +41,7 @@ describe('Hồi quy sửa lỗi frontend', () => {
     await screen.findByRole('option', { name: /H1/ });
     fireEvent.change(screen.getByRole('combobox'), { target: { value: '1' } });
     fireEvent.click(await screen.findByRole('button', { name: 'Ghi nộp' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Lưu giao dịch nộp tiền' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Lưu lần nộp' }));
 
     await screen.findByRole('button', { name: 'Gửi lại' });
     const luu = JSON.parse(localStorage.getItem('bluemoon_cho_ket_qua:thuquy'));
@@ -70,14 +70,14 @@ describe('Hồi quy sửa lỗi frontend', () => {
     await screen.findByRole('option', { name: /H1/ });
     fireEvent.change(screen.getByRole('combobox'), { target: { value: '1' } });
     fireEvent.click(await screen.findByRole('button', { name: 'Ghi nộp' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Lưu giao dịch nộp tiền' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Lưu lần nộp' }));
     await screen.findByRole('button', { name: 'Gửi lại' });
     expect(lanPost).toBe(1);
 
     // Sửa số tiền trên form rồi bấm Lưu trực tiếp -> phải bị chặn và giữ nguyên payload 500000 ban đầu
-    const inputTien = screen.getByRole('heading', { name: /Ghi nhận lần nộp/ }).closest('form').querySelector('input');
+    const inputTien = screen.getByRole('heading', { name: /^Ghi nộp / }).closest('form').querySelector('input');
     fireEvent.change(inputTien, { target: { value: '100000' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Lưu giao dịch nộp tiền' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Lưu lần nộp' }));
     await screen.findByText(/Còn lần lưu chưa rõ kết quả/);
     expect(lanPost).toBe(1);
     const luu = JSON.parse(localStorage.getItem('bluemoon_cho_ket_qua:thuquy'));
@@ -105,6 +105,7 @@ describe('Hồi quy sửa lỗi frontend', () => {
     }));
 
     render(<NopTienPage nguoiDung="admin" coQuyenGhi coQuyenIn liveTick={0} hoTick={0} dotTick={0} />);
+    fireEvent.click(await screen.findByRole('tab', { name: 'Lịch sử nộp' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Phiếu thu' }));
     await screen.findByText(/NT-000007/);
     fireEvent.click(screen.getByRole('button', { name: 'In phiếu' }));
@@ -204,7 +205,7 @@ describe('Hồi quy sửa lỗi frontend', () => {
     }));
 
     const { rerender } = render(<KhoanThuPage liveTick={0} />);
-    fireEvent.click(await screen.findByRole('button', { name: 'Xem kỳ / đợt' }));
+    fireEvent.click(await screen.findByRole('button', { name: /^Xem (kỳ thu|đợt)$/ }));
     fireEvent.click(await screen.findByRole('button', { name: 'Bảng phải thu' }));
     await screen.findByText(/Bảng phải thu — Phí DV/);
     expect(soLanGoiKy).toBe(1);

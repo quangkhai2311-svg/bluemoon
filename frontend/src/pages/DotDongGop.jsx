@@ -1,6 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { apiDownload, apiFetch, formatTien } from '../api.js';
-import { hienThoiDiem } from '../ngayGio.js';
+import { HienRa } from '../giaoDien.jsx';
+import { ChiaTrang } from '../PhanTrang.jsx';
+import { hienNgay, hienThoiDiem } from '../ngayGio.js';
 import { thuocTinhNutSuaHuy } from '../quyenPhieu.js';
 
 /**
@@ -69,10 +71,11 @@ export default function DotDongGop({
   return (
     <>
       {coQuyenMoDot && !chiTiet.khoanThu.ngungApDung && (
-        <form onSubmit={moDot} style={{ marginBottom: 16 }}>
+        <form className="khung-nhap" onSubmit={moDot}>
+          <h3>Mở đợt đóng góp</h3>
           <div className="grid-2">
             <div className="field">
-              <label>Tên đợt đóng góp *</label>
+              <label>Tên đợt *</label>
               <input value={dotForm.tenDot} disabled={dangMo} onChange={(e) => setDotForm({ ...dotForm, tenDot: e.target.value })} placeholder="VD: Quỹ khuyến học 2026" />
               {fieldErr.tenDot && <span className="err">{fieldErr.tenDot}</span>}
             </div>
@@ -88,62 +91,66 @@ export default function DotDongGop({
             </div>
           </div>
           <div className="actions">
-            <button type="submit" disabled={dangMo}>Mở đợt đóng góp</button>
+            <button type="submit" disabled={dangMo}>Mở đợt</button>
           </div>
         </form>
       )}
-      <table>
+      <ChiaTrang ds={chiTiet.dsDot}>{(dong) => (
+<table>
         <thead>
           <tr>
             <th>Tên đợt</th>
             <th>Thời gian nhận</th>
             <th>Người mở</th>
-            <th>Thao tác</th>
+            <th aria-label="Thao tác" />
           </tr>
         </thead>
         <tbody>
-          {chiTiet.dsDot.map((d) => (
-            <tr key={d.id}>
+          {dong.map((d) => (
+            <tr key={d.id} className={d.id === dotDetail?.dot.id ? 'dang-chon' : undefined}>
               <td><strong>{d.tenDot}</strong></td>
-              <td>{d.ngayBatDau} → {d.ngayKetThuc}</td>
+              <td>{hienNgay(d.ngayBatDau)} đến {hienNgay(d.ngayKetThuc)}</td>
               <td>{d.nguoiMo}</td>
-              <td style={{ display: 'flex', gap: 6 }}>
-                {coQuyenXemDongGop && <button className="secondary sm" onClick={() => xemDot(d.id)}>Danh sách đóng góp</button>}
-                {coQuyenXuat && <button className="secondary sm" onClick={() => xuatDotExcel(d.id)}>Xuất Excel</button>}
+              <td className="viec">
+                {coQuyenXemDongGop && <button type="button" onClick={() => xemDot(d.id)}>Xem phiếu</button>}
+                {coQuyenXuat && <button type="button" onClick={() => xuatDotExcel(d.id)}>Xuất Excel</button>}
               </td>
             </tr>
           ))}
           {chiTiet.dsDot.length === 0 && (
-            <tr><td colSpan={4} style={{ color: '#64748b' }}>Chưa có đợt đóng góp nào.</td></tr>
+            <tr><td colSpan={4} className="trong">Chưa có đợt đóng góp nào.</td></tr>
           )}
         </tbody>
       </table>
+      )}</ChiaTrang>
 
       {dotDetail && (
-        <div style={{ marginTop: 16, paddingTop: 12, borderTop: '1px solid #e2e8f0' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
-            <h3 style={{ fontSize: 15 }}>Đợt: {dotDetail.dot.tenDot} — Tổng hợp lệ: {formatTien(dotDetail.tong)}</h3>
+        <HienRa key={dotDetail.dot.id}>
+        <div style={{ marginTop: 28 }}>
+          <div className="dau-khoi">
+            <h3>{dotDetail.dot.tenDot}: đã nhận {formatTien(dotDetail.tong)}</h3>
             <button type="button" className="secondary sm" onClick={() => xemDot(null)}>Đóng</button>
           </div>
-          <table>
+          <ChiaTrang ds={dotDetail.ds}>{(dong) => (
+<table>
             <thead>
-              <tr><th>Thời điểm</th><th>Hộ</th><th>Số tiền</th><th>Hình thức</th><th>Trạng thái</th><th>Thao tác</th></tr>
+              <tr><th>Thời điểm</th><th>Hộ</th><th className="so">Số tiền</th><th>Hình thức</th><th>Trạng thái</th><th aria-label="Thao tác" /></tr>
             </thead>
             <tbody>
-              {dotDetail.ds.map((dg) => {
+              {dong.map((dg) => {
                 const daHuy = dg.trangThai === 'DA_HUY';
                 const nutSuaHuy = thuocTinhNutSuaHuy(dg);
                 return (
-                  <tr key={dg.id} style={daHuy ? { opacity: 0.65 } : undefined}>
+                  <tr key={dg.id} className={daHuy ? 'da-huy' : undefined}>
                     <td>{hienThoiDiem(dg.thoiDiem)}</td>
-                    <td><strong>{dg.maHo}</strong> ({dg.maCanHo})</td>
-                    <td style={daHuy ? { textDecoration: 'line-through' } : undefined}>{formatTien(dg.soTien)}</td>
+                    <td><strong>{dg.maHo}</strong> căn {dg.maCanHo}</td>
+                    <td className="so">{formatTien(dg.soTien)}</td>
                     <td>{dg.tenHinhThuc}</td>
                     <td>{daHuy ? <span className="badge off" title={dg.lyDoHuy}>Đã hủy</span> : <span className="badge ok">Hợp lệ</span>}</td>
-                    <td style={{ display: 'flex', gap: 6 }}>
-                      <button type="button" className="secondary sm" onClick={() => xacNhan.mo('dong-gop', dg.id)}>Giấy xác nhận</button>
+                    <td className="viec">
+                      <button type="button" onClick={() => xacNhan.mo('dong-gop', dg.id)}>Giấy xác nhận</button>
                       {coQuyenDongGop && !daHuy && (
-                        <button type="button" className="secondary sm" {...nutSuaHuy} onClick={() => huyDongGop(dg.id, dotDetail.dot.id)}>
+                        <button type="button" className="danger" {...nutSuaHuy} onClick={() => huyDongGop(dg.id, dotDetail.dot.id)}>
                           Hủy
                         </button>
                       )}
@@ -152,11 +159,13 @@ export default function DotDongGop({
                 );
               })}
               {dotDetail.ds.length === 0 && (
-                <tr><td colSpan={6} style={{ color: '#64748b' }}>Chưa có hộ nào đóng góp trong đợt này.</td></tr>
+                <tr><td colSpan={6} className="trong">Chưa có hộ nào đóng góp trong đợt này.</td></tr>
               )}
             </tbody>
           </table>
+          )}</ChiaTrang>
         </div>
+        </HienRa>
       )}
     </>
   );

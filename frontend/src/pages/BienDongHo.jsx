@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import ChonHo from '../ChonHo.jsx';
-import { PhanTrang, useDanhSach } from '../PhanTrang.jsx';
+import { PhanTrang, SO_MUC_O_CHON, useDanhSach } from '../PhanTrang.jsx';
 import { apiFetch } from '../api.js';
 
 /** Form đổi chủ hộ, tách hộ, nhập hộ, đóng hộ. Gắn lại mỗi lần mở nên giữ đúng phiên bản hộ lúc người dùng bắt đầu nhập. */
@@ -14,7 +14,7 @@ export default function BienDongHo({ kieu, ho, dangO, onXong, onDong }) {
   const [saving, setSaving] = useState(false);
   const [err, setErr] = useState('');
   const [loi, setLoi] = useState({});
-  const canHo = useDanhSach(kieu === 'TACH' ? '/api/can-ho' : null, 0, setErr);
+  const canHo = useDanhSach(kieu === 'TACH' ? '/api/can-ho' : null, 0, setErr, SO_MUC_O_CHON);
 
   const nhap = (ten) => ({ value: f[ten], onChange: (e) => setF({ ...f, [ten]: e.target.value }) });
   const o = (nhan, ten, truong, props = {}) => (
@@ -76,7 +76,7 @@ export default function BienDongHo({ kieu, ho, dangO, onXong, onDong }) {
   }
 
   return (
-    <div className="card">
+    <div className="khung-nhap">
       <h2>{{ CHU_HO: ho.chuHoId ? 'Đổi chủ hộ' : 'Chọn chủ hộ', TACH: 'Tách hộ', NHAP: 'Nhập vào hộ khác', DONG: 'Đóng hộ' }[kieu]}</h2>
       {err && <div className="alert error">{err}</div>}
       <form onSubmit={luu}>
@@ -85,8 +85,8 @@ export default function BienDongHo({ kieu, ho, dangO, onXong, onDong }) {
             <div className="field">
               <label htmlFor="bdh-chu-ho">Chủ hộ mới *</label>
               <select id="bdh-chu-ho" value={chuHoId} onChange={(e) => chonChuHo(e.target.value)}>
-                <option value="">-- Chọn người đang ở --</option>
-                {dangO.filter(n => n.id !== ho.chuHoId).map(n => <option key={n.id} value={n.id}>{n.maNhanKhau} — {n.hoTen}</option>)}
+                <option value="">Chọn người đang ở</option>
+                {dangO.filter(n => n.id !== ho.chuHoId).map(n => <option key={n.id} value={n.id}>{n.maNhanKhau} {n.hoTen}</option>)}
               </select>
               {loi.nhanKhauId && <span className="err">{loi.nhanKhauId}</span>}
             </div>
@@ -104,7 +104,7 @@ export default function BienDongHo({ kieu, ho, dangO, onXong, onDong }) {
                   <tr key={n.id}>
                     <td><input type="checkbox" aria-label={`Tách ${n.hoTen}`} disabled={n.id === ho.chuHoId}
                                checked={chon.includes(n.id)} onChange={() => doiChon(n.id)} /></td>
-                    <td>{n.maNhanKhau} — {n.hoTen}{n.id === ho.chuHoId && ' (chủ hộ, ở lại)'}</td>
+                    <td>{n.hoTen}{n.id === ho.chuHoId && ', chủ hộ, ở lại'}</td>
                     <td>{chon.includes(n.id) && (
                       <input type="radio" name="bdh-chu-ho-moi" aria-label={`${n.hoTen} làm chủ hộ mới`}
                              checked={chuHoId === String(n.id)} onChange={() => setChuHoId(String(n.id))} />
@@ -119,10 +119,10 @@ export default function BienDongHo({ kieu, ho, dangO, onXong, onDong }) {
             <div className="grid-2">
               {o('Mã hộ mới *', 'maHo', 'maHo')}
               <div className="field">
-                <label htmlFor="bdh-can-ho">Căn hộ mới * (căn chưa có hộ ở)</label>
+                <label htmlFor="bdh-can-ho">Căn hộ mới, chưa có hộ ở *</label>
                 <select id="bdh-can-ho" {...nhap('canHoId')}>
-                  <option value="">-- Chọn căn hộ --</option>
-                  {canHo.list.filter(c => c.id !== ho.canHoId).map(c => <option key={c.id} value={c.id}>{c.maCanHo} ({c.dienTich} m²)</option>)}
+                  <option value="">Chọn căn hộ</option>
+                  {canHo.list.filter(c => c.id !== ho.canHoId).map(c => <option key={c.id} value={c.id}>{c.maCanHo}, {c.dienTich} m²</option>)}
                 </select>
                 <PhanTrang data={canHo} onChange={() => setF({ ...f, canHoId: '' })} />
                 {loi.canHoId && <span className="err">{loi.canHoId}</span>}
@@ -135,12 +135,11 @@ export default function BienDongHo({ kieu, ho, dangO, onXong, onDong }) {
         {kieu === 'NHAP' && (
           <>
             <p>
-              {dangO.length} người đang ở chuyển sang hộ được chọn, chủ hộ bên đó giữ nguyên. Sau đó hộ {ho.maHo} đóng hẳn,
-              không mở lại được, và căn {ho.maCanHo} thành căn trống.
+              {dangO.length} người chuyển sang hộ được chọn. Hộ {ho.maHo} đóng hẳn, không mở lại được.
             </p>
             <div className="grid-2">
               <div className="field">
-                <label>Nhập vào hộ * (hộ đang có chủ hộ)</label>
+                <label>Nhập vào hộ đang có chủ hộ *</label>
                 <ChonHo nhan="Hộ nhận" value={hoDichId} onChange={setHoDichId} liveTick={0} disabled={saving} onError={setErr}
                         loc={(h) => h.id !== ho.id && !h.ngayDong && !!h.chuHoId} />
                 {loi.hoDichId && <span className="err">{loi.hoDichId}</span>}
@@ -156,8 +155,7 @@ export default function BienDongHo({ kieu, ho, dangO, onXong, onDong }) {
         {kieu === 'DONG' && (
           <>
             <p>
-              {dangO.length > 0 ? `${dangO.length} người đang ở sẽ được ghi chuyển đi cùng ngày. ` : ''}
-              Căn {ho.maCanHo} được trả lại cho hộ khác. Hộ đã đóng không mở lại được, nhưng lịch sử và phiếu thu vẫn còn.
+              {dangO.length > 0 ? `${dangO.length} người đang ở sẽ được ghi chuyển đi cùng ngày. ` : ''}Hộ đã đóng không mở lại được.
             </p>
             <div className="grid-2">
               {o('Ngày đóng *', 'ngay', 'ngayDong', { type: 'date' })}

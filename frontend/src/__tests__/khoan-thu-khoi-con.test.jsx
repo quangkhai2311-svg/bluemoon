@@ -24,7 +24,7 @@ beforeEach(() => {
 });
 
 const chon = async (ma) => {
-  fireEvent.click(within((await screen.findByText(ma)).closest('tr')).getByRole('button', { name: 'Xem kỳ / đợt' }));
+  fireEvent.click(within((await screen.findByText(ma)).closest('tr')).getByRole('button', { name: /^Xem (kỳ thu|đợt)$/ }));
   await screen.findByRole('heading', { name: new RegExp(`^${ma} —`) });
 };
 const o = (nhan) => screen.getByText(nhan).parentElement.querySelector('input');
@@ -49,18 +49,18 @@ it('đổi sang khoản khác vẫn còn tháng đang gõ, nhưng bỏ bảng d�
 it('đổi sang khoản tự nguyện khác vẫn còn tên đợt đang gõ', async () => {
   mo();
   await chon('K3');
-  fireEvent.change(o('Tên đợt đóng góp *'), { target: { value: 'Quỹ 2026' } });
+  fireEvent.change(o('Tên đợt *'), { target: { value: 'Quỹ 2026' } });
   await chon('K4');
-  expect(o('Tên đợt đóng góp *').value).toBe('Quỹ 2026');
+  expect(o('Tên đợt *').value).toBe('Quỹ 2026');
 });
 
 it('bấm đúp chỉ mở một đợt, kể cả khi đổi sang khoản khác lúc chưa có trả lời', async () => {
   mo();
   await chon('K3');
-  const form = screen.getByRole('button', { name: 'Mở đợt đóng góp' }).closest('form');
+  const form = screen.getByRole('button', { name: 'Mở đợt' }).closest('form');
   await act(async () => { fireEvent.submit(form); fireEvent.submit(form); });
   await chon('K4');
-  await waitFor(() => expect(screen.getByRole('button', { name: 'Mở đợt đóng góp' })).toBeDisabled());
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Mở đợt' })).toBeDisabled());
   expect(ghi).toEqual(['/api/khoan-thu/3/dot']);
 });
 

@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { apiFetch } from '../api.js';
 import { useMotLan } from '../motLan.js';
 
-/** US-003 AC3, AC4: sửa người đại diện và số điện thoại. Hộ đã gắn chủ hộ thì tên theo hồ sơ của người đó. */
+/** Sửa người đại diện và số điện thoại. Hộ đã gắn chủ hộ thì tên theo hồ sơ của người đó. */
 export default function SuaHo({ ho, onDong, onXong }) {
   const [f, setF] = useState({ nguoiDaiDien: ho.nguoiDaiDien, soDienThoai: ho.soDienThoai || '', phienBan: ho.phienBan });
   const [loi, setLoi] = useState({});
@@ -22,13 +22,13 @@ export default function SuaHo({ ho, onDong, onXong }) {
   };
 
   return (
-    <div className="card">
+    <div className="khung-nhap">
       <h2>Sửa thông tin hộ {ho.maHo}</h2>
       {loi.chung && <div className="alert error">{loi.chung}</div>}
       <form onSubmit={luu}>
         <div className="grid-2">
           <div className="field">
-            <label htmlFor="sua-ho-dai-dien">{ho.chuHoId ? 'Chủ hộ (dùng Đổi chủ hộ để thay)' : 'Người đại diện *'}</label>
+            <label htmlFor="sua-ho-dai-dien">{ho.chuHoId ? 'Chủ hộ, dùng Đổi chủ hộ để thay' : 'Người đại diện *'}</label>
             <input id="sua-ho-dai-dien" value={f.nguoiDaiDien} disabled={!!ho.chuHoId}
                    onChange={(e) => setF({ ...f, nguoiDaiDien: e.target.value })} />
             {loi.nguoiDaiDien && <span className="err">{loi.nguoiDaiDien}</span>}

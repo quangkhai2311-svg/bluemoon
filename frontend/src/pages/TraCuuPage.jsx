@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
-import { useTrangBaoCao } from '../PhanTrang.jsx';
+import { ChuyenTrang, useTrangBaoCao } from '../PhanTrang.jsx';
 import { Link } from 'react-router-dom';
+import { DauTrang } from '../giaoDien.jsx';
+import { hienNgay } from '../ngayGio.js';
 import { apiDownload } from '../api.js';
 
 export default function TraCuuPage({ coQuyenXuat, coQuyenXemCccd = coQuyenXuat, liveTick }) {
@@ -40,17 +42,11 @@ export default function TraCuuPage({ coQuyenXuat, coQuyenXemCccd = coQuyenXuat, 
 
   return (
     <div>
-      <div className="page-header">
-        <h1>Tra cứu cư dân (US-007)</h1>
-        {coQuyenXuat && <div className="actions">
-          <button disabled={!path} onClick={() => xuat(false)}>Xuất Excel trang này</button>
-          <button className="secondary" disabled={!path} onClick={() => xuat(true)}>Xuất toàn bộ kết quả lọc</button>
-        </div>}
-      </div>
+      <DauTrang ten="Tra cứu cư dân" />
 
       {err && <div className="alert error">{err}</div>}
 
-      <div className="card">
+      <div className="khung-nhap">
         <form onSubmit={(e) => { e.preventDefault(); load(pathFor(filter)); }}>
           <div className="grid-2">
             <div className="field">
@@ -68,7 +64,7 @@ export default function TraCuuPage({ coQuyenXuat, coQuyenXemCccd = coQuyenXuat, 
             <div className="field">
               <label>Loại cư trú</label>
               <select value={filter.loai} onChange={(e) => setFilter({ ...filter, loai: e.target.value })}>
-                <option value="">Tất cả đang ở</option>
+                <option value="">Mọi người đang ở</option>
                 <option value="THUONG_TRU">Thường trú</option>
                 <option value="TAM_TRU">Tạm trú</option>
                 <option value="TAM_VANG">Tạm vắng</option>
@@ -94,29 +90,26 @@ export default function TraCuuPage({ coQuyenXuat, coQuyenXemCccd = coQuyenXuat, 
       </div>
 
       <div className="card">
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
-          <h2 style={{ margin: 0 }}>Kết quả trang {page + 1}{data && ` (${list.length} nhân khẩu)`}</h2>
-          <div style={{ display: 'flex', gap: 6 }}>
-            <button className="secondary sm" disabled={page === 0} onClick={() => changePage(page - 1)}>
-              ← Trang trước
-            </button>
-            <button className="secondary sm" disabled={!hasNext} onClick={() => changePage(page + 1)}>
-              Trang sau →
-            </button>
-          </div>
+        <div className="dau-khoi">
+          <h2>{data && !page && !hasNext ? `${list.length} nhân khẩu` : 'Kết quả'}</h2>
+          {coQuyenXuat && <div className="actions" style={{ margin: 0 }}>
+            <button type="button" className="secondary sm" disabled={!path} onClick={() => xuat(false)}>Xuất Excel trang này</button>
+            <button type="button" className="secondary sm" disabled={!path} onClick={() => xuat(true)}>Xuất Excel tất cả</button>
+          </div>}
         </div>
         <table>
           <thead>
             <tr>
-              <th>Mã NK</th>
+              <th>Mã</th>
               <th>Họ tên</th>
               <th>Ngày sinh</th>
               <th>Giới tính</th>
               {coQuyenXemCccd && <th>Số CCCD</th>}
-              <th>Quan hệ chủ hộ</th>
-              <th>Hộ / Căn hộ</th>
-              <th>Loại cư trú</th>
-              <th>Thời hạn / Địa điểm</th>
+              <th>Quan hệ</th>
+              <th>Hộ</th>
+              <th>Căn hộ</th>
+              <th>Cư trú</th>
+              <th>Thời hạn, địa điểm</th>
             </tr>
           </thead>
           <tbody>
@@ -124,20 +117,22 @@ export default function TraCuuPage({ coQuyenXuat, coQuyenXemCccd = coQuyenXuat, 
               <tr key={n.id}>
                 <td><strong>{n.maNhanKhau}</strong></td>
                 <td>{n.hoTen}</td>
-                <td>{n.ngaySinh}</td>
+                <td>{hienNgay(n.ngaySinh)}</td>
                 <td>{n.tenGioiTinh || '—'}</td>
                 {coQuyenXemCccd && <td>{n.soCccd || '—'}</td>}
                 <td>{n.quanHeChuHo || '—'}</td>
-                <td><Link to={`/ho/${n.hoId}`}>{n.maHo}</Link> ({n.maCanHo})</td>
-                <td><span className="badge">{n.tenLoai}</span></td>
-                <td>{[n.thoiHan, n.diaDiem].filter(Boolean).join(' · ') || '—'}</td>
+                <td><Link to={`/ho/${n.hoId}`}>{n.maHo}</Link></td>
+                <td>{n.maCanHo}</td>
+                <td>{n.tenLoai}</td>
+                <td className="dai">{[n.thoiHan, n.diaDiem].filter(Boolean).join(', ') || '—'}</td>
               </tr>
             ))}
             {data?.length === 0 && (
-              <tr><td colSpan={coQuyenXemCccd ? 9 : 8} style={{ color: '#64748b' }}>Không tìm thấy nhân khẩu nào khớp tiêu chí.</td></tr>
+              <tr><td colSpan={coQuyenXemCccd ? 10 : 9} className="trong">Không tìm thấy nhân khẩu nào khớp tiêu chí.</td></tr>
             )}
           </tbody>
         </table>
+        <ChuyenTrang trang={page} con={hasNext} onDoi={changePage} />
       </div>
     </div>
   );

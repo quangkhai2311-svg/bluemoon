@@ -1,9 +1,10 @@
 import React, { useEffect, useState } from 'react';
-import { PhanTrang, useDanhSach } from '../PhanTrang.jsx';
+import { PhanTrang, useDanhSach, ChiaTrang } from '../PhanTrang.jsx';
 import ChonHo from '../ChonHo.jsx';
 import { apiFetch, formatTien } from '../api.js';
+import { DauTrang, Tabs, HienRa } from '../giaoDien.jsx';
 import { useGuiChacChan } from '../choKetQua.js';
-import { hienThoiDiem } from '../ngayGio.js';
+import { hienNgay, hienThoiDiem } from '../ngayGio.js';
 import { usePhieuXacNhan } from '../PhieuXacNhan.jsx';
 import { thuocTinhNutSuaHuy } from '../quyenPhieu.js';
 
@@ -75,6 +76,8 @@ export default function NopTienPage({ nguoiDung, coQuyenGhi, coQuyenIn, coQuyenX
   const choGhiNop = coQuyenGhi && hoId && hoData?.phaiThu.some(p =>
     p.coTheNop && String(p.id) === nopForm.khoanPhaiThuId && String(p.hoId) === hoId);
 
+  const khoanDangNop = hoData?.phaiThu.find(p => String(p.id) === nopForm.khoanPhaiThuId);
+
   const submitNop = async (e) => {
     e.preventDefault();
     if (saving) return;
@@ -82,9 +85,9 @@ export default function NopTienPage({ nguoiDung, coQuyenGhi, coQuyenIn, coQuyenX
       setErr('Vui lòng chọn lại khoản phải thu của hộ hiện tại.');
       return;
     }
-    const p = hoData.phaiThu.find(x => String(x.id) === nopForm.khoanPhaiThuId);
+    const p = khoanDangNop;
     await guiTien('/api/nop-tien', { ...nopForm, hoId: Number(hoId), khoanPhaiThuId: Number(nopForm.khoanPhaiThuId) },
-      `Nộp ${p.tenKhoanThu} (T${p.thang}/${p.nam}), ${p.nguoiDaiDien || 'hộ đang chọn'}`);
+      `Nộp ${p.tenKhoanThu}, kỳ ${p.thang}/${p.nam}, ${p.nguoiDaiDien || 'hộ đang chọn'}`);
   };
 
   /** Mọi lần ghi tiền, cả lần đầu lẫn gửi lại, đều đi qua đây. */
@@ -102,7 +105,7 @@ export default function NopTienPage({ nguoiDung, coQuyenGhi, coQuyenIn, coQuyenX
     try {
       const kq = await gui(path, body, moTa);
       const phieu = kq.lanNop || kq.dongGop;
-      setMsg(kq.ghiTrung ? 'Giao dịch này đã được ghi nhận trước đó, không ghi thêm (US-011)'
+      setMsg(kq.ghiTrung ? 'Giao dịch này đã được ghi nhận trước đó, không ghi thêm'
         : `${kq.dongGop ? 'Đã ghi đóng góp' : 'Đã ghi nhận nộp'} ${formatTien(phieu.soTien)}`);
       setNopForm(old => (old.maPhien === body.maPhien ? mauNop() : old));
       setDgForm(old => (old.maPhien === body.maPhien ? mauDongGop(old.dotId) : old));
@@ -124,7 +127,7 @@ export default function NopTienPage({ nguoiDung, coQuyenGhi, coQuyenIn, coQuyenX
       ...dgForm,
       dotId: dgForm.dotId ? Number(dgForm.dotId) : null,
       hoId: dgForm.hoId ? Number(dgForm.hoId) : null,
-    }, `Đóng góp ${dot ? `${dot.tenKhoanThu} — ${dot.tenDot}` : ''}${dgForm.nguoiDong ? `, ${dgForm.nguoiDong}` : ''}`);
+    }, `Đóng góp ${dot ? `${dot.tenKhoanThu}, ${dot.tenDot}` : ''}${dgForm.nguoiDong ? `, ${dgForm.nguoiDong}` : ''}`);
   };
 
   const xacNhanHuyPhieu = async (e) => {
@@ -175,9 +178,7 @@ export default function NopTienPage({ nguoiDung, coQuyenGhi, coQuyenIn, coQuyenX
 
   return (
     <div>
-      <div className="page-header">
-        <h1>Nộp tiền &amp; Đóng góp tự nguyện (US-010 → US-013)</h1>
-      </div>
+      <DauTrang ten="Nộp tiền" />
 
       {msg && <div className="alert success">{msg}</div>}
       {err && <div className="alert error">{err}</div>}
@@ -196,38 +197,33 @@ export default function NopTienPage({ nguoiDung, coQuyenGhi, coQuyenIn, coQuyenX
       {xacNhan.khung}
 
       {choSuaHuy(huyTarget) && (
-        <div className="card" style={{ border: '2px solid #dc2626' }}>
-          <h2>Hủy phiếu thu {`NT-${String(huyTarget.id).padStart(6, '0')}`} — Hộ {huyTarget.maHo} ({formatTien(huyTarget.soTien)})</h2>
-          <p style={{ color: '#64748b', marginTop: 0 }}>
-            Phiếu sẽ chuyển sang trạng thái <strong>Đã hủy</strong> (không xóa cứng), tự động cộng lại số còn thiếu của hộ và lưu vào nhật ký kiểm toán.
-          </p>
+        <HienRa key={`huy-${huyTarget.id}`}><div className="khung-nhap">
+          <h2>Hủy phiếu thu {`NT-${String(huyTarget.id).padStart(6, '0')}`}: hộ {huyTarget.maHo}, {formatTien(huyTarget.soTien)}</h2>
           <form onSubmit={xacNhanHuyPhieu}>
             <div className="field">
               <label>Lý do hủy *</label>
               <input value={lyDoHuy} onChange={(e) => setLyDoHuy(e.target.value)} placeholder="VD: Thủ quỹ nhập nhầm số tiền" required />
             </div>
             <div className="actions">
-              <button type="submit" disabled={saving}>Xác nhận hủy phiếu</button>
+              <button type="submit" className="danger" disabled={saving}>Xác nhận hủy phiếu</button>
               <button type="button" className="secondary" onClick={() => { setHuyTarget(null); setLyDoHuy(''); }}>Đóng</button>
             </div>
           </form>
-        </div>
+        </div></HienRa>
       )}
 
       {choSuaHuy(dcTarget) && (
-        <div className="card" style={{ border: '2px solid #d97706' }}>
-          <h2>Điều chỉnh phiếu thu {`NT-${String(dcTarget.id).padStart(6, '0')}`} — Hộ {dcTarget.maHo} (hiện tại: {formatTien(dcTarget.soTien)})</h2>
-          <p style={{ color: '#64748b', marginTop: 0 }}>
-            Hệ thống sẽ tự động hủy mềm phiếu cũ và sinh phiếu mới trong cùng 1 giao dịch nguyên tử, giữ nguyên nhật ký kiểm toán.
-          </p>
+        <HienRa key={`dc-${dcTarget.id}`}><div className="khung-nhap">
+          <h2>Điều chỉnh phiếu thu {`NT-${String(dcTarget.id).padStart(6, '0')}`}: hộ {dcTarget.maHo}, {formatTien(dcTarget.soTien)}</h2>
+          <p className="phu">Phiếu cũ được hủy và thay bằng một phiếu mới.</p>
           <form onSubmit={xacNhanDieuChinh}>
             <div className="grid-2">
               <div className="field">
-                <label>Số tiền mới (đồng) *</label>
+                <label>Số tiền mới, đồng *</label>
                 <input value={dcForm.soTienMoi} onChange={(e) => setDcForm({ ...dcForm, soTienMoi: e.target.value })} required />
               </div>
               <div className="field">
-                <label>Hình thức thanh toán</label>
+                <label>Hình thức</label>
                 <select value={dcForm.hinhThuc} onChange={(e) => setDcForm({ ...dcForm, hinhThuc: e.target.value })}>
                   <option value="TIEN_MAT">Tiền mặt</option>
                   <option value="CHUYEN_KHOAN">Chuyển khoản</option>
@@ -243,11 +239,11 @@ export default function NopTienPage({ nguoiDung, coQuyenGhi, coQuyenIn, coQuyenX
               <button type="button" className="secondary" onClick={() => setDcTarget(null)}>Đóng</button>
             </div>
           </form>
-        </div>
+        </div></HienRa>
       )}
 
-      {coQuyenXemHo && <div className="card">
-        <h2>Chọn hộ để xem công nợ &amp; ghi nộp phí bắt buộc (US-010, US-011)</h2>
+      <Tabs nhan="Nộp tiền" ds={[
+        { ma: 'nop', ten: 'Phí bắt buộc', noiDung: coQuyenXemHo && <div className="card">
         <div className="field" style={{ maxWidth: 420 }}>
           <label>Hộ gia đình</label>
           <ChonHo value={hoId} onChange={chonHo} liveTick={hoTick} disabled={saving} onError={setErr} />
@@ -255,28 +251,64 @@ export default function NopTienPage({ nguoiDung, coQuyenGhi, coQuyenIn, coQuyenX
 
         {hoData && (
           <>
-            <table style={{ marginTop: 12 }}>
+            {choGhiNop && (
+              <HienRa key={khoanDangNop.id}><form className="khung-nhap" style={{ margin: '20px 0 0' }} onSubmit={submitNop}>
+                <h2>Ghi nộp {khoanDangNop.tenKhoanThu}, kỳ {khoanDangNop.thang}/{khoanDangNop.nam}</h2>
+                <div className="grid-2">
+                  <div className="field">
+                    <label>Số tiền nộp, đồng *</label>
+                    <input disabled={saving} value={nopForm.soTien} onChange={(e) => setNopForm({ ...nopForm, soTien: e.target.value })} />
+                    {loiNop.soTien && <span className="err">{loiNop.soTien}</span>}
+                  </div>
+                  <div className="field">
+                    <label>Người nộp</label>
+                    <input disabled={saving} value={nopForm.nguoiNop} onChange={(e) => setNopForm({ ...nopForm, nguoiNop: e.target.value })} />
+                    {loiNop.nguoiNop && <span className="err">{loiNop.nguoiNop}</span>}
+                  </div>
+                  <div className="field">
+                    <label>Hình thức</label>
+                    <select disabled={saving} value={nopForm.hinhThuc} onChange={(e) => setNopForm({ ...nopForm, hinhThuc: e.target.value })}>
+                      <option value="TIEN_MAT">Tiền mặt</option>
+                      <option value="CHUYEN_KHOAN">Chuyển khoản</option>
+                    </select>
+                  </div>
+                  <div className="field">
+                    <label>Ghi chú</label>
+                    <input disabled={saving} value={nopForm.ghiChu} onChange={(e) => setNopForm({ ...nopForm, ghiChu: e.target.value })} />
+                    {loiNop.ghiChu && <span className="err">{loiNop.ghiChu}</span>}
+                  </div>
+                </div>
+                <div className="actions">
+                  <button disabled={saving} type="submit">Lưu lần nộp</button>
+                  <button type="button" className="secondary" disabled={saving} onClick={() => setNopForm({ ...nopForm, khoanPhaiThuId: '' })}>Hủy</button>
+                </div>
+              </form></HienRa>
+            )}
+            <ChiaTrang key={hoId} ds={hoData.phaiThu}>{(dong) => (
+<table style={{ marginTop: 20 }}>
               <thead>
                 <tr>
-                  <th>Khoản / Kỳ</th>
-                  <th>Phải thu</th>
-                  <th>Đã thu</th>
-                  <th>Còn thiếu</th>
-                  {coQuyenGhi && <th>Thao tác</th>}
+                  <th>Khoản thu</th>
+                  <th>Kỳ</th>
+                  <th className="so">Phải thu</th>
+                  <th className="so">Đã thu</th>
+                  <th className="so">Còn thiếu</th>
+                  {coQuyenGhi && <th aria-label="Thao tác" />}
                 </tr>
               </thead>
               <tbody>
-                {hoData.phaiThu.map((p) => (
-                  <tr key={p.id}>
-                    <td><strong>{p.tenKhoanThu}</strong> (T{p.thang}/{p.nam})</td>
-                    <td>{formatTien(p.soPhaiThu)}</td>
-                    <td>{formatTien(p.soDaThu)}</td>
-                    <td><strong>{formatTien(p.soConThieu)}</strong></td>
+                {dong.map((p) => (
+                  <tr key={p.id} className={choGhiNop && p === khoanDangNop ? 'dang-chon' : undefined}>
+                    <td>{p.tenKhoanThu}</td>
+                    <td>{p.thang}/{p.nam}</td>
+                    <td className="so">{formatTien(p.soPhaiThu)}</td>
+                    <td className="so">{formatTien(p.soDaThu)}</td>
+                    <td className="so"><strong>{formatTien(p.soConThieu)}</strong></td>
                     {coQuyenGhi && (
-                      <td>
+                      <td className="viec">
                         {p.coTheNop ? (
                           <button
-                            className="sm"
+                            type="button"
                             disabled={saving} onClick={() => setNopForm({
                               khoanPhaiThuId: String(p.id),
                               soTien: String(p.soConThieu),
@@ -296,51 +328,16 @@ export default function NopTienPage({ nguoiDung, coQuyenGhi, coQuyenIn, coQuyenX
                   </tr>
                 ))}
                 {hoData.phaiThu.length === 0 && (
-                  <tr><td colSpan={coQuyenGhi ? 5 : 4} style={{ color: '#64748b' }}>Hộ chưa có khoản phải thu nào.</td></tr>
+                  <tr><td colSpan={coQuyenGhi ? 6 : 5} className="trong">Hộ chưa có khoản phải thu nào.</td></tr>
                 )}
               </tbody>
             </table>
-
-            {choGhiNop && (
-              <form onSubmit={submitNop} style={{ marginTop: 16, paddingTop: 12, borderTop: '1px solid #e2e8f0' }}>
-                <h3>Ghi nhận lần nộp (mã phiên chống trùng: <code>{nopForm.maPhien.slice(0, 8)}</code>)</h3>
-                <div className="grid-2">
-                  <div className="field">
-                    <label>Số tiền nộp (đồng) *</label>
-                    <input disabled={saving} value={nopForm.soTien} onChange={(e) => setNopForm({ ...nopForm, soTien: e.target.value })} />
-                    {loiNop.soTien && <span className="err">{loiNop.soTien}</span>}
-                  </div>
-                  <div className="field">
-                    <label>Người nộp</label>
-                    <input disabled={saving} value={nopForm.nguoiNop} onChange={(e) => setNopForm({ ...nopForm, nguoiNop: e.target.value })} />
-                    {loiNop.nguoiNop && <span className="err">{loiNop.nguoiNop}</span>}
-                  </div>
-                  <div className="field">
-                    <label>Hình thức thanh toán</label>
-                    <select disabled={saving} value={nopForm.hinhThuc} onChange={(e) => setNopForm({ ...nopForm, hinhThuc: e.target.value })}>
-                      <option value="TIEN_MAT">Tiền mặt</option>
-                      <option value="CHUYEN_KHOAN">Chuyển khoản</option>
-                    </select>
-                  </div>
-                  <div className="field">
-                    <label>Ghi chú</label>
-                    <input disabled={saving} value={nopForm.ghiChu} onChange={(e) => setNopForm({ ...nopForm, ghiChu: e.target.value })} />
-                    {loiNop.ghiChu && <span className="err">{loiNop.ghiChu}</span>}
-                  </div>
-                </div>
-                <div className="actions">
-                  <button disabled={saving} type="submit">Lưu giao dịch nộp tiền</button>
-                  <button type="button" className="secondary" disabled={saving} onClick={() => setNopForm({ ...nopForm, khoanPhaiThuId: '' })}>Hủy</button>
-                </div>
-              </form>
-            )}
+            )}</ChiaTrang>
           </>
         )}
-      </div>}
-
-      {coQuyenDongGop && dots.length > 0 && (
-        <div className="card">
-          <h2>Ghi đóng góp tự nguyện (US-012)</h2>
+      </div> },
+        { ma: 'dg', ten: 'Đóng góp tự nguyện', noiDung: coQuyenDongGop && dots.length > 0 && (
+        <div className="khung-nhap">
           <form onSubmit={submitDongGop}>
             <div className="grid-2">
               <div className="field">
@@ -351,8 +348,8 @@ export default function NopTienPage({ nguoiDung, coQuyenGhi, coQuyenIn, coQuyenX
                   setErr('');
                   setMsg('');
                 }}>
-                  <option value="">-- Chọn đợt --</option>
-                  {dots.map((d) => <option key={d.id} value={d.id}>{d.tenKhoanThu} — {d.tenDot} (đến {d.ngayKetThuc})</option>)}
+                  <option value="">Chọn đợt</option>
+                  {dots.map((d) => <option key={d.id} value={d.id}>{d.tenKhoanThu}, {d.tenDot}, đến {hienNgay(d.ngayKetThuc)}</option>)}
                 </select>
                 {loiDongGop.dotId && <span className="err">{loiDongGop.dotId}</span>}
               </div>
@@ -368,17 +365,17 @@ export default function NopTienPage({ nguoiDung, coQuyenGhi, coQuyenIn, coQuyenX
                 {loiDongGop.hoId && <span className="err">{loiDongGop.hoId}</span>}
               </div>
               <div className="field">
-                <label>Số tiền (đồng) *</label>
+                <label>Số tiền, đồng *</label>
                 <input disabled={saving} value={dgForm.soTien} onChange={(e) => setDgForm({ ...dgForm, soTien: e.target.value })} placeholder="VD: 200.000" />
                 {loiDongGop.soTien && <span className="err">{loiDongGop.soTien}</span>}
               </div>
               <div className="field">
-                <label>Người đóng</label>
+                <label>Người đóng góp</label>
                 <input disabled={saving} value={dgForm.nguoiDong} onChange={(e) => setDgForm({ ...dgForm, nguoiDong: e.target.value })} />
                 {loiDongGop.nguoiDong && <span className="err">{loiDongGop.nguoiDong}</span>}
               </div>
               <div className="field">
-                <label>Hình thức thanh toán</label>
+                <label>Hình thức</label>
                 <select disabled={saving} value={dgForm.hinhThuc} onChange={(e) => setDgForm({ ...dgForm, hinhThuc: e.target.value })}>
                   <option value="TIEN_MAT">Tiền mặt</option>
                   <option value="CHUYEN_KHOAN">Chuyển khoản</option>
@@ -395,20 +392,18 @@ export default function NopTienPage({ nguoiDung, coQuyenGhi, coQuyenIn, coQuyenX
             </div>
           </form>
         </div>
-      )}
-
-      <div className="card">
-        <h2>Lịch sử nộp tiền gần đây ({lichSu.length})</h2>
+      ) },
+        { ma: 'ls', ten: 'Lịch sử nộp', noiDung: <div className="card">
         <table>
           <thead>
             <tr>
               <th>Thời điểm</th>
-              <th>Hộ / Căn hộ</th>
-              <th>Khoản / Kỳ</th>
-              <th>Số tiền</th>
+              <th>Hộ</th>
+              <th>Khoản thu</th>
+              <th className="so">Số tiền</th>
               <th>Hình thức</th>
               <th>Người thu</th>
-              <th>Thao tác</th>
+              <th aria-label="Thao tác" />
             </tr>
           </thead>
           <tbody>
@@ -416,28 +411,26 @@ export default function NopTienPage({ nguoiDung, coQuyenGhi, coQuyenIn, coQuyenX
               const daHuy = l.trangThai === 'DA_HUY';
               const nutSuaHuy = thuocTinhNutSuaHuy(l);
               return (
-                <tr key={l.id} style={daHuy ? { opacity: 0.65 } : undefined}>
+                <tr key={l.id} className={daHuy ? 'da-huy' : l.id === huyTarget?.id || l.id === dcTarget?.id ? 'dang-chon' : undefined}>
                   <td>{hienThoiDiem(l.thoiDiem)}</td>
-                  <td><strong>{l.maHo}</strong> ({l.maCanHo})</td>
+                  <td><strong>{l.maHo}</strong> căn {l.maCanHo}</td>
                   <td>
-                    {l.tenKhoanThu} (T{l.thang}/{l.nam})
-                    {daHuy && <span className="badge off" style={{ marginLeft: 6 }} title={l.lyDoHuy}>Đã hủy</span>}
+                    {l.tenKhoanThu}, kỳ {l.thang}/{l.nam}
+                    {daHuy && <>, <span className="badge off" title={l.lyDoHuy}>Đã hủy</span></>}
                   </td>
-                  <td style={daHuy ? { textDecoration: 'line-through' } : undefined}>
-                    <strong>{formatTien(l.soTien)}</strong>
-                  </td>
+                  <td className="so">{formatTien(l.soTien)}</td>
                   <td>{l.tenHinhThuc || 'Tiền mặt'}</td>
                   <td>{l.nguoiThu}</td>
-                  <td style={{ display: 'flex', gap: 6 }}>
-                    <button className="secondary sm" onClick={() => xacNhan.mo('nop-tien', l.id)}>
+                  <td className="viec">
+                    <button type="button" onClick={() => xacNhan.mo('nop-tien', l.id)}>
                       Phiếu thu
                     </button>
                     {coQuyenGhi && !daHuy && (
                       <>
-                        <button className="secondary sm" {...nutSuaHuy} onClick={() => { setDcTarget(l); setDcForm({ soTienMoi: String(l.soTien), hinhThuc: l.hinhThuc || 'TIEN_MAT', lyDo: '' }); setHuyTarget(null); }}>
+                        <button type="button" {...nutSuaHuy} onClick={() => { setDcTarget(l); setDcForm({ soTienMoi: String(l.soTien), hinhThuc: l.hinhThuc || 'TIEN_MAT', lyDo: '' }); setHuyTarget(null); }}>
                           Điều chỉnh
                         </button>
-                        <button className="secondary sm" {...nutSuaHuy} onClick={() => { setHuyTarget(l); setLyDoHuy(''); setDcTarget(null); }}>
+                        <button type="button" className="danger" {...nutSuaHuy} onClick={() => { setHuyTarget(l); setLyDoHuy(''); setDcTarget(null); }}>
                           Hủy
                         </button>
                       </>
@@ -447,12 +440,13 @@ export default function NopTienPage({ nguoiDung, coQuyenGhi, coQuyenIn, coQuyenX
               );
             })}
             {history.trong && (
-              <tr><td colSpan={7} style={{ color: '#64748b' }}>Chưa có giao dịch nộp tiền nào.</td></tr>
+              <tr><td colSpan={7} className="trong">Chưa có giao dịch nộp tiền nào.</td></tr>
             )}
           </tbody>
         </table>
         <PhanTrang data={history} />
-      </div>
+      </div> },
+      ]} />
     </div>
   );
 }

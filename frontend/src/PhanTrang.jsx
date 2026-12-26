@@ -1,7 +1,10 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { apiFetch } from './api.js';
 
-const SIZE = 100;
+/** Số dòng một trang của bảng: vừa khoảng một màn hình, không phải cuộn dài. */
+const SIZE = 20;
+/** Ô chọn thì cần thấy nhiều mục cùng lúc hơn bảng. */
+export const SO_MUC_O_CHON = 100;
 
 /**
  * Trả lời có thể về không đúng thứ tự hỏi. Gọi hàm này lúc bắt đầu hỏi (hoặc khi bỏ thứ đang chọn), rồi chỉ dùng trả lời
@@ -16,7 +19,7 @@ export function useLanCuoi() {
   }, []);
 }
 
-export function useDanhSach(path, liveTick, onError) {
+export function useDanhSach(path, liveTick, onError, size = SIZE) {
   const [page, setPage] = useState(0);
   const [result, setResult] = useState(null);
   const [end, setEnd] = useState(null);
@@ -29,7 +32,7 @@ export function useDanhSach(path, liveTick, onError) {
     if (!path) return;
     const ctrl = new AbortController();
     const sep = path.includes('?') ? '&' : '?';
-    apiFetch(`${path}${sep}page=${page}&size=${SIZE}`, { signal: ctrl.signal })
+    apiFetch(`${path}${sep}page=${page}&size=${size}`, { signal: ctrl.signal })
       .then(rows => {
         if (ctrl.signal.aborted) return;
         if (!rows.length && page > 0) {
@@ -46,7 +49,7 @@ export function useDanhSach(path, liveTick, onError) {
         }
       });
     return () => ctrl.abort();
-  }, [path, page, liveTick, version, onError]);
+  }, [path, page, size, liveTick, version, onError]);
 
   function changePage(next) {
     setPage(next);
@@ -54,21 +57,36 @@ export function useDanhSach(path, liveTick, onError) {
   }
   const last = end?.path === path && end.page === page && end.liveTick === liveTick && end.version === version;
   // Chỉ là "không có" khi máy chủ đã trả lời như vậy; đang tải hoặc hỏi không được thì chưa biết.
-  return { list, page, changePage, reload, ready, trong: ready && !list.length, hasNext: list.length === SIZE && !last };
+  return { list, page, changePage, reload, ready, trong: ready && !list.length, hasNext: list.length === size && !last };
 }
 
 export function PhanTrang({ data, onChange, disabled }) {
   const { page, changePage, hasNext } = data;
-  if (!page && !hasNext) return null;
-  const go = next => { onChange?.(''); changePage(next); };
+  return <ChuyenTrang trang={page} con={hasNext} disabled={disabled} onDoi={next => { onChange?.(''); changePage(next); }} />;
+}
+
+/** Hai nút chuyển trang, giống nhau ở mọi bảng. Chỉ có một trang thì không hiện. */
+export function ChuyenTrang({ trang, con, disabled, onDoi }) {
+  if (!trang && !con) return null;
   return (
-    <div className="actions">
-      <button type="button" className="secondary sm" disabled={disabled || !page}
-              onClick={() => go(page - 1)}>Trước</button>
-      <span>Trang {page + 1}</span>
-      <button type="button" className="secondary sm" disabled={disabled || !hasNext}
-              onClick={() => go(page + 1)}>Sau</button>
+    <div className="actions khong-in">
+      <button type="button" className="secondary sm" disabled={disabled || !trang} onClick={() => onDoi(trang - 1)}>Trang trước</button>
+      <span className="phu">Trang {trang + 1}</span>
+      <button type="button" className="secondary sm" disabled={disabled || !con} onClick={() => onDoi(trang + 1)}>Trang sau</button>
     </div>
+  );
+}
+
+/** Bảng mà máy chủ đã trả đủ dòng trong một lần (nhân khẩu của hộ, các kỳ của khoản thu…): chỉ hiện từng trang. */
+export function ChiaTrang({ ds, children }) {
+  const [chon, setChon] = useState(0);
+  // Danh sách ngắn đi thì về trang cuối còn dòng.
+  const trang = Math.min(chon, Math.max(0, Math.ceil(ds.length / SIZE) - 1));
+  return (
+    <>
+      {children(ds.slice(trang * SIZE, (trang + 1) * SIZE))}
+      <ChuyenTrang trang={trang} con={(trang + 1) * SIZE < ds.length} onDoi={setChon} />
+    </>
   );
 }
 

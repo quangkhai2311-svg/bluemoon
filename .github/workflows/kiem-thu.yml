@@ -10,6 +10,22 @@ env:
   TZ: Asia/Ho_Chi_Minh
 
 jobs:
+  hieu-nang:
+    name: 1. Hiệu năng (NFR-002)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+      - name: Đo 500 hộ, 12.000 lần nộp
+        shell: bash
+        run: |
+          mvn -B test "-Dtest=HieuNangTest,HieuNangThucTeTest" | tee hieu-nang.log
+          { echo '### Hiệu năng (NFR-002: ít nhất 95/100 lần dưới 2 giây)'; grep -oE '\[(NFR-002|BENCHMARK)\].*' hieu-nang.log | sed 's/^/- /'; } >> "$GITHUB_STEP_SUMMARY"
+
   backend-h2:
     name: Backend (H2 - Full Suite)
     runs-on: ubuntu-latest

@@ -1,6 +1,7 @@
-import { useLanCuoi } from '../PhanTrang.jsx';
-import React, { useEffect, useState } from 'react';
+import { useLanCuoi, ChiaTrang } from '../PhanTrang.jsx';
+import React, { useLayoutEffect, useState } from 'react';
 import { apiFetch, formatTien } from '../api.js';
+import { hienNgay } from '../ngayGio.js';
 
 /**
  * Lập, lập lại, chốt, mở chốt và hủy kỳ của một khoản bắt buộc.
@@ -14,7 +15,8 @@ export default function KyCuaKhoanThu({
   const [xemTruoc, setXemTruoc] = useState(null);
 
   const hoi = useLanCuoi();
-  useEffect(() => {
+  // useLayoutEffect: xong trước khi kỳ mới hiện ra, không hủy nhầm lần "Xem trước" vừa bấm.
+  useLayoutEffect(() => {
     hoi();
     setXemTruoc(null);
   }, [hoi, chiTiet, kyForm.thang, kyForm.nam]);
@@ -77,7 +79,7 @@ export default function KyCuaKhoanThu({
   const chotKy = (kyId) => chay(async (conO) => {
     const ky = await apiFetch(`/api/ky-thu/${kyId}/chot`, { method: 'POST' });
     if (!conO()) return;
-    setMsg(`Đã chốt sổ kỳ tháng ${ky.thang}/${ky.nam} — khóa mọi thao tác ghi/hủy phiếu`);
+    setMsg(`Đã chốt sổ kỳ tháng ${ky.thang}/${ky.nam}. Phiếu thu của kỳ này không sửa, hủy được nữa`);
     onDaDoiChot(kyId, true);
   }, { theoO: false });
 
@@ -94,7 +96,8 @@ export default function KyCuaKhoanThu({
   return (
     <>
       {coQuyenLapKy && !chiTiet.khoanThu.ngungApDung && (
-        <form onSubmit={lapKy} style={{ marginBottom: 16 }}>
+        <form className="khung-nhap" onSubmit={lapKy}>
+          <h3>Lập kỳ thu</h3>
           <div className="grid-2">
             <div className="field">
               <label>Tháng *</label>
@@ -113,11 +116,11 @@ export default function KyCuaKhoanThu({
             </div>
           </div>
           <div className="actions">
+            <button type="submit" disabled={dangGui}>Lập kỳ thu</button>
             {coQuyenXemPhaiThu && <button type="button" className="secondary" onClick={soatKy}>Xem trước</button>}
-            <button type="submit" disabled={dangGui}>Lập kỳ thu (US-009)</button>
           </div>
           {xemTruoc && (
-            <div className="alert" style={{ background: '#f1f5f9', marginTop: 12 }}>
+            <div className="alert" style={{ background: '#fff', margin: '16px 0 0' }}>
               <strong>Dự kiến tháng {xemTruoc.thang}/{xemTruoc.nam}:</strong> đơn giá {formatTien(xemTruoc.donGia)},{' '}
               {xemTruoc.soHoLapDuoc} hộ, tổng {formatTien(xemTruoc.tongDuKien)}.
               {xemTruoc.kyTruoc && (
@@ -135,27 +138,27 @@ export default function KyCuaKhoanThu({
           )}
         </form>
       )}
-      <table>
+      <ChiaTrang ds={chiTiet.dsKy}>{(dong) => (
+<table>
         <thead>
           <tr>
             <th>Kỳ</th>
-            <th>Đơn giá chụp</th>
+            <th className="so">Đơn giá</th>
             <th>Hạn nộp</th>
             <th>Người lập</th>
-            <th>Thao tác</th>
+            <th aria-label="Thao tác" />
           </tr>
         </thead>
         <tbody>
-          {chiTiet.dsKy.map((ky) => (
+          {dong.map((ky) => (
             <tr key={ky.id}>
               <td>
-                <strong>Tháng {ky.thang}/{ky.nam}</strong>
-                {ky.daChot && <span className="badge off" style={{ marginLeft: 6 }}>Đã chốt sổ</span>}
+                <strong>Tháng {ky.thang}/{ky.nam}</strong>{ky.daChot && <span className="badge">, đã chốt sổ</span>}
               </td>
-              <td>{formatTien(ky.donGia)}</td>
-              <td>{ky.hanNop || '—'}</td>
+              <td className="so">{formatTien(ky.donGia)}</td>
+              <td>{hienNgay(ky.hanNop)}</td>
               <td>{ky.nguoiLap}</td>
-              <td style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+              <td className="viec">
                 {coQuyenXemPhaiThu && <button className="secondary sm" onClick={() => onXemKy(ky.id)}>Bảng phải thu</button>}
                 {ky.daChot && coQuyenMoChot && <button className="secondary sm" disabled={dangGui} onClick={() => moChotKy(ky)}>Mở chốt</button>}
                 {!ky.daChot && (
@@ -169,10 +172,11 @@ export default function KyCuaKhoanThu({
             </tr>
           ))}
           {chiTiet.dsKy.length === 0 && (
-            <tr><td colSpan={5} style={{ color: '#64748b' }}>Chưa lập kỳ thu nào.</td></tr>
+            <tr><td colSpan={5} className="trong">Chưa lập kỳ thu nào.</td></tr>
           )}
         </tbody>
       </table>
+      )}</ChiaTrang>
     </>
   );
 }

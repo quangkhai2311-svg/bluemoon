@@ -9,7 +9,7 @@ function khoanThuCanGui(f) {
 }
 
 /** Form tạo khoản thu. `onDaTao` chạy cả khi người dùng đã chọn khoản khác, `onChon` thì không. */
-export default function TaoKhoanThu({ thaoTac, onDaTao, onChon }) {
+export default function TaoKhoanThu({ thaoTac, onDaTao, onChon, onDong }) {
   const { fieldErr, dangGui, setMsg, chay } = thaoTac;
   const [ktForm, setKtForm] = useState(EMPTY_KT);
 
@@ -26,13 +26,13 @@ export default function TaoKhoanThu({ thaoTac, onDaTao, onChon }) {
   };
 
   return (
-    <div className="card">
-      <h2>Tạo khoản thu mới (US-008)</h2>
+    <div className="khung-nhap">
+      <h2>Khoản thu mới</h2>
       <form onSubmit={tao}>
         <div className="grid-2">
           <div className="field">
             <label>Mã khoản thu *</label>
-            <input value={ktForm.maKhoanThu} onChange={(e) => setKtForm({ ...ktForm, maKhoanThu: e.target.value })} placeholder="VD: PDV, PQL, QKH" />
+            <input value={ktForm.maKhoanThu} onChange={(e) => setKtForm({ ...ktForm, maKhoanThu: e.target.value })} placeholder="VD: PDV" />
             {fieldErr.maKhoanThu && <span className="err">{fieldErr.maKhoanThu}</span>}
           </div>
           <div className="field">
@@ -52,12 +52,12 @@ export default function TaoKhoanThu({ thaoTac, onDaTao, onChon }) {
               <div className="field">
                 <label>Cách tính *</label>
                 <select value={ktForm.cachTinh} onChange={(e) => setKtForm({ ...ktForm, cachTinh: e.target.value })}>
-                  <option value="THEO_DIEN_TICH">Theo diện tích (đ/m²)</option>
-                  <option value="THEO_HO">Cố định theo hộ (đ/hộ)</option>
+                  <option value="THEO_DIEN_TICH">Theo diện tích, đồng/m²</option>
+                  <option value="THEO_HO">Cố định theo hộ</option>
                 </select>
               </div>
               <div className="field">
-                <label>Đơn giá (đồng) *</label>
+                <label>Đơn giá, đồng *</label>
                 <input value={ktForm.donGia} onChange={(e) => setKtForm({ ...ktForm, donGia: e.target.value })} placeholder="VD: 7.000" />
                 {fieldErr.donGia && <span className="err">{fieldErr.donGia}</span>}
               </div>
@@ -69,7 +69,8 @@ export default function TaoKhoanThu({ thaoTac, onDaTao, onChon }) {
           </div>
         </div>
         <div className="actions">
-          <button type="submit" disabled={dangGui}>Tạo khoản thu</button>
+          <button type="submit" disabled={dangGui}>Lưu khoản thu</button>
+          <button type="button" className="secondary" onClick={onDong}>Đóng</button>
         </div>
       </form>
     </div>

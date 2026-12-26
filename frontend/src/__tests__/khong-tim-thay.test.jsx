@@ -26,7 +26,7 @@ const TRANG = {
   'US-007 AC3 Tra cứu cư dân': [<TraCuuPage key="t" />, '/api/nhan-khau', [], /Không tìm thấy nhân khẩu nào/],
   'US-003 AC2 Tìm hộ': [<HoListPage key="h" />, '/api/ho', [], /Không tìm thấy hộ nào/],
   'Danh mục căn hộ': [<CanHoPage key="a" />, '/api/can-ho', [], /Chưa có căn hộ nào/],
-  'Nhật ký': [<NhatKyPage key="n" />, '/api/nhat-ky', [], /Chưa có nhật ký kiểm toán nào/],
+  'Nhật ký': [<NhatKyPage key="n" />, '/api/nhat-ky', [], /Chưa có nhật ký nào/],
   'Lịch sử nộp tiền': [<NopTienPage key="p" />, '/api/nop-tien', [], /Chưa có giao dịch nộp tiền nào/],
   'US-014 AC3 Hộ còn thiếu': [<CongNoPage key="c" />, '/api/cong-no', KY, /Không có hộ nào còn thiếu trong kỳ tháng 12\/2026/],
 };

@@ -45,7 +45,7 @@ don(ws, 3)
 ws.cell(1, 7, "Màn hình UI .jsx (tạo mới)")
 ws.cell(1, 10, "Báo cáo kiểm thử")
 MOT = [KHAI, "quangkhai2311-svg (tên commit: tqk)", RIENG.get("email") or "[Email]", "Thành viên duy nhất: PO, Scrum Master, BA, Dev backend, Dev giao diện, Tester",
-       41, 77, 14, 16, 104, 1,
+       42, 77, 14, 16, 104, 1,
        "Làm toàn bộ dự án: 20 yêu cầu thô, 18 user story, 60 AC; 258 tệp Java, 14 trang React; 601 test máy chủ, 192 test giao diện; "
        "Docker, CI, tài liệu. Phần có AI hỗ trợ khai ở Phụ lục A của báo cáo (AI-001 … AI-016)"]
 for c, x in enumerate(MOT, start=1):
@@ -80,8 +80,8 @@ PR = [
      "eb774d7, a96aec8, 2292610, 827f8f3, 39c251c", "BUG-030, BUG-036 … BUG-043"),
     ("Không qua PR", "2026-12-26", "efa8a27", "Tách các lớp dài, đặt lại tên cho rõ nghĩa, tách luật theo từng service, bỏ code lặp; giữ nguyên hành vi", 6,
      "8565cf7, 82f3f29, c63ad6c, f6e2023, a312a0b, efa8a27", "Quy tắc thiết kế; rà soát mã"),
-    ("Không qua PR", "2026-12-26", "–", "Làm lại giao diện, trang Vai trò, phân trang 20 dòng; test hiệu năng chạy riêng trên CI; nối từng lỗi với test; gõ mã để chọn căn hộ", 3,
-     "0a3b982, c7d6432 và commit cuối trên main", "BUG-044 … BUG-046; US-017; NFR-002"),
+    ("Không qua PR", "2026-12-26", "–", "Làm lại giao diện, trang Vai trò, phân trang 20 dòng; test hiệu năng chạy riêng trên CI; nối từng lỗi với test; gõ mã để chọn căn hộ; video demo mới", 4,
+     "0a3b982, c7d6432, 10e7e8d và commit cuối trên main", "BUG-044 … BUG-046; US-017; NFR-002"),
 ]
 don(ws, len(PR) + 1)
 for i, d in enumerate(PR, start=2):
@@ -158,7 +158,7 @@ D = {
     "Viết tài liệu": (14, 14, "Báo cáo, slide, README, hướng dẫn cài đặt, CLAUDE.md, quy tắc thiết kế, 3 tệp docs/ham, 3 Sprint Backlog, ma trận AC – test, test tiêu biểu", "docs/; README.md"),
     "Kiểm thử": (104, 104, "85 tệp test Java, 19 tệp Vitest", "src/test/java; frontend/src/__tests__"),
     "Slide trình bày": (1, 1, "21 slide (15 trình bày, 6 phụ lục) kèm lời nói gợi ý", "BlueMoon_Slide_Nhom31_v4.pptx"),
-    "Video demo": (1, 1, "2 phút 30 giây, đủ kịch bản 5 bước ở slide 10 và các trang khác; quay bằng script ngày 25/12 trên giao diện cũ, có phụ đề, không tiếng", "https://github.com/quangkhai2311-svg/bluemoon/blob/main/docs/demo/BlueMoon_demo.mp4"),
+    "Video demo": (1, 1, "2 phút 27 giây, tự thao tác trên giao diện mới ngày 26/12; đã cắt đoạn chờ và tăng tốc khoảng 1,8 lần, cuối video là ảnh bảng đo hiệu năng; không phụ đề, không tiếng", "https://github.com/quangkhai2311-svg/bluemoon/blob/main/docs/demo/BlueMoon_demo.mp4"),
 }
 for r in sorted(dau):
     stt, ten = dau[r]

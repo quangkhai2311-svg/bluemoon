@@ -27,7 +27,7 @@ final class LichSuTranhChap {
         int heSo = 8;
         if (uuTien > 0) heSo *= 2;
         int gia = Math.max(coSo, soDong);
-        if (gia > DbGateway.CO_LO_KHOA) heSo *= 2;
+        if (gia > KhoaDong.CO_LO_KHOA) heSo *= 2;
         else if (gia >= 3) heSo += heSo / 2;
         if (nong) {
             if (soLoi * heSo * 2 < mau) nong = false;

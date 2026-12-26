@@ -69,7 +69,7 @@ public class BaoVeTruyCapDbAspect {
         // JDBC không có metadata truy vấn JPA. Luôn yêu cầu phạm vi ghi, kể cả khi khởi tạo.
         BangJdbc jdbc = AnnotatedElementUtils.findMergedAnnotation(jp.getTarget().getClass(), BangJdbc.class);
         if (jdbc != null) {
-            if (!DbGateway.daDuyetCho(BangEntity.tenBang(jdbc.value()), true)) {
+            if (!PhamViDb.daDuyetCho(BangEntity.tenBang(jdbc.value()), true)) {
                 throw new AccessDeniedException("Thao tác JDBC phải qua DbGateway đúng bảng và mức ghi");
             }
             return;
@@ -80,7 +80,7 @@ public class BaoVeTruyCapDbAspect {
         boolean laGhi = xacDinhLaGhi(jp);
 
         // Đi đúng qua DbGateway cho đúng bảng VÀ đúng mức đọc/ghi -> cho qua O(1), không kiểm tra lặp lại
-        if (DbGateway.daDuyetCho(bang, laGhi)) {
+        if (PhamViDb.daDuyetCho(bang, laGhi)) {
             // Truy vấn khóa cả nhóm dòng nằm ở repository, cũng phải theo đúng thứ tự khóa.
             if (coKhoa(jp)) thuTuKhoa.sapKhoa(bang);
             return;

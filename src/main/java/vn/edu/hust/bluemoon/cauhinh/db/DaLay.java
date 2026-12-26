@@ -7,6 +7,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
+import vn.edu.hust.bluemoon.chung.BangEntity;
+import vn.edu.hust.bluemoon.chung.KhongTimThayException;
 import vn.edu.hust.bluemoon.chung.TenGoi;
 import vn.edu.hust.bluemoon.chung.ThucThe;
 
@@ -33,8 +35,12 @@ public final class DaLay {
     /** Dòng này; không có trong CSDL thì báo 404 theo {@link TenGoi} của bảng. */
     public <T extends ThucThe> T mot(Class<T> loai, Long id) {
         ThucThe d = id == null ? null : cua(loai).get(id);
-        if (d == null) throw DbGateway.khongTimThay(loai);
+        if (d == null) throw khongTimThay(loai);
         return loai.cast(d);
+    }
+
+    static KhongTimThayException khongTimThay(Class<? extends ThucThe> loai) {
+        return new KhongTimThayException("Không tìm thấy " + BangEntity.tenGoi(loai));
     }
 
     /** Mọi dòng của bảng đã lấy, ID tăng dần. */

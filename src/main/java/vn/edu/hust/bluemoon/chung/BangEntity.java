@@ -29,6 +29,12 @@ public final class BangEntity {
         return BO_NHO_TEN_BANG.computeIfAbsent(entityClass, BangEntity::docTenBang);
     }
 
+    /** Tên để hiện cho người dùng, khai bằng {@link TenGoi}. */
+    public static String tenGoi(Class<? extends ThucThe> loai) {
+        TenGoi t = loai.getAnnotation(TenGoi.class);
+        return t == null ? "dữ liệu" : t.value();
+    }
+
     public static int doDaiCot(Class<? extends ThucThe> entityClass, String tenTruong) {
         if (entityClass == null || tenTruong == null || tenTruong.isBlank()) {
             throw new IllegalArgumentException("Entity class và tên trường không được rỗng");

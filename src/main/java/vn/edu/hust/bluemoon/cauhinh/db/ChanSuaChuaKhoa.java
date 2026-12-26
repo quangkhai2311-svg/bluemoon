@@ -62,7 +62,7 @@ class ChanSuaChuaKhoa {
 
             private boolean dangGiu(Object dong, LockMode can) {
                 Session s = em.getObject().unwrap(Session.class);
-                return s.contains(dong) && DbGateway.duKhoa(s.getCurrentLockMode(dong), can);
+                return s.contains(dong) && KhoaDong.duKhoa(s.getCurrentLockMode(dong), can);
             }
         });
     }

@@ -128,6 +128,7 @@ Tài liệu ghi lại các quy tắc kỹ thuật cốt lõi được rút ra tr
 - **Không dùng `<select>` tĩnh cho danh sách đã phân trang ở Backend:** Mọi ô chọn thực thể lớn (`ho`, `can_ho`, `nhan_khau`) phải dùng tìm kiếm (`?q=...`) + phân trang.
 - **Reset state con ngay khi đổi thực thể cha:** Khi đổi `hoId` / `dotId`, lập tức reset form con, sinh `maPhien` mới, xóa thông báo lỗi cũ, khóa nút khi đang lưu (`saving`) và dùng `AbortController` hủy request cũ.
 - **Test phải chạy đúng đường code thật:** Không giữ service/hàm chết chỉ để test gọi; mọi API đều cần test HTTP qua JWT + phân quyền + trường hợp âm tính (400, 403, 404, 409) song song với test nghiệp vụ.
+- **Trang có nhiều khối** thì mỗi khối một file và tự gọi máy chủ (mẫu: `KhoanThuPage`). Khối dùng chung `useThaoTac` để báo lỗi, chống bấm đúp và bỏ qua trả lời về muộn sau khi người dùng đã chọn thứ khác. Chữ đang gõ mà phải còn khi đổi lựa chọn thì để trang cha giữ.
 
 ## 7. Cấu trúc mã nguồn & Thứ tự đọc theo chiều phụ thuộc
 Giữ tên package chuẩn Java (không gắn tiền tố số). Khi đọc hoặc mở rộng code, đi theo thứ tự từ gốc → ngọn:
@@ -135,6 +136,8 @@ Giữ tên package chuẩn Java (không gắn tiền tố số). Khi đọc ho�
 1. **`chung/`** (+ `chung/rangbuoc/`): Tầng nền **0 phụ thuộc** — helper chuẩn hóa (`Chuoi`, `SoTien`, `MaGiaoDich`, `XuatExcel`), exception, custom validation annotation.
 2. **`cauhinh/`**: Hạ tầng hệ thống chia 3 nhóm con (`ThoiGianConfig` ở gốc):
    - `cauhinh/db/`: `HanhDongDb`, `DbGateway`, `CauHoi`, `Lenh`, `TraLoi`, `DanhBaTruyVan`, `KhongTrung`, `PhaiCo`, `CanDong`, `DaLay`, `ThuTuKhoa`, `ChanSuaChuaKhoa`, `DocHeThong`, `BaoVeTruyCapDbAspect`.
+     - Service chỉ thấy `DbGateway`; nó xét quyền rồi giao việc cho các lớp chỉ dùng trong gói: `LayDong` (khóa dòng nào, theo thứ tự nào) → `KhoaDong` (câu khóa thật), `ChayCauHoi` (hỏi repository), `PhamViDb` (bảng nào vừa được duyệt).
+     - `KiemTraCuoi` quyết định khi nào nhớ và khi nào so lại; dòng đã đọc nằm ở `DongDaDoc`, cổng ở `CongDangGiu`, so hai câu trả lời ở `ChuanTraLoi`.
    - `cauhinh/baomat/`: `SecurityConfig`, `JwtService`, `JwtAuthFilter`, `BoKiemTraQuyen`, `QuyenChuoi`.
    - `cauhinh/cache/`: `CacheConfig`, `RedisCacheConfig`, `NhipNghe`, `KhaiBaoCache`, `ChotCache`, `TuDongXoaCacheAspect`.
    - Không được biết module nghiệp vụ nào; `KienTrucTest` chặn.

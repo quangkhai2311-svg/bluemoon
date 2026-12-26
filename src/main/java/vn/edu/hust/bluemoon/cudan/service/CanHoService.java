@@ -14,6 +14,7 @@ import vn.edu.hust.bluemoon.chung.rangbuoc.TaoMoi;
 import vn.edu.hust.bluemoon.cudan.dto.CanHoDto;
 import vn.edu.hust.bluemoon.cudan.dto.CanHoForm;
 import vn.edu.hust.bluemoon.cudan.entity.CanHo;
+import vn.edu.hust.bluemoon.cudan.truyvan.HoiCuDan.CanHoTrong;
 import vn.edu.hust.bluemoon.cudan.truyvan.HoiCuDan.DanhSachCanHo;
 import vn.edu.hust.bluemoon.cudan.truyvan.HoiCuDan.MoiCanHo;
 import vn.edu.hust.bluemoon.cudan.truyvan.HoiCuDan.ThongTinCanHo;
@@ -32,6 +33,11 @@ public class CanHoService {
     @Transactional(readOnly = true)
     public List<CanHoDto> dsDto(Pageable pageable) {
         return db.hoi(new DanhSachCanHo(pageable));
+    }
+
+    @Transactional(readOnly = true)
+    public List<CanHoDto> dsTrongDto(String tuKhoa, Pageable pageable) {
+        return db.hoi(new CanHoTrong(tuKhoa, pageable));
     }
 
     @Transactional(readOnly = true)

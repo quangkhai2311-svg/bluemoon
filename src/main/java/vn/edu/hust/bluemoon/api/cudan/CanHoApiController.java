@@ -22,9 +22,12 @@ public class CanHoApiController {
 
     @GetMapping
     public List<CanHoDto> danhSach(
+            @RequestParam(name = "trong", defaultValue = "false") boolean trong,
+            @RequestParam(name = "q", required = false) String q,
             @RequestParam(name = "page", defaultValue = "0") int page,
             @RequestParam(name = "size", defaultValue = "100") int size) {
-        return canHoService.dsDto(PhanTrang.tao(page, size));
+        var trang = PhanTrang.tao(page, size);
+        return trong ? canHoService.dsTrongDto(q, trang) : canHoService.dsDto(trang);
     }
 
     @GetMapping("/{id}")

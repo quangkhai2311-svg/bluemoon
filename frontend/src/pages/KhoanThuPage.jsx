@@ -104,14 +104,14 @@ export default function KhoanThuPage({
   return (
     <div>
       <DauTrang ten="Khoản thu">
-        {coQuyenSua && <button type="button" aria-expanded={moTao} onClick={() => setMoTao(!moTao)}>Thêm khoản thu</button>}
+        {coQuyenSua && <button type="button" aria-expanded={moTao} onClick={() => setMoTao(true)}>Thêm khoản thu</button>}
       </DauTrang>
 
       {msg && <div className="alert success">{msg}</div>}
       {err && <div className="alert error">{err}</div>}
       {xacNhan.khung}
 
-      {coQuyenSua && moTao && <TaoKhoanThu onDong={() => setMoTao(false)} thaoTac={thaoTac} onDaTao={loadList} onChon={loadDetail} />}
+      {coQuyenSua && moTao && <HienRa><TaoKhoanThu onDong={() => setMoTao(false)} thaoTac={thaoTac} onDaTao={loadList} onChon={loadDetail} /></HienRa>}
 
       <div className="card">
         <ChiaTrang ds={list}>{(dong) => (

@@ -70,6 +70,7 @@ Entity để xem:
 
 DTO để hiển thị, có phân trang:
 - `DanhSachCanHo(Pageable trang)`, `ThongTinCanHo(Long id)`: `List<CanHoDto>`, `Optional<CanHoDto>`.
+- `CanHoTrong(String tuKhoa, Pageable trang)`: `List<CanHoDto>` những căn chưa có hộ nào đang ở; từ khóa trống thì lấy hết.
 - `DanhSachHo(Pageable trang)`, `HoDungMa(String ma, Pageable trang)`, `HoDauMa(String dau, Pageable trang)`, `HoChua(String tuKhoa, Pageable trang)`: `List<HoDto>`. `HoChua` tìm trong mã hộ, mã căn hộ và tên người đại diện.
 - `LoHoDeXuat(Long sauId, String mau, boolean chiMaHo, Pageable trang)`: `List<HoXuatDto>` theo lô. Tạo bằng `LoHoDeXuat.dungMa`, `dauMa`, `chua`.
 - `TraCuuNhanKhau(TrangThaiCuTru trangThai, String maHo, String maCanHo, String hoTen, LocalDate homNay, String loaiLoc, Pageable trang)`, `TraCuuNhanKhauSauId(TrangThaiCuTru trangThai, String maHo, String maCanHo, String hoTen, LocalDate homNay, String loaiLoc, Long sauId, Pageable trang)`: `List<TraCuuNhanKhauDto>`; tiêu chí trống thì bỏ qua.

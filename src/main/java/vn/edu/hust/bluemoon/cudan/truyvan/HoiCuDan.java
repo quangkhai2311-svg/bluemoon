@@ -36,6 +36,12 @@ public final class HoiCuDan {
     public record MaCanHoDaCo(String ma) implements CauHoi<Boolean> {}
     public record MoiCanHo() implements CauHoi<List<CanHo>> {}
     public record DanhSachCanHo(Pageable trang) implements CauHoi<List<CanHoDto>> {}
+    /** Căn chưa có hộ nào đang ở, để chọn khi thêm hộ. Từ khóa trống thì lấy hết. */
+    public record CanHoTrong(String tuKhoa, Pageable trang) implements CauHoi<List<CanHoDto>> {
+        public CanHoTrong {
+            tuKhoa = Chuoi.mauChua(tuKhoa);
+        }
+    }
     public record ThongTinCanHo(Long id) implements CauHoi<Optional<CanHoDto>> {}
 
     // ---- Hộ ----

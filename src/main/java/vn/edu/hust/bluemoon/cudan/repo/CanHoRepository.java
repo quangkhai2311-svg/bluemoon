@@ -23,6 +23,13 @@ public interface CanHoRepository extends JpaRepository<CanHo, Long> {
     @TraLoi(DanhSachCanHo.class)
     List<CanHoDto> dsDto(Pageable pageable);
 
+    @Query("""
+            select new vn.edu.hust.bluemoon.cudan.dto.CanHoDto(c.id, c.maCanHo, c.tang, c.dienTich, c.ghiChu, c.phienBan) from CanHo c
+            where not exists (select h.id from Ho h where h.canHoDangOId = c.id) and (:tuKhoa is null or lower(c.maCanHo) like :tuKhoa escape '!')
+            order by c.maCanHo""")
+    @TraLoi(CanHoTrong.class)
+    List<CanHoDto> dsTrongDto(String tuKhoa, Pageable pageable);
+
     @Query("select new vn.edu.hust.bluemoon.cudan.dto.CanHoDto(c.id, c.maCanHo, c.tang, c.dienTich, c.ghiChu, c.phienBan) from CanHo c where c.id = :id")
     @TraLoi(ThongTinCanHo.class)
     Optional<CanHoDto> layDto(Long id);

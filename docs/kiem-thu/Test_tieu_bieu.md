@@ -102,6 +102,7 @@ Kết quả đo ngày 26/12/2026 trên một máy cá nhân, CSDL H2. Ba dòng �
 | BUG-043 | Lập kỳ tốn bộ nhớ theo số hộ | `AuditThietKeTest.lapKyChiGiuMotLoTrongPersistenceContext` |
 | BUG-044 | Bấm Thông báo phí đúng lúc bảng vừa hiện thì phiếu không mở | `tra-loi-cham.test.jsx` › bấm Thông báo phí ngay khoảnh khắc bảng vừa hiện: phiếu vẫn mở |
 | BUG-045 | Nộp xong mà form cũ vẫn nằm đó, lần nộp sau bị từ chối, khi khoản phải thu và hộ trùng số thứ tự | `giao-dien-chung.test.jsx` › mọi thứ trùng số thứ tự mà bấm qua lại vẫn không sót form cũ |
+| BUG-046 | Bấm đúp nút "Thêm…" thì form mở rồi đóng ngay, trông như không bấm được | `chon-muc.test.jsx` › bấm đúp form vẫn mở, con trỏ ở ô đầu tiên |
 
 Không có test riêng: BUG-003, BUG-007, BUG-037 là lỗi của chính bộ test; BUG-005, BUG-006 thuộc giao diện cũ đã bỏ;
 BUG-009 chỉ sửa cấu hình. BUG-031 còn mở: hộ có khoản chưa lập được trong kỳ đã chốt thì phải mở chốt kỳ rồi mới đóng được hộ.

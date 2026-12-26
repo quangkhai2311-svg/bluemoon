@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import ChonHo from '../ChonHo.jsx';
-import { PhanTrang, SO_MUC_O_CHON, useDanhSach } from '../PhanTrang.jsx';
+import ChonCanHo from '../ChonCanHo.jsx';
 import { apiFetch } from '../api.js';
 
 /** Form đổi chủ hộ, tách hộ, nhập hộ, đóng hộ. Gắn lại mỗi lần mở nên giữ đúng phiên bản hộ lúc người dùng bắt đầu nhập. */
@@ -14,7 +14,6 @@ export default function BienDongHo({ kieu, ho, dangO, onXong, onDong }) {
   const [saving, setSaving] = useState(false);
   const [err, setErr] = useState('');
   const [loi, setLoi] = useState({});
-  const canHo = useDanhSach(kieu === 'TACH' ? '/api/can-ho' : null, 0, setErr, SO_MUC_O_CHON);
 
   const nhap = (ten) => ({ value: f[ten], onChange: (e) => setF({ ...f, [ten]: e.target.value }) });
   const o = (nhan, ten, truong, props = {}) => (
@@ -120,11 +119,8 @@ export default function BienDongHo({ kieu, ho, dangO, onXong, onDong }) {
               {o('Mã hộ mới *', 'maHo', 'maHo')}
               <div className="field">
                 <label htmlFor="bdh-can-ho">Căn hộ mới, chưa có hộ ở *</label>
-                <select id="bdh-can-ho" {...nhap('canHoId')}>
-                  <option value="">Chọn căn hộ</option>
-                  {canHo.list.filter(c => c.id !== ho.canHoId).map(c => <option key={c.id} value={c.id}>{c.maCanHo}, {c.dienTich} m²</option>)}
-                </select>
-                <PhanTrang data={canHo} onChange={() => setF({ ...f, canHoId: '' })} />
+                <ChonCanHo id="bdh-can-ho" loc={c => c.id !== ho.canHoId} value={f.canHoId} liveTick={0} disabled={saving} onError={setErr}
+                           onChange={(id) => setF(cu => ({ ...cu, canHoId: id }))} />
                 {loi.canHoId && <span className="err">{loi.canHoId}</span>}
               </div>
               {o('Số điện thoại', 'soDienThoai', 'soDienThoai')}

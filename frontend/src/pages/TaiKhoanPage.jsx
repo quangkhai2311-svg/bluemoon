@@ -161,13 +161,14 @@ export default function TaiKhoanPage({
   return (
     <div>
       <DauTrang ten="Tài khoản">
-        {coQuyenTao && <button type="button" aria-expanded={moThem} onClick={() => { setMoThem(!moThem); setCapLai(null); }}>Thêm tài khoản</button>}
+        {coQuyenTao && <button type="button" aria-expanded={moThem} onClick={() => { setMoThem(true); setCapLai(null); }}>Thêm tài khoản</button>}
       </DauTrang>
 
       {msg && <div className="alert success">{msg}</div>}
       {err && <div className="alert error">{err}</div>}
 
       {coQuyenTao && moThem && (
+        <HienRa key="moi">
         <div className="khung-nhap">
           <h2>Tài khoản mới</h2>
           <form onSubmit={submit}>
@@ -205,10 +206,11 @@ export default function TaiKhoanPage({
             </div>
           </form>
         </div>
+        </HienRa>
       )}
 
       {coQuyenSua && capLai && (
-        <HienRa key={capLai.id}>
+        <HienRa key={`cap-lai-${capLai.id}`}>
         <form className="khung-nhap" onSubmit={luuMatKhau}>
           <h2>Cấp lại mật khẩu cho {capLai.tenDangNhap}</h2>
           <div className="grid-2">

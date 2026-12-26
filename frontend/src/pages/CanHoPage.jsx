@@ -71,7 +71,7 @@ export default function CanHoPage({ coQuyenSua, liveTick }) {
   return (
     <div>
       <DauTrang ten="Căn hộ">
-        {coQuyenSua && <button type="button" aria-expanded={mo && !editingId} onClick={() => { const dangMo = mo && !editingId; dong(); setMo(!dangMo); }}>Thêm căn hộ</button>}
+        {coQuyenSua && <button type="button" aria-expanded={mo && !editingId} onClick={() => { if (editingId) dong(); setMo(true); }}>Thêm căn hộ</button>}
       </DauTrang>
 
       {msg && <div className="alert success">{msg}</div>}

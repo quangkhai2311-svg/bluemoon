@@ -45,9 +45,16 @@ export function Tabs({ ds, nhan }) {
   );
 }
 
-/** Khung mở ra do bấm nút ở chỗ khác, có khi ở tận cuối bảng: cuộn tới để người dùng thấy nó đã mở. */
+/**
+ * Khung mở ra do bấm nút ở chỗ khác, có khi ở tận cuối bảng: cuộn tới để người dùng thấy nó đã mở. Khung là form thì con
+ * trỏ vào sẵn ô đầu tiên để gõ được ngay.
+ */
 export function HienRa({ children }) {
   const o = useRef(null);
-  useEffect(() => { o.current?.scrollIntoView?.({ block: 'nearest' }); }, []);
+  useEffect(() => {
+    o.current?.scrollIntoView?.({ block: 'nearest' });
+    const khung = o.current?.firstElementChild;
+    if (khung?.matches('.khung-nhap')) khung.querySelector('input:not([type="checkbox"], [type="radio"]):enabled, select:enabled')?.focus({ preventScroll: true });
+  }, []);
   return <div ref={o}>{children}</div>;
 }

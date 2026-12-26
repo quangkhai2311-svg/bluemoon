@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { PhanTrang, useDanhSach, SO_MUC_O_CHON } from '../PhanTrang.jsx';
+import { PhanTrang, useDanhSach } from '../PhanTrang.jsx';
+import ChonCanHo from '../ChonCanHo.jsx';
 import { apiDownload, apiFetch } from '../api.js';
-import { DauTrang } from '../giaoDien.jsx';
+import { DauTrang, HienRa } from '../giaoDien.jsx';
 import { useMotLan } from '../motLan.js';
 
 const EMPTY = { maHo: '', canHoId: '', nguoiDaiDien: '', soDienThoai: '' };
@@ -16,10 +17,10 @@ export default function HoListPage({ coQuyenSua, coQuyenXemCanHo = true, coQuyen
   const [msg, setMsg] = useState('');
   const [err, setErr] = useState('');
   const [fieldErr, setFieldErr] = useState({});
+  const [lanThem, setLanThem] = useState(0); // thêm xong thì ô tìm căn hộ cũng làm lại từ đầu
   const [dangGui, motLan] = useMotLan();
 
   const data = useDanhSach('/api/ho' + query, liveTick, setErr);
-  const canHo = useDanhSach(coQuyenSua && coQuyenXemCanHo ? '/api/can-ho' : null, liveTick, setErr, SO_MUC_O_CHON);
   const { list } = data;
 
   function search(e) {
@@ -55,6 +56,7 @@ export default function HoListPage({ coQuyenSua, coQuyenXemCanHo = true, coQuyen
         });
         setMsg(`Đã thêm hộ ${created.maHo}`);
         setForm(EMPTY);
+        setLanThem(n => n + 1);
         data.reload();
       } catch (e2) {
         setErr(e2.message);
@@ -66,7 +68,7 @@ export default function HoListPage({ coQuyenSua, coQuyenXemCanHo = true, coQuyen
   return (
     <div>
       <DauTrang ten="Hộ gia đình">
-        {coQuyenSua && coQuyenXemCanHo && <button type="button" aria-expanded={mo} onClick={() => setMo(!mo)}>Thêm hộ</button>}
+        {coQuyenSua && coQuyenXemCanHo && <button type="button" aria-expanded={mo} onClick={() => setMo(true)}>Thêm hộ</button>}
         <form onSubmit={search} role="search">
           <select aria-label="Kiểu tìm" value={kieu} onChange={e => setKieu(e.target.value)}>
             <option value="CHUA">Tìm tất cả</option>
@@ -83,6 +85,7 @@ export default function HoListPage({ coQuyenSua, coQuyenXemCanHo = true, coQuyen
       {err && <div className="alert error">{err}</div>}
 
       {coQuyenSua && coQuyenXemCanHo && mo && (
+        <HienRa>
         <div className="khung-nhap">
           <h2>Hộ mới</h2>
           <form onSubmit={submit}>
@@ -94,13 +97,8 @@ export default function HoListPage({ coQuyenSua, coQuyenXemCanHo = true, coQuyen
               </div>
               <div className="field">
                 <label>Căn hộ *</label>
-                <select value={form.canHoId} onChange={(e) => setForm({ ...form, canHoId: e.target.value })}>
-                  <option value="">Chọn căn hộ</option>
-                  {canHo.list.map((c) => (
-                    <option key={c.id} value={c.id}>{c.maCanHo}, {c.dienTich} m²</option>
-                  ))}
-                </select>
-                <PhanTrang data={canHo} onChange={() => setForm({ ...form, canHoId: '' })} />
+                <ChonCanHo key={lanThem} nhan="Căn hộ" value={form.canHoId} liveTick={liveTick} onError={setErr}
+                           onChange={(id) => setForm(cu => ({ ...cu, canHoId: id }))} />
                 {fieldErr.canHoId && <span className="err">{fieldErr.canHoId}</span>}
               </div>
               <div className="field">
@@ -120,6 +118,7 @@ export default function HoListPage({ coQuyenSua, coQuyenXemCanHo = true, coQuyen
             </div>
           </form>
         </div>
+        </HienRa>
       )}
 
       <div className="card">

@@ -14,10 +14,12 @@ import org.springframework.data.domain.PageRequest;
 import java.util.List;
 import vn.edu.hust.bluemoon.cudan.dto.HoDto;
 import vn.edu.hust.bluemoon.chung.NghiepVuException;
+import vn.edu.hust.bluemoon.cudan.dto.CanHoDto;
 import vn.edu.hust.bluemoon.cudan.dto.CanHoForm;
 import vn.edu.hust.bluemoon.cudan.dto.ChuyenDiForm;
 import vn.edu.hust.bluemoon.cudan.dto.HoForm;
 import vn.edu.hust.bluemoon.cudan.dto.NhanKhauForm;
+import vn.edu.hust.bluemoon.cudan.dto.NgungHoatDongHoForm;
 import vn.edu.hust.bluemoon.cudan.dto.TamTruForm;
 import vn.edu.hust.bluemoon.cudan.entity.BienDong;
 import vn.edu.hust.bluemoon.cudan.entity.CanHo;
@@ -26,6 +28,7 @@ import vn.edu.hust.bluemoon.cudan.entity.Ho;
 import vn.edu.hust.bluemoon.cudan.entity.LoaiBienDong;
 import vn.edu.hust.bluemoon.cudan.entity.LoaiTamTru;
 import vn.edu.hust.bluemoon.cudan.entity.NhanKhau;
+import vn.edu.hust.bluemoon.cudan.service.BienDongHoService;
 import vn.edu.hust.bluemoon.cudan.service.CanHoService;
 import vn.edu.hust.bluemoon.cudan.service.HoService;
 import vn.edu.hust.bluemoon.cudan.service.NhanKhauService;
@@ -44,6 +47,7 @@ public class CuDanTest {
     @Autowired HoService hoService;
     @Autowired NhanKhauService nhanKhauService;
     @Autowired TamTruService tamTruService;
+    @Autowired BienDongHoService bienDongHoService;
 
     public static CanHoForm canHo(String ma, String dienTich) {
         CanHoForm f = new CanHoForm();
@@ -153,6 +157,25 @@ public class CuDanTest {
                     .isInstanceOf(NghiepVuException.class)
                     .hasMessageContaining("đã có hộ");
         }
+    }
+
+    @Test
+    void chonCanHoChiHienCanChuaCoHoVaTimTheoMa() {
+        Long trong1 = canHoService.tao(canHo("TRG_1", "60")).getId();
+        Long trong2 = canHoService.tao(canHo("TRGX1", "60")).getId();
+        Long coHo = canHoService.tao(canHo("TRG_2", "60")).getId();
+        Ho h = hoService.tao(ho("HTRG", coHo, "Nguyễn Văn A"));
+        var trang = PageRequest.of(0, 100);
+
+        assertThat(canHoService.dsTrongDto("trg", trang)).extracting(CanHoDto::id).containsExactlyInAnyOrder(trong1, trong2);
+        assertThat(canHoService.dsTrongDto(" trg_ ", trang)).as("gạch dưới là chữ thường, không phải ký tự đại diện")
+                .extracting(CanHoDto::id).containsExactly(trong1);
+        assertThat(canHoService.dsTrongDto(null, trang)).extracting(CanHoDto::id).contains(trong1, trong2).doesNotContain(coHo);
+
+        var f = new NgungHoatDongHoForm();
+        f.setNgayDong(HOM_NAY);
+        bienDongHoService.ngungHoatDongHo(h.getId(), f, "admin");
+        assertThat(canHoService.dsTrongDto("TRG_2", trang)).as("hộ đã đóng thì căn trống lại").extracting(CanHoDto::id).containsExactly(coHo);
     }
 
     @Nested

@@ -209,8 +209,8 @@ function ChiTietHo({
         <h2>Nhân khẩu đang ở</h2>
         {ghiDuocBienDong && (
           <div className="actions" style={{ margin: 0 }}>
-            <button type="button" className="secondary sm" aria-expanded={mode === 'THEM'} onClick={() => moForm({ them: mode === 'THEM' ? null : 'THEM' })}>Thêm nhân khẩu</button>
-            <button type="button" className="secondary sm" aria-expanded={mode === 'CHUYEN_DEN'} onClick={() => moForm({ them: mode === 'CHUYEN_DEN' ? null : 'CHUYEN_DEN' })}>Ghi chuyển đến</button>
+            <button type="button" className="secondary sm" aria-expanded={mode === 'THEM'} onClick={() => moForm({ them: 'THEM' })}>Thêm nhân khẩu</button>
+            <button type="button" className="secondary sm" aria-expanded={mode === 'CHUYEN_DEN'} onClick={() => moForm({ them: 'CHUYEN_DEN' })}>Ghi chuyển đến</button>
           </div>
         )}
       </div>

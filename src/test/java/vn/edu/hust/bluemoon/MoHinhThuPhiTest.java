@@ -476,12 +476,20 @@ class MoHinhThuPhiTest extends MoHinhNgauNhien {
     }
 
     private void xemTruoc(YearMonth t) {
-        // Xem trước phải đúng bằng số sẽ lập nếu lập kỳ mới ngay lúc này
+        // Mô phỏng kết quả lập hoặc lập lại. Kỳ chốt chỉ phản ánh sổ hiện có.
         Khoan kx = chon(cacKhoan.stream().filter(x -> x.batBuoc).toList());
         var xt = kyThuService.xemTruoc(kx.id, ThangNam.tu(t.getMonthValue(), t.getYear(), dongHo));
-        Ky thu = new Ky();
-        thu.khoan = kx; thu.gia = gia(kx, t);
-        var se = cacHo.stream().filter(x -> !x.dong).map(x -> tinh(thu, x)).toList();
+        Ky thu = cacKy.stream().filter(y -> y.khoan == kx && y.thang.equals(t)).findFirst().orElseGet(Ky::new);
+        if (thu.khoan == null) {
+            thu.khoan = kx;
+            thu.gia = gia(kx, t);
+        }
+        Map<Ho, Long> duKien = new java.util.HashMap<>();
+        for (No n : cacNo) if (n.ky == thu) duKien.put(n.ho, n.phaiThu);
+        if (!thu.chot) {
+            for (Ho h : cacHo) if (!h.dong && duKien.get(h) == null) duKien.put(h, tinh(thu, h));
+        }
+        var se = duKien.values();
         bang("xem trước " + kx.ma + " " + t, se.stream().filter(Objects::nonNull).count() + " " + se.stream().filter(Objects::isNull).count() + " " + se.stream().filter(Objects::nonNull).mapToLong(x -> x).sum()
                         + " " + cacKy.stream().anyMatch(y -> y.khoan == kx && y.thang.equals(t)),
                 xt.soHoLapDuoc() + " " + xt.soHoThieuDienTich() + " " + dong(xt.tongDuKien()) + " " + xt.daLap());

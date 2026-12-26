@@ -77,10 +77,10 @@ it('US-013: mất phản hồi lần in thứ hai không được in thêm bản
   const banIn = [];
   vi.stubGlobal('print', () => banIn.push(document.body.textContent.includes('BẢN SAO')));
   vi.stubGlobal('fetch', async path => {
-    if (!path.endsWith('/in')) return json({ maPhieu: 'PT7', soLanIn: 0, laBanSao: false, soTien: 100000 });
+    if (!path.endsWith('/in')) return json({ maPhieu: 'PT7', trangThai: 'HOP_LE', soLanIn: 0, laBanSao: false, soTien: 100000 });
     soLanIn++;
     if (soLanIn === 2) throw new TypeError('Mất phản hồi sau commit');
-    return json({ soLanIn, laBanSao: soLanIn > 1 });
+    return json({ maPhieu: 'PT7', trangThai: 'HOP_LE', soTien: 100000, soLanIn, laBanSao: soLanIn > 1 });
   });
   render(<XemPhieu />);
   fireEvent.click(await nut('Mở'));
@@ -98,15 +98,17 @@ it('US-013: mất phản hồi lần in thứ hai không được in thêm bản
 });
 
 it('US-013: chỉ xem thì chỉ in bản sao và không tăng lượt in', async () => {
-  const goi = vi.fn(async () => json({ maPhieu: 'PT7', soLanIn: 0, laBanSao: false, soTien: 100000 }));
+  const goi = vi.fn(async () => json({ maPhieu: 'PT7', trangThai: 'HOP_LE', soLanIn: 0, laBanSao: false, soTien: 100000 }));
   vi.stubGlobal('fetch', goi);
   const inSao = vi.fn(() => document.body.textContent.includes('BẢN SAO'));
   vi.stubGlobal('print', inSao);
   render(<XemPhieu coQuyenIn={false} />);
   fireEvent.click(await nut('Mở'));
-  fireEvent.click(await nut('In phiếu'));
+  const nutIn = await nut('In phiếu');
+  await act(async () => { fireEvent.click(nutIn); });
   expect(inSao).toHaveReturnedWith(true);
-  expect(goi).toHaveBeenCalledTimes(1);
+  expect(goi).toHaveBeenCalledTimes(2);
+  expect(goi.mock.calls.every(([url, opt]) => !url.endsWith('/in') && opt?.method !== 'POST')).toBe(true);
 });
 
 it.each([

@@ -5,7 +5,6 @@ import { apiDownload } from '../api.js';
 
 export default function TraCuuPage({ coQuyenXuat, coQuyenXemCccd = coQuyenXuat, liveTick }) {
   const [filter, setFilter] = useState({ maHo: '', maCanHo: '', hoTen: '', loai: '' });
-  const [daLoc, setDaLoc] = useState({ maHo: '', maCanHo: '', hoTen: '', loai: '' });
   const [err, setErr] = useState('');
 
   function buildQuery(f) {
@@ -19,14 +18,21 @@ export default function TraCuuPage({ coQuyenXuat, coQuyenXemCccd = coQuyenXuat, 
   }
 
   const pathFor = f => `/api/nhan-khau${buildQuery(f)}`;
-  const { data, page, hasNext, load, changePage } =
+  const { data, path, page, size, hasNext, load, changePage } =
     useTrangBaoCao(pathFor(filter), liveTick, null, setErr);
   const list = data || [];
 
-  const xuat = async () => {
+  const xuat = async (caDanhSach) => {
+    if (!path) return;
     setErr('');
     try {
-      await apiDownload(`/api/nhan-khau/xuat${buildQuery(daLoc)}`, 'danh-sach-nhan-khau.xlsx');
+      const loc = new URLSearchParams(path.split('?')[1]);
+      if (!caDanhSach) {
+        loc.set('page', page);
+        loc.set('size', size);
+      }
+      const qs = loc.toString();
+      await apiDownload('/api/nhan-khau/xuat' + (qs ? '?' + qs : ''), 'danh-sach-nhan-khau.xlsx');
     } catch (e) {
       setErr(e.message);
     }
@@ -36,13 +42,16 @@ export default function TraCuuPage({ coQuyenXuat, coQuyenXemCccd = coQuyenXuat, 
     <div>
       <div className="page-header">
         <h1>Tra cứu cư dân (US-007)</h1>
-        {coQuyenXuat && <button onClick={xuat}>Xuất Excel (.xlsx)</button>}
+        {coQuyenXuat && <div className="actions">
+          <button disabled={!path} onClick={() => xuat(false)}>Xuất Excel trang này</button>
+          <button className="secondary" disabled={!path} onClick={() => xuat(true)}>Xuất toàn bộ kết quả lọc</button>
+        </div>}
       </div>
 
       {err && <div className="alert error">{err}</div>}
 
       <div className="card">
-        <form onSubmit={(e) => { e.preventDefault(); const next = { ...filter }; setDaLoc(next); load(pathFor(next)); }}>
+        <form onSubmit={(e) => { e.preventDefault(); load(pathFor(filter)); }}>
           <div className="grid-2">
             <div className="field">
               <label>Mã hộ</label>
@@ -75,7 +84,6 @@ export default function TraCuuPage({ coQuyenXuat, coQuyenXemCccd = coQuyenXuat, 
               onClick={() => {
                 const reset = { maHo: '', maCanHo: '', hoTen: '', loai: '' };
                 setFilter(reset);
-                setDaLoc(reset);
                 load(pathFor(reset));
               }}
             >

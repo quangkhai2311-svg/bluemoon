@@ -34,38 +34,43 @@ public class ChungTuService {
     }
 
     public GiayXacNhanDto xacNhanNopTien(Long id) {
-        LanNopDto l = nopTienService.layLanNopDto(id);
+        return phieu(nopTienService.layLanNopDto(id), false);
+    }
+
+    public GiayXacNhanDto inXacNhanNopTien(Long id) {
+        return phieu(nopTienService.danhDauDaIn(id), true);
+    }
+
+    private GiayXacNhanDto phieu(LanNopDto l, boolean vuaIn) {
         return new GiayXacNhanDto(
                 MaGiaoDich.phieuThu(l.id()), MaGiaoDich.nopTien(l.id()), "PHI_BAT_BUOC",
                 l.maHo(), l.maCanHo(), l.chuHo(),
                 l.tenKhoanThu() + " (Kỳ " + l.thang() + "/" + l.nam() + ")",
                 l.soTien(), SoTien.bangChuTrenPhieu(l.soTien()), l.nguoiNop(),
                 tenNguoiThu(l.tenNguoiThu(), l.nguoiThu()), l.thoiDiem(), l.ghiChu(),
-                l.hinhThuc(), l.tenHinhThuc(), l.trangThai(), l.lyDoHuy(), l.soLanIn(), laBanSaoKhiXem(l.soLanIn()));
-    }
-
-    public KetQuaInDto inXacNhanNopTien(Long id) {
-        int soLanIn = nopTienService.danhDauDaIn(id);
-        return new KetQuaInDto(soLanIn, laBanSaoSauIn(soLanIn));
+                l.hinhThuc(), l.tenHinhThuc(), l.trangThai(), l.lyDoHuy(), l.soLanIn(),
+                vuaIn ? laBanSaoSauIn(l.soLanIn()) : laBanSaoKhiXem(l.soLanIn()));
     }
 
     public GiayXacNhanDto xacNhanDongGop(Long id) {
-        DongGopDto d = dongGopService.layDongGopDto(id);
+        return phieu(dongGopService.layDongGopDto(id), false);
+    }
+
+    public GiayXacNhanDto inXacNhanDongGop(Long id) {
+        return phieu(dongGopService.danhDauDaIn(id), true);
+    }
+
+    private GiayXacNhanDto phieu(DongGopDto d, boolean vuaIn) {
         return new GiayXacNhanDto(
                 MaGiaoDich.phieuDongGop(d.id()), MaGiaoDich.dongGop(d.id()), "DONG_GOP_TU_NGUYEN",
                 d.maHo(), d.maCanHo(), d.chuHo(),
                 d.tenKhoanThu() + " — " + d.tenDot(),
                 d.soTien(), SoTien.bangChuTrenPhieu(d.soTien()), d.nguoiDong(),
                 tenNguoiThu(d.tenNguoiThu(), d.nguoiThu()), d.thoiDiem(), d.ghiChu(),
-                d.hinhThuc(), d.tenHinhThuc(), d.trangThai(), d.lyDoHuy(), d.soLanIn(), laBanSaoKhiXem(d.soLanIn()));
+                d.hinhThuc(), d.tenHinhThuc(), d.trangThai(), d.lyDoHuy(), d.soLanIn(),
+                vuaIn ? laBanSaoSauIn(d.soLanIn()) : laBanSaoKhiXem(d.soLanIn()));
     }
 
-    public KetQuaInDto inXacNhanDongGop(Long id) {
-        int soLanIn = dongGopService.danhDauDaIn(id);
-        return new KetQuaInDto(soLanIn, laBanSaoSauIn(soLanIn));
-    }
-
-    public record KetQuaInDto(int soLanIn, boolean laBanSao) {}
 
     public record GiayXacNhanDto(String maPhieu, String maGiaoDich, String loai, String maHo, String maCanHo,
                                  String chuHo, String noiDung, BigDecimal soTien, String soTienBangChu, String nguoiNop,

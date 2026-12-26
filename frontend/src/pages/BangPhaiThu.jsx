@@ -6,9 +6,11 @@ export default function BangPhaiThu({ du, dieuChinh, setDieuChinh, thaoTac, coQu
   const { data: kyDetail, page: trang, hasNext, changePage } = du;
   const { fieldErr, setFieldErr, dangGui, setMsg, chay } = thaoTac;
   const suaDuocKy = coQuyenPhaiThu && !kyDetail.kyThu.daChot;
+  const dungKy = dieuChinh?.kyId === kyDetail.kyThu.id;
 
   const luuDieuChinh = (e) => {
     e.preventDefault();
+    if (!suaDuocKy || !dungKy || !dieuChinh) return;
     return chay(async (conO) => {
       await apiFetch(`/api/phai-thu/${dieuChinh.id}/dieu-chinh`, {
         method: 'POST', body: JSON.stringify({ soPhaiThuMoi: dieuChinh.soPhaiThuMoi, lyDo: dieuChinh.lyDo, phienBan: dieuChinh.phienBan }),
@@ -25,7 +27,7 @@ export default function BangPhaiThu({ du, dieuChinh, setDieuChinh, thaoTac, coQu
       <h2>
         Bảng phải thu — {kyDetail.kyThu.tenKhoanThu} (Tháng {kyDetail.kyThu.thang}/{kyDetail.kyThu.nam})
       </h2>
-      {suaDuocKy && dieuChinh && (
+      {suaDuocKy && dungKy && dieuChinh && (
         <form onSubmit={luuDieuChinh} style={{ marginBottom: 16 }}>
           <h3 style={{ fontSize: 15 }}>Điều chỉnh số phải thu của hộ {dieuChinh.maHo}</h3>
           <div className="grid-2">
@@ -84,7 +86,7 @@ export default function BangPhaiThu({ du, dieuChinh, setDieuChinh, thaoTac, coQu
                 <td>
                   {p.trangThai === 'DA_LAP' && (
                     <button type="button" className="secondary sm"
-                            onClick={() => { setFieldErr({}); setDieuChinh({ id: p.id, maHo: p.maHo, soPhaiThuMoi: String(p.soPhaiThu), lyDo: '', phienBan: p.phienBan }); }}>
+                            onClick={() => { setFieldErr({}); setDieuChinh({ kyId: kyDetail.kyThu.id, id: p.id, maHo: p.maHo, soPhaiThuMoi: String(p.soPhaiThu), lyDo: '', phienBan: p.phienBan }); }}>
                       Điều chỉnh
                     </button>
                   )}

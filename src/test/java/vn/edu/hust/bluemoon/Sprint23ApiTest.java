@@ -101,6 +101,18 @@ class Sprint23ApiTest {
         byte[] excelNk = mvc.perform(get("/api/nhan-khau/xuat").header("Authorization", "Bearer " + token))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsByteArray();
         assertThat(DocExcel.doc(excelNk).size()).isGreaterThanOrEqualTo(2);
+        assertThat(DocExcel.doc(excelNk).getFirst()).hasSize(11);
+        var trang = DocExcel.doc(mvc.perform(get("/api/nhan-khau/xuat").param("page", "0").param("size", "1")
+                        .param("loai", "TAM_TRU").header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsByteArray());
+        assertThat(trang).hasSize(2);
+        assertThat(trang.getFirst()).hasSize(9);
+        assertThat(trang.get(1).getFirst()).isEqualTo("NKS201");
+        assertThat(trang.get(1).get(6)).isEqualTo("HS201 (S201)");
+        var sau = DocExcel.doc(mvc.perform(get("/api/nhan-khau/xuat").param("page", "1").param("size", "1")
+                        .param("loai", "TAM_TRU").header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsByteArray());
+        assertThat(sau).hasSize(1);
 
         // 3. US-008 & US-009: Tạo khoản thu bắt buộc, lập kỳ 12/2026
         long ktId = mapper.readTree(mvc.perform(post("/api/khoan-thu")

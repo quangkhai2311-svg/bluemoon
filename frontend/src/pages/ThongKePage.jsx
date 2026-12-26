@@ -35,9 +35,11 @@ export default function ThongKePage({ coQuyenXuat, coQuyenTinhHinh, liveTick }) 
   }, [range, query, liveTick]);
 
   const xuat = async () => {
+    if (!data) return;
     setErr('');
     try {
-      await apiDownload(`/api/thong-ke/xuat?${query}`, 'thong-ke-thuc-thu.xlsx');
+      const kyDangXem = new URLSearchParams({ tu: data.tu, den: data.den });
+      await apiDownload(`/api/thong-ke/xuat?${kyDangXem}`, 'thong-ke-thuc-thu.xlsx');
     } catch (e) {
       setErr(e.message);
     }
@@ -47,7 +49,7 @@ export default function ThongKePage({ coQuyenXuat, coQuyenTinhHinh, liveTick }) 
     <div>
       <div className="page-header">
         <h1>Thống kê thực thu (US-015)</h1>
-        {coQuyenXuat && <button onClick={xuat}>Xuất Excel (.xlsx)</button>}
+        {coQuyenXuat && <button disabled={!data} onClick={xuat}>Xuất Excel (.xlsx)</button>}
       </div>
 
       {err && <div className="alert error">{err}</div>}
@@ -72,6 +74,7 @@ export default function ThongKePage({ coQuyenXuat, coQuyenTinhHinh, liveTick }) 
 
       {data && (
         <>
+          <p>Kết quả từ {data.tu} đến {data.den}</p>
           <div className="stats">
             <div className="stat-card">
               <div className="label">Phí bắt buộc</div>

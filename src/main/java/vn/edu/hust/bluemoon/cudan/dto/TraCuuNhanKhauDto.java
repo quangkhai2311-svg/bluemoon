@@ -47,6 +47,17 @@ public record TraCuuNhanKhauDto(
                 loai, tenLoai, thoiHan, diaDiem, null);
     }
 
+    private static String hien(String s) {
+        return s == null || s.isEmpty() ? "—" : s;
+    }
+
+    public List<Object> giaTriTrenTrang() {
+        String hanVaNoi = java.util.stream.Stream.of(thoiHan, diaDiem)
+                .filter(s -> s != null && !s.isEmpty()).collect(java.util.stream.Collectors.joining(" · "));
+        return Arrays.asList(maNhanKhau, hoTen, ngaySinh.toString(), hien(tenGioiTinh), hien(soCccd),
+                hien(quanHeChuHo), maHo + " (" + maCanHo + ")", tenLoai, hien(hanVaNoi));
+    }
+
     public List<Object> giaTriExcel() {
         return Arrays.asList(maNhanKhau, hoTen, ngaySinh.format(NgayThang.HIEN_THI),
                 tenGioiTinh, soCccd, quanHeChuHo, maHo, maCanHo, tenLoai, thoiHan, diaDiem);

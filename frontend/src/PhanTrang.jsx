@@ -125,5 +125,5 @@ export function useTrangBaoCao(initialPath, liveTick, field, onError) {
 
   const changePage = next => load(result.path, next);
   // path là câu hỏi đã cho ra đúng data đang hiện, không phải câu vừa gửi đi.
-  return { data: result?.data, path: result?.path, page: result?.page ?? 0, hasNext: !!result?.hasNext, load, changePage };
+  return { data: result?.data, path: result?.path, size: SIZE, page: result?.page ?? 0, hasNext: !!result?.hasNext, load, changePage };
 }

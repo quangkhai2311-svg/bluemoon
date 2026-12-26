@@ -26,7 +26,6 @@ import vn.edu.hust.bluemoon.thuphi.entity.DotDongGop;
 import vn.edu.hust.bluemoon.thuphi.entity.TrangThaiGiaoDich;
 import vn.edu.hust.bluemoon.thuphi.service.ChungTuService;
 import vn.edu.hust.bluemoon.thuphi.service.ChungTuService.GiayXacNhanDto;
-import vn.edu.hust.bluemoon.thuphi.service.ChungTuService.KetQuaInDto;
 import vn.edu.hust.bluemoon.thuphi.service.DongGopService;
 import vn.edu.hust.bluemoon.thuphi.service.NopTienService;
 
@@ -144,7 +143,7 @@ public class NopTienDongGopApiController {
     }
 
     @PostMapping("/xac-nhan/nop-tien/{id}/in")
-    public KetQuaInDto inXacNhanNopTien(@PathVariable Long id) {
+    public GiayXacNhanDto inXacNhanNopTien(@PathVariable Long id) {
         return chungTuService.inXacNhanNopTien(id);
     }
 
@@ -154,7 +153,7 @@ public class NopTienDongGopApiController {
     }
 
     @PostMapping("/xac-nhan/dong-gop/{id}/in")
-    public KetQuaInDto inXacNhanDongGop(@PathVariable Long id) {
+    public GiayXacNhanDto inXacNhanDongGop(@PathVariable Long id) {
         return chungTuService.inXacNhanDongGop(id);
     }
 

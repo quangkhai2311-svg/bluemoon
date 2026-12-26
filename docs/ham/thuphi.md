@@ -102,7 +102,7 @@ Lệnh hàng loạt. Chạy xong thì mọi entity đã nạp trước đó khô
 ### `thuphi.service.NopTienService`
 - `KetQuaGhiNop ghi(NopTienForm f, String nguoiThu)`: `ghiTrung` là true khi trả lại phiếu đã lưu.
 - `LanNopDto huy(Long lanNopId, HuyGiaoDichForm f, String nguoiSua)`, `LanNopDto dieuChinh(Long lanNopId, DieuChinhGiaoDichForm f, String nguoiSua)`: sửa phiếu ghi nhầm. Hộ đã đóng thì chỉ Quản trị viên được làm, và khoản đó hiện lại là còn nợ để thu tiếp.
-- `int danhDauDaIn(Long lanNopId)`: số lần đã in.
+- `LanNopDto danhDauDaIn(Long lanNopId)`: trả trạng thái phiếu và số lần in trong cùng giao dịch.
 - `LanNopDto layLanNopDto(Long id)`: để trả về controller.
 
 ### `thuphi.service.LuatThuPhi`
@@ -114,7 +114,7 @@ Cùng gói. Chỉ người lập trong ngày, hoặc quản trị, được sử
 - `String tenNguoiThu(String tenDangNhap)`: họ tên để in trên phiếu.
 
 ### `thuphi.service.DongGopService`
-- `KetQuaDongGop ghi(DongGopForm f, String nguoiThu)`, `DongGopDto huy(Long dongGopId, HuyGiaoDichForm f, String nguoiHuy)`, `int danhDauDaIn(Long dongGopId)`: phiếu đóng góp.
+- `KetQuaDongGop ghi(DongGopForm f, String nguoiThu)`, `DongGopDto huy(Long dongGopId, HuyGiaoDichForm f, String nguoiHuy)`, `DongGopDto danhDauDaIn(Long dongGopId)`: phiếu đóng góp.
 
 ### `thuphi.service.KhoanThuService`
 - `KhoanThu lay(Long id)`: để xem; 404 nếu không có.
@@ -122,7 +122,11 @@ Cùng gói. Chỉ người lập trong ngày, hoặc quản trị, được sử
 - `KhoanThu doiDonGia(Long id, DonGiaForm f, String nguoiDat)` (có `phienBan` thì đối chiếu với bản đang xem): áp dụng từ một tháng chưa lập kỳ.
 - `DotDongGop moDot(Long khoanThuId, DotDongGopForm f, String nguoiMo)`: chỉ khoản tự nguyện.
 
+### `thuphi.service.ChungTuService`
+- `GiayXacNhanDto inXacNhanNopTien(Long id)`, `GiayXacNhanDto inXacNhanDongGop(Long id)`: dùng dữ liệu đọc trong giao dịch tăng lượt in, gồm trạng thái, lý do hủy và cờ bản sao. Người chỉ đọc lấy lại giấy qua GET và in bản sao, không tăng lượt.
+
 ### `thuphi.service.KyThuService`
+- `XemTruocKy xemTruoc(Long khoanThuId, ThangNam ky)`: kỳ mới tính theo nhóm diện tích. Kỳ đã lập giữ số đã điều chỉnh, dùng giá chụp để bổ sung hộ còn thiếu theo lô khi kỳ chưa chốt.
 - `KyThu lay(Long id)`: để xem; 404 nếu không có.
 - `KetQuaLapKy lapKy(Long khoanThuId, KyThuForm f, String nguoiLap)`, `KetQuaLapKy lapLai(Long kyThuId)`: lập lại chỉ bổ sung hộ chưa có, hộ đã lập giữ nguyên.
 - `void dieuChinhPhaiThu(Long id, DieuChinhPhaiThuForm f)` (có `phienBan` thì đối chiếu với bản đang xem): sửa số phải thu của một hộ. Hộ đã đóng thì chỉ Quản trị viên được làm.

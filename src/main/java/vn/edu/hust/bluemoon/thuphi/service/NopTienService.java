@@ -138,7 +138,9 @@ public class NopTienService {
     /** Ghi nhận một lần in giấy xác nhận để đánh dấu "BẢN SAO" từ lần in thứ 2 trở đi. */
     @YeuCauQuyen(ghi = LanNop.class)
     @DieuTietTheo(LanNop.class)
-    public int danhDauDaIn(Long lanNopId) {
-        return db.layDeSua(LanNop.class, lanNopId).tangSoLanIn();
+    public LanNopDto danhDauDaIn(Long lanNopId) {
+        db.layDeSua(LanNop.class, lanNopId).tangSoLanIn();
+        // Cùng giao dịch giữ khóa phiếu, không ghép lượt in mới với trạng thái cũ.
+        return layLanNopDto(lanNopId);
     }
 }

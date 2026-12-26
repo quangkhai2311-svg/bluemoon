@@ -122,6 +122,8 @@ Thao tác ghi hồ sơ một người thì cài `GhiMotNguoi`: có sẵn luật 
 - `long soKhoanConNo(Long hoId)`: số khoản phí chưa nộp đủ, không cần quyền xem công nợ. Muốn số này không tăng nữa thì phải đang `canSua` hộ, nên chỉ hỏi trong `@Luat`: `DieuKienNgungHoatDong dieuKien` là một thành phần của record.
 
 ## DTO
+
+Tra cứu cư dân dùng cùng bộ lọc đã tải thành công. Khi xuất có `page`, dùng đúng phân trang tra cứu và `giaTriTrenTrang()` (9 cột). Khi bỏ `page`, duyệt theo lô với `giaTriExcel()` (11 cột). Cả hai cần quyền xuất nhân khẩu.
 ### `cudan.dto.HoDto`
 - `static HoDto tu(Ho h)`: cần căn hộ đã nạp.
 

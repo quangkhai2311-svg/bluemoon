@@ -81,7 +81,7 @@ const moKhoanThu = (props) => {
     [/^\/api\/khoan-thu\/4$/, () => json({ khoanThu: QKH, dsKy: [], dsDot: [{ id: 40, tenDot: 'Đợt 1', ngayBatDau: 'a', ngayKetThuc: 'b' }], lichSuGia: [] })],
     [/dong-gop\/dot\/40$/, () => json({ dot: { id: 40, tenDot: 'Đợt 1' }, tong: 50000, ds: [{ id: 9, maHo: 'H1', maCanHo: 'A1', soTien: 50000, trangThai: 'HOP_LE', coTheSuaHuy: true, thoiDiem: '2026-12-20T15:00:24.6' }] })],
     [/xac-nhan\/dong-gop\/9$/, () => json(PHIEU)],
-    [/xac-nhan\/dong-gop\/9\/in$/, () => json({ soLanIn: 1, laBanSao: false }), 'POST'],
+    [/xac-nhan\/dong-gop\/9\/in$/, () => json({ ...PHIEU, soLanIn: 1, laBanSao: false }), 'POST'],
     [/dong-gop\/9\/huy$/, () => json({}), 'POST'], [/mo-chot$/, () => json({}), 'POST']);
   return render(<KhoanThuPage liveTick={0} {...props} />);
 };

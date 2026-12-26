@@ -1,6 +1,6 @@
 # Ma trận tiêu chí chấp nhận → test tự động
 
-60/60 tiêu chí chấp nhận của 18 user story có test tự động đạt (88 test khác nhau), theo lần chạy 25/12/2026 18:43.
+60/60 tiêu chí chấp nhận của 18 user story có test tự động đạt (93 test khác nhau), theo lần chạy 26/12/2026 13:52.
 
 Sinh bởi [tao_ma_tran_ac.py](tao_ma_tran_ac.py) từ kết quả surefire và vitest, không sửa tay. Các sheet *Kiểm thử AC* trong `docs/sprint-*/` là hồ sơ tại cuối từng sprint, một phần test ở đó đã được thay khi chuyển sang REST API + React.
 
@@ -27,14 +27,14 @@ Sinh bởi [tao_ma_tran_ac.py](tao_ma_tran_ac.py) từ kết quả surefire và 
 | US-006 | AC2 | Given nhân khẩu đang thuộc hộ, When ghi tạm vắng có ngày bắt đầu và kết thúc, Then trong khoảng đó hiển thị Tạm vắng, vẫn thuộc hộ cũ. | `CuDanTest.US006_TamTruTamVang.AC2_tamVangVanThuocHoCu` | Đạt |
 | US-006 | AC3 | Given ngày kết thúc trước ngày bắt đầu, When lưu, Then từ chối. | `CuDanTest.US006_TamTruTamVang.AC3_ngayKetThucTruocNgayBatDauThiTuChoi` | Đạt |
 | US-007 | AC1 | Given có tiêu chí lọc (hộ, căn hộ, họ tên, loại cư trú), When tra cứu, Then hiện đúng các nhân khẩu khớp tiêu chí. | `TraCuuCuDanTest.US007_TraCuuXuatDanhSach.AC1_dongTamTruCoThoiHanVaNoiThuongTru`<br>`TraCuuCuDanTest.US007_TraCuuXuatDanhSach.AC1_hienDungNhanKhauKhopTieuChi` | Đạt |
-| US-007 | AC2 | Given danh sách đã lọc, When xuất file, Then file có đúng các dòng và cột đang hiển thị. | `GoiApiNgauNhienTest.tepExcelKhopVoiTrang` | Đạt |
+| US-007 | AC2 | Given danh sách đã lọc, When xuất file, Then file có đúng các dòng và cột đang hiển thị. | `GoiApiNgauNhienTest.tepExcelKhopVoiTrang`<br>`doi-du-lieu.test.jsx.US-007 AC2 – xóa lọc thất bại thì không xuất toàn bộ thay cho H001`<br>`Sprint23ApiTest.luongDayDuSprint2VaSprint3QuaRestApi` | Đạt |
 | US-007 | AC3 | Given không ai khớp tiêu chí, When tra cứu, Then báo không tìm thấy. | `TraCuuCuDanTest.US007_TraCuuXuatDanhSach.AC3_khongAiKhopThiTraDanhSachRong`<br>`khong-tim-thay.test.jsx.US-007 AC3 Tra cứu cư dân: hỏi không được thì báo lỗi, không nói là không có`<br>`khong-tim-thay.test.jsx.US-007 AC3 Tra cứu cư dân: không ai khớp thì báo rõ`<br>`khong-tim-thay.test.jsx.US-007 AC3 Tra cứu cư dân: đang chờ trả lời thì chưa kết luận`<br>`khong-tim-thay.test.jsx.US-007 AC3: đang có người mà lọc ra rỗng thì bảng cũ mất, thay bằng câu báo` | Đạt |
 | US-008 | AC1 | Given mã khoản thu chưa có, When tạo và chọn bắt buộc hoặc tự nguyện, Then lưu đúng loại. | `ThuPhiTest.US008_KhoanThu.AC1_luuDungLoaiBatBuocHoacTuNguyen` | Đạt |
 | US-008 | AC2 | Given đơn giá âm, When lưu, Then từ chối. | `ThuPhiTest.US008_KhoanThu.AC2_donGiaAmThiTuChoi` | Đạt |
 | US-008 | AC3 | Given mã khoản thu trùng, When lưu, Then từ chối. | `ThuPhiTest.US008_KhoanThu.AC3_maTrungThiTuChoi` | Đạt |
 | US-008 | AC4 | Given khoản thu tự nguyện, When mở đợt với ngày bắt đầu và ngày kết thúc, Then đợt nhận đóng góp trong khoảng thời gian đó. | `ThuPhiTest.US008_KhoanThu.AC4_dotCoNgayKetThucTruocNgayBatDauThiTuChoi`<br>`ThuPhiTest.US008_KhoanThu.AC4_dotNhanDongGopTrongKhoangThoiGian` | Đạt |
 | US-009 | AC1 | Given hộ có diện tích và khoản thu có đơn giá, When lập kỳ, Then số phải thu bằng diện tích × đơn giá. | `ThuPhiTest.US009_LapKy.AC1_khoanCoDinhTheoHo`<br>`ThuPhiTest.US009_LapKy.AC1_lamTronDenDong`<br>`ThuPhiTest.US009_LapKy.AC1_soPhaiThuBangDienTichNhanDonGia` | Đạt |
-| US-009 | AC2 | Given hộ đã có khoản trong kỳ, When lập lại, Then không tạo trùng. | `ThuPhiTest.US009_LapKy.AC2_lapLaiKhongDoiSoDaThu`<br>`ThuPhiTest.US009_LapKy.AC2_lapLaiKhongTaoTrung` | Đạt |
+| US-009 | AC2 | Given hộ đã có khoản trong kỳ, When lập lại, Then không tạo trùng. | `ThuPhiTest.US009_LapKy.AC2_lapLaiKhongDoiSoDaThu`<br>`ThuPhiTest.US009_LapKy.AC2_lapLaiKhongTaoTrung`<br>`XemTruocKyDaLapTest.giuMienGiamBoSungHoMoiVaKhongDuBaoThemSauChot`<br>`XemTruocKyDaLapTest.tongDuKienPhaiKhopSoSauLapLaiKhiDienTichThayDoi` | Đạt |
 | US-009 | AC3 | Given hộ thiếu diện tích, When lập kỳ, Then đánh dấu chưa lập được, không ghi 0 đ. | `ThuPhiTest.US009_LapKy.AC3_thieuDienTichThiDanhDauChuaLapDuoc` | Đạt |
 | US-010 | AC1 | Given hộ còn thiếu tiền trong kỳ, When ghi một lần nộp, Then số còn thiếu giảm đúng bằng số vừa nộp. | `ThuPhiTest.US010_GhiNop.AC1_soConThieuGiamDungBangSoVuaNop` | Đạt |
 | US-010 | AC2 | Given số tiền ≤ 0 hoặc không phải số, When lưu, Then từ chối. | `ThuPhiTest.US010_GhiNop.AC2_soTienKhongDuongHoacKhongPhaiSoThiTuChoi` | Đạt |
@@ -47,13 +47,13 @@ Sinh bởi [tao_ma_tran_ac.py](tao_ma_tran_ac.py) từ kết quả surefire và 
 | US-012 | AC2 | Given hộ không tham gia, When xem nợ, Then hộ không bị tính nợ. | `DongGopTest.US012_DongGop.AC2_hoKhongThamGiaKhongBiTinhNo` | Đạt |
 | US-012 | AC3 | Given số tiền ≤ 0, When lưu, Then từ chối. | `DongGopTest.US012_DongGop.AC3_soTienKhongDuongHoacKhongPhaiSoThiTuChoi` | Đạt |
 | US-012 | AC4 | Given đợt đóng góp đã kết thúc, When ghi đóng góp, Then từ chối. | `DongGopTest.US012_DongGop.AC4_dotDaKetThucThiTuChoi` | Đạt |
-| US-013 | AC1 | Given giao dịch đã lưu, When xuất xác nhận, Then có mã giao dịch, hộ, khoản, số tiền, ngày, người thu. | `HoiQuyThuPhiTest.US013_AC1_giayXacNhanDuMaHoKhoanTienNgayNguoiThu` | Đạt |
+| US-013 | AC1 | Given giao dịch đã lưu, When xuất xác nhận, Then có mã giao dịch, hộ, khoản, số tiền, ngày, người thu. | `HoiQuyThuPhiTest.US013_AC1_giayXacNhanDuMaHoKhoanTienNgayNguoiThu`<br>`doi-du-lieu.test.jsx.US-013 – khi nhận tin hủy từ máy khác, không in phiếu cũ dưới dạng còn hiệu lực` | Đạt |
 | US-013 | AC2 | Given xác nhận đã xuất, When xuất lại, Then giữ nguyên mã và số tiền, không tạo giao dịch mới. | `NghiepVuMoRongApiTest.luongThuPhiDieuChinhHuyInBanSaoVaChotMoSoQuaHttp`<br>`HoiQuySuaLoiTest.lanNopDaHuyKhacNoiDungTra409VaBanSaoInPhieuChinhXac` | Đạt |
 | US-014 | AC1 | Given hộ mới nộp một phần, When lọc, Then hiện hộ đó với số còn thiếu bằng số phải nộp trừ số đã nộp. | `CongNoThongKeTest.US014_LocHoConThieu.AC1_hoNopMotPhanHienVoiSoConThieuDung` | Đạt |
 | US-014 | AC2 | Given hộ đã nộp đủ, When lọc, Then không hiện. | `CongNoThongKeTest.US014_LocHoConThieu.AC2_hoDaNopDuKhongHien` | Đạt |
 | US-014 | AC3 | Given không hộ nào thiếu, When lọc, Then báo không có hộ còn thiếu. | `CongNoThongKeTest.US014_LocHoConThieu.AC3_khongHoNaoThieuThiDanhSachRong`<br>`khong-tim-thay.test.jsx.US-014 AC3 Hộ còn thiếu: hỏi không được thì báo lỗi, không nói là không có`<br>`khong-tim-thay.test.jsx.US-014 AC3 Hộ còn thiếu: không ai khớp thì báo rõ`<br>`khong-tim-thay.test.jsx.US-014 AC3 Hộ còn thiếu: đang chờ trả lời thì chưa kết luận` | Đạt |
 | US-014 | AC4 | Given dữ liệu theo NFR-002, When đo 100 lần lọc, Then đạt ngưỡng của NFR-002. | `HieuNangTest.NFR002_locHoConThieu` | Đạt |
-| US-015 | AC1 | Given các giao dịch trong khoảng chọn, When thống kê, Then tổng thực thu bằng tổng các giao dịch đó. | `CongNoThongKeTest.US015_ThongKeThucThu.AC1_tongThucThuBangTongCacGiaoDichTrongKhoang` | Đạt |
+| US-015 | AC1 | Given các giao dịch trong khoảng chọn, When thống kê, Then tổng thực thu bằng tổng các giao dịch đó. | `CongNoThongKeTest.US015_ThongKeThucThu.AC1_tongThucThuBangTongCacGiaoDichTrongKhoang`<br>`doi-du-lieu.test.jsx.US-015 – đổi khoảng ngày thất bại thì không xuất khoảng mới thay cho bảng cũ` | Đạt |
 | US-015 | AC2 | Given giao dịch ngoài khoảng chọn, When thống kê, Then không cộng. | `CongNoThongKeTest.US015_ThongKeThucThu.AC2_giaoDichNgoaiKhoangKhongCong` | Đạt |
 | US-015 | AC3 | Given có cả phí bắt buộc và đóng góp tự nguyện, When thống kê, Then tách riêng hai loại. | `CongNoThongKeTest.US015_ThongKeThucThu.AC3_tachRiengPhiBatBuocVaDongGopTuNguyen` | Đạt |
 | US-016 | AC1 | Given tài khoản đang hoạt động và đúng mật khẩu, When đăng nhập, Then vào được hệ thống. | `Sprint1ApiTest.US016_dangNhapJwtVaChanChuaDangNhap` | Đạt |

@@ -30,7 +30,10 @@ import vn.edu.hust.bluemoon.cudan.service.TraCuuService;
 @RequestMapping("/api")
 public class CuDanMoRongApiController {
 
-    /** Các cột hiển thị và xuất file, theo đúng thứ tự. */
+    private static final List<String> COT_TRANG = List.of("Mã NK", "Họ tên", "Ngày sinh", "Giới tính", "Số CCCD",
+            "Quan hệ chủ hộ", "Hộ / Căn hộ", "Loại cư trú", "Thời hạn / Địa điểm");
+
+    /** Bản đầy đủ tách các cột ghép để lọc trong Excel. */
     private static final List<String> COT = List.of("Mã nhân khẩu", "Họ tên", "Ngày sinh", "Giới tính", "Số CCCD", "Quan hệ với chủ hộ",
             "Mã hộ", "Căn hộ", "Loại cư trú", "Thời hạn", "Nơi thường trú / nơi đến");
 
@@ -92,9 +95,18 @@ public class CuDanMoRongApiController {
             @RequestParam(required = false) String maCanHo,
             @RequestParam(required = false) String hoTen,
             @RequestParam(required = false) LoaiCuTru loai,
+            @RequestParam(required = false) Integer page,
+            @RequestParam(defaultValue = "100") int size,
             HttpServletResponse response) throws IOException {
         String ten = "danh-sach-nhan-khau-" + LocalDate.now(clock).format(DateTimeFormatter.BASIC_ISO_DATE) + ".xlsx";
 
+        if (page != null) {
+            var ds = traCuuService.traCuu(maHo, maCanHo, hoTen, loai, page, size);
+            ExcelHttp.ghi(response, ten, "Nhân khẩu", COT_TRANG, writer -> {
+                for (var dong : ds) writer.ghi(dong.giaTriTrenTrang());
+            });
+            return;
+        }
         ExcelHttp.ghi(response, ten, "Nhân khẩu", COT, writer ->
                 traCuuService.duyet(maHo, maCanHo, hoTen, loai, d -> writer.ghi(d.giaTriExcel())));
     }

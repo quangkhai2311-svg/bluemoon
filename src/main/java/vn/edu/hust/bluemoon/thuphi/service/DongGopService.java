@@ -151,7 +151,9 @@ public class DongGopService {
     /** Ghi nhận một lần in giấy xác nhận đóng góp để đánh dấu "BẢN SAO" từ lần in thứ 2 trở đi. */
     @YeuCauQuyen(ghi = DongGop.class)
     @DieuTietTheo(DongGop.class)
-    public int danhDauDaIn(Long dongGopId) {
-        return db.layDeSua(DongGop.class, dongGopId).tangSoLanIn();
+    public DongGopDto danhDauDaIn(Long dongGopId) {
+        db.layDeSua(DongGop.class, dongGopId).tangSoLanIn();
+        // Cùng giao dịch giữ khóa phiếu, không ghép lượt in mới với trạng thái cũ.
+        return layDongGopDto(dongGopId);
     }
 }

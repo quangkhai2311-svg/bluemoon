@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import { useLanCuoi } from '../PhanTrang.jsx';
+import React, { useEffect, useState } from 'react';
 import { apiFetch, formatTien } from '../api.js';
 
 /**
@@ -11,6 +12,14 @@ export default function KyCuaKhoanThu({
 }) {
   const { fieldErr, dangGui, setMsg, setErr, setFieldErr, danhDau, chay } = thaoTac;
   const [xemTruoc, setXemTruoc] = useState(null);
+
+  const hoi = useLanCuoi();
+  useEffect(() => {
+    hoi();
+    setXemTruoc(null);
+  }, [hoi, chiTiet, kyForm.thang, kyForm.nam]);
+  const daChot = xemTruoc?.daLap && chiTiet.dsKy.some(ky =>
+    ky.thang === xemTruoc.thang && ky.nam === xemTruoc.nam && ky.daChot);
 
   const lapKy = (e) => {
     e.preventDefault();
@@ -38,13 +47,14 @@ export default function KyCuaKhoanThu({
     setErr('');
     setFieldErr({});
     setXemTruoc(null);
+    const conMoi = hoi();
     const conO = danhDau();
     try {
       const params = new URLSearchParams({ thang: kyForm.thang, nam: kyForm.nam });
       const kq = await apiFetch(`/api/khoan-thu/${chiTiet.khoanThu.id}/xem-truoc?${params}`);
-      if (conO()) setXemTruoc(kq);
+      if (conMoi() && conO()) setXemTruoc(kq);
     } catch (e) {
-      if (!conO()) return;
+      if (!conMoi() || !conO()) return;
       setErr(e.message);
       setFieldErr(e.loi || {});
     }
@@ -99,6 +109,7 @@ export default function KyCuaKhoanThu({
             <div className="field">
               <label>Hạn nộp</label>
               <input type="date" value={kyForm.hanNop} onChange={(e) => setKyForm({ ...kyForm, hanNop: e.target.value })} />
+              {fieldErr.hanNop && <span className="err">{fieldErr.hanNop}</span>}
             </div>
           </div>
           <div className="actions">
@@ -118,7 +129,8 @@ export default function KyCuaKhoanThu({
                   {xemTruoc.soHoThieuDienTich > xemTruoc.canThieuDienTich.length && '…'}
                 </div>
               )}
-              {xemTruoc.daLap && <div>Kỳ này đã lập rồi. Lập nữa chỉ bổ sung hộ còn thiếu, hộ đã lập giữ nguyên.</div>}
+              {daChot && <div>Kỳ đã chốt sổ. Số liệu giữ nguyên theo sổ đã chốt.</div>}
+              {xemTruoc.daLap && !daChot && <div>Kỳ này đã lập rồi. Lập nữa chỉ bổ sung hộ còn thiếu, hộ đã lập giữ nguyên.</div>}
             </div>
           )}
         </form>

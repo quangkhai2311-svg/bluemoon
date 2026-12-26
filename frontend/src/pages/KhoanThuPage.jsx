@@ -37,6 +37,7 @@ export default function KhoanThuPage({
   const [kyForm, setKyForm] = useState({ thang: now.getMonth() + 1, nam: now.getFullYear(), hanNop: '' });
   const [dotForm, setDotForm] = useState({ tenDot: '', ngayBatDau: '', ngayKetThuc: '' });
   const [dangMoDot, motLanMoDot] = useMotLan();
+  const [kyIdDangChon, setKyIdDangChon] = useState(null);
   const [dieuChinh, setDieuChinh] = useState(null);
   const listAbortRef = useRef(null);
   const thaoTac = useThaoTac();
@@ -63,12 +64,16 @@ export default function KhoanThuPage({
       setSelected(null);
       xacNhan.dong();
       setDieuChinh(null);
+      setKyIdDangChon(null);
       load(null);
     }
     setDetail({ id });
   }
 
   function loadKy(id) {
+    // Hết hiệu lực cả phản hồi của thao tác điều chỉnh đã gửi ở kỳ trước.
+    dangChon.current = { ...dangChon.current, kyId: id };
+    setKyIdDangChon(id);
     setDieuChinh(null);
     load(`/api/ky-thu/${id}`);
   }
@@ -146,23 +151,23 @@ export default function KhoanThuPage({
             {selected.khoanThu.maKhoanThu} — {selected.khoanThu.tenKhoanThu} ({selected.khoanThu.tenLoai})
           </h2>
 
-          <DonGiaKhoanThu key={selected.khoanThu.id} chiTiet={selected} coQuyenSua={coQuyenSua} coQuyenDoiGia={coQuyenDoiGia}
+          <DonGiaKhoanThu key={`DonGiaKhoanThu-${selected.khoanThu.id}`} chiTiet={selected} coQuyenSua={coQuyenSua} coQuyenDoiGia={coQuyenDoiGia}
                           onXong={(thongBao) => { setErr(''); setMsg(thongBao); loadList(); taiLai(); }} />
 
           {selected.khoanThu.loai === 'BAT_BUOC' ? (
-            <KyCuaKhoanThu key={selected.khoanThu.id} chiTiet={selected} kyForm={kyForm} setKyForm={setKyForm} thaoTac={thaoTac}
+            <KyCuaKhoanThu key={`KyCuaKhoanThu-${selected.khoanThu.id}`} chiTiet={selected} kyForm={kyForm} setKyForm={setKyForm} thaoTac={thaoTac}
                            onTaiLai={taiLai} onXemKy={loadKy} onDaHuy={() => { load(null); taiLai(); }} onDaDoiChot={daDoiChot}
                            coQuyenLapKy={coQuyenLapKy} coQuyenLapLai={coQuyenLapLai} coQuyenChotKy={coQuyenChotKy}
                            coQuyenMoChot={coQuyenMoChot} coQuyenHuyKy={coQuyenHuyKy} coQuyenXemPhaiThu={coQuyenXemPhaiThu} />
           ) : (
-            <DotDongGop key={selected.khoanThu.id} chiTiet={selected} dotForm={dotForm} setDotForm={setDotForm}
+            <DotDongGop key={`DotDongGop-${selected.khoanThu.id}`} chiTiet={selected} dotForm={dotForm} setDotForm={setDotForm}
                         dangMo={dangMoDot} motLanMo={motLanMoDot} thaoTac={thaoTac} xacNhan={xacNhan} liveTick={liveTick} onTaiLai={taiLai}
                         coQuyenMoDot={coQuyenMoDot} coQuyenXuat={coQuyenXuat} coQuyenDongGop={coQuyenDongGop} coQuyenXemDongGop={coQuyenXemDongGop} />
           )}
         </div>
       )}
 
-      {kyDetail && (
+      {kyDetail && kyDetail.kyThu.id === kyIdDangChon && (
         <BangPhaiThu du={bangPhaiThu} dieuChinh={dieuChinh} setDieuChinh={setDieuChinh} thaoTac={thaoTac} coQuyenPhaiThu={coQuyenPhaiThu} />
       )}
     </div>

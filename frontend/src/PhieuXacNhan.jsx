@@ -2,12 +2,13 @@ import React, { useState } from 'react';
 import { flushSync } from 'react-dom';
 import { apiFetch, formatTien } from './api.js';
 import { hienThoiDiem } from './ngayGio.js';
+import { useMotLan } from './motLan.js';
 import { useLanCuoi } from './PhanTrang.jsx';
 
 /** US-013: xem và in giấy xác nhận. loai: 'nop-tien' hoặc 'dong-gop'. Trang chỉ việc đặt `khung` vào chỗ muốn hiện. */
 export function usePhieuXacNhan({ coQuyenIn, onError }) {
   const hoi = useLanCuoi();
-  const [dangIn, setDangIn] = useState(false);
+  const [dangIn, inMotLan] = useMotLan();
   const [dang, setDang] = useState(null); // { loai, id, phieu }
 
   const dong = () => {
@@ -27,36 +28,33 @@ export function usePhieuXacNhan({ coQuyenIn, onError }) {
     }
   };
 
-  const inPhieu = async () => {
-    if (dangIn) return;
+  const inPhieu = () => inMotLan(async () => {
     const conMoi = hoi();
     onError('');
-    if (coQuyenIn) {
-      setDangIn(true);
-      try {
-        const kq = await apiFetch(`/api/xac-nhan/${dang.loai}/${dang.id}/in`, { method: 'POST' });
-        if (!conMoi()) return;
-        if (!Number.isSafeInteger(kq?.soLanIn) || kq.soLanIn <= dang.phieu.soLanIn ||
-            kq.laBanSao !== (kq.soLanIn > 1)) throw new Error('Lượt in không hợp lệ');
-        flushSync(() => setDang(old => old && { ...old, phieu: { ...old.phieu,
-          soLanIn: kq.soLanIn, laBanSao: kq.laBanSao } }));
-      } catch {
-        if (conMoi()) {
-          dong();
-          onError('Chưa xác nhận được lượt in. Hãy mở lại phiếu để kiểm tra trước khi in.');
-        }
-        return;
-      } finally {
-        setDangIn(false);
+    const url = `/api/xac-nhan/${dang.loai}/${dang.id}`;
+    try {
+      // Người chỉ xem lấy bản mới nhất mà không tăng lượt in. Người có quyền nhận
+      // toàn bộ chứng từ trong cùng giao dịch đánh dấu in, kể cả lý do hủy.
+      const moi = coQuyenIn ? await apiFetch(url + '/in', { method: 'POST' }) : await apiFetch(url);
+      if (!conMoi()) return;
+      const ma = moi?.maGiaoDich || moi?.maPhieu;
+      if (!ma || ma !== (dang.phieu.maGiaoDich || dang.phieu.maPhieu) ||
+          !['HOP_LE', 'DA_HUY'].includes(moi.trangThai) || moi.soTien !== dang.phieu.soTien ||
+          !Number.isSafeInteger(moi.soLanIn) || moi.soLanIn < 0 ||
+          (coQuyenIn && (moi.soLanIn <= dang.phieu.soLanIn || moi.laBanSao !== (moi.soLanIn > 1)))) {
+        throw new Error('Chứng từ không khớp');
       }
+      const phieu = coQuyenIn ? moi : { ...moi, laBanSao: true };
+      flushSync(() => setDang({ ...dang, phieu }));
+    } catch {
+      if (conMoi()) {
+        dong();
+        onError('Chưa xác nhận được lượt in. Hãy mở lại phiếu để kiểm tra trước khi in.');
+      }
+      return;
     }
-    if (!conMoi()) return;
-    // Người chỉ xem có thể in bản sao, không ghi nhận lượt in bản gốc.
-    if (!coQuyenIn) {
-      flushSync(() => setDang(old => ({ ...old, phieu: { ...old.phieu, laBanSao: true } })));
-    }
-    window.print();
-  };
+    if (conMoi()) window.print();
+  });
 
   return {
     mo,

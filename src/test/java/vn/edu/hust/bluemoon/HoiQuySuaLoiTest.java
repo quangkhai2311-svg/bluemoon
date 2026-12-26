@@ -308,6 +308,11 @@ class HoiQuySuaLoiTest {
         HuyGiaoDichForm huy = new HuyGiaoDichForm();
         huy.setLyDo("Nhập sai");
         nopTienService.huy(lanId, huy, "admin");
+        http(post("/api/xac-nhan/nop-tien/" + lanId + "/in").header("Authorization", "Bearer " + adminTok))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.soLanIn").value(3))
+                .andExpect(jsonPath("$.trangThai").value("DA_HUY"))
+                .andExpect(jsonPath("$.lyDoHuy").value("Nhập sai"))
+                .andExpect(jsonPath("$.maGiaoDich").isNotEmpty());
         http(post("/api/nop-tien").header("Authorization", "Bearer " + adminTok).contentType(MediaType.APPLICATION_JSON)
                 .content(json.writeValueAsString(Map.of("khoanPhaiThuId", p.getId(), "maPhien", "phien-trung-409", "soTien", "50.000"))))
                 .andExpect(status().isConflict());

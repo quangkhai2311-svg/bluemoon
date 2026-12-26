@@ -143,8 +143,8 @@ class NghiepVuMoRongTest {
         nopTienService.ghi(f2, "admin");
 
         // Đếm số lần in: lần 1 là bản gốc, lần 2 trở đi là bản sao
-        assertThat(nopTienService.danhDauDaIn(lan1.getId())).isEqualTo(1);
-        assertThat(nopTienService.danhDauDaIn(lan1.getId())).isEqualTo(2);
+        assertThat(nopTienService.danhDauDaIn(lan1.getId()).soLanIn()).isEqualTo(1);
+        assertThat(nopTienService.danhDauDaIn(lan1.getId()).soLanIn()).isEqualTo(2);
         assertThat(nopTienService.layLanNopDto(lan1.getId()).soLanIn()).isEqualTo(2);
 
         String homNay = LocalDate.now().toString();
@@ -194,6 +194,10 @@ class NghiepVuMoRongTest {
 
         dongGopService.huy(kqDg.getId(), new HuyGiaoDichForm("Nhập nhầm hộ"), "admin");
         assertThat(dongGopService.chiTietDot(dot.getId()).tong()).isEqualByComparingTo("0");
+        var daHuy = dongGopService.danhDauDaIn(kqDg.getId());
+        assertThat(daHuy.trangThai()).isEqualTo("DA_HUY");
+        assertThat(daHuy.lyDoHuy()).isEqualTo("Nhập nhầm hộ");
+        assertThat(daHuy.soLanIn()).isEqualTo(1);
     }
 
     @Test

@@ -63,3 +63,20 @@ it('bấm đúp chỉ mở một đợt, kể cả khi đổi sang khoản khác
   await waitFor(() => expect(screen.getByRole('button', { name: 'Mở đợt đóng góp' })).toBeDisabled());
   expect(ghi).toEqual(['/api/khoan-thu/3/dot']);
 });
+
+it('bỏ dự kiến cũ và phản hồi về muộn khi đổi tháng hoặc năm', async () => {
+  mo();
+  await chon('K1');
+  fireEvent.change(o('Tháng *'), { target: { value: '7' } });
+  fireEvent.click(screen.getByText('Xem trước'));
+  await screen.findByText(/Dự kiến tháng/);
+  fireEvent.change(o('Tháng *'), { target: { value: '8' } });
+  expect(screen.queryByText(/Dự kiến tháng/)).toBeNull();
+  let traLoi;
+  may.apiFetch.mockReturnValueOnce(new Promise(resolve => { traLoi = resolve; }));
+  fireEvent.click(screen.getByText('Xem trước'));
+  const form = screen.getByText('Xem trước').closest('form');
+  fireEvent.change(within(form).getByText('Năm *').parentElement.querySelector('input'), { target: { value: '2031' } });
+  await act(async () => { traLoi({ thang: 8, nam: 2026, donGia: 1, soHoLapDuoc: 3, tongDuKien: 3 }); });
+  expect(screen.queryByText(/Dự kiến tháng/)).toBeNull();
+});

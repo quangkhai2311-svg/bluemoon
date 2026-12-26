@@ -52,7 +52,6 @@ import vn.edu.hust.bluemoon.thuphi.entity.KhoanPhaiThu.KetQuaTinh;
 import vn.edu.hust.bluemoon.thuphi.entity.KhoanThu;
 import vn.edu.hust.bluemoon.thuphi.entity.KyThu;
 import vn.edu.hust.bluemoon.thuphi.entity.LanNop;
-import vn.edu.hust.bluemoon.thuphi.truyvan.HoiThuPhi.CoKyTrongThang;
 import vn.edu.hust.bluemoon.thuphi.truyvan.HoiThuPhi.IdKhoanCuaKy;
 import vn.edu.hust.bluemoon.thuphi.truyvan.HoiThuPhi.IdKy;
 import vn.edu.hust.bluemoon.thuphi.truyvan.HoiThuPhi.KhoanPhaiThuCuaKy;
@@ -121,6 +120,9 @@ public class KyThuService {
     public XemTruocKy xemTruoc(Long khoanThuId, @Valid ThangNam ky) {
         KhoanThu k = khoanThuService.lay(khoanThuId);
         LocalDate dauThang = ky.dauThang();
+        TinhHinhKy kyTruoc = tinhHinh(dauThang.minusMonths(1), khoanThuId);
+        TinhHinhKy daCo = tinhHinh(dauThang, khoanThuId);
+        if (daCo != null) return xemTruocLapLai(daCo, kyTruoc);
         BigDecimal donGia = k.donGiaLapKy(dauThang);
         long soHoLapDuoc = 0, soHoThieuDienTich = 0;
         BigDecimal tong = BigDecimal.ZERO;
@@ -133,12 +135,50 @@ public class KyThuService {
                 tong = tong.add(tien.multiply(BigDecimal.valueOf(nhom.soHo())));
             }
         }
-        LocalDate truoc = dauThang.minusMonths(1);
-        TinhHinhKy kyTruoc = db.hoi(new TinhHinhThu(truoc.getYear(), truoc.getMonthValue(), khoanThuId))
-                .stream().findFirst().orElse(null);
         return new XemTruocKy(ky.thang(), ky.nam(), donGia, soHoLapDuoc, soHoThieuDienTich,
                 soHoThieuDienTich == 0 ? List.of() : db.hoi(new CanThieuDienTich(PageRequest.of(0, 20))),
-                tong, kyTruoc, db.hoi(new CoKyTrongThang(ky.nam(), ky.thang(), khoanThuId)));
+                tong, kyTruoc, false);
+    }
+
+    private TinhHinhKy tinhHinh(LocalDate thang, Long khoanThuId) {
+        return db.hoi(new TinhHinhThu(thang.getYear(), thang.getMonthValue(), khoanThuId))
+                .stream().findFirst().orElse(null);
+    }
+
+    /** Cộng trên số đã lập, kể cả miễn giảm và hộ đã đóng. Chỉ tính thêm hộ mà lập lại sẽ bổ sung. */
+    private XemTruocKy xemTruocLapLai(TinhHinhKy so, TinhHinhKy truoc) {
+        KyThu ky = lay(so.kyThuId());
+        long soHoLapDuoc = so.soHo() - so.soHoChuaLap();
+        long soHoThieuDienTich = 0;
+        BigDecimal tong = so.phaiThu();
+        List<String> canThieuDienTich = new ArrayList<>();
+        long sauId = 0;
+        while (true) {
+            List<HoLapKy> lo = db.hoi(new LoHoDangO(sauId, PageRequest.of(0, SO_HO_MOI_LO)));
+            if (lo.isEmpty()) break;
+            var daCo = khoanCuaLo(ky.getId(), lo);
+            for (HoLapKy ho : lo) {
+                KhoanTrongKy cu = daCo.get(ho.id());
+                if (cu != null && cu.daLap()) continue;
+                if (ky.isDaChot() && cu == null) continue;
+                BigDecimal tien = ky.isDaChot() ? null : soTien(ky.getCachTinh(), ky.getDonGia(), ho.dienTich());
+                if (tien == null) {
+                    soHoThieuDienTich++;
+                    if (canThieuDienTich.size() < 20) canThieuDienTich.add(ho.maCanHo());
+                } else {
+                    soHoLapDuoc++;
+                    tong = tong.add(tien);
+                }
+            }
+            if (lo.size() < SO_HO_MOI_LO) break;
+            sauId = lo.getLast().id();
+        }
+        return new XemTruocKy(ky.getThang(), ky.getNam(), ky.getDonGia(), soHoLapDuoc, soHoThieuDienTich, canThieuDienTich, tong, truoc, true);
+    }
+
+    private Map<Long, KhoanTrongKy> khoanCuaLo(Long kyId, List<HoLapKy> lo) {
+        return db.hoi(new KhoanPhaiThuCuaNhomHo(kyId, lo.stream().map(HoLapKy::id).toList())).stream()
+                .collect(Collectors.toMap(KhoanTrongKy::hoId, Function.identity()));
     }
 
     /**
@@ -235,9 +275,7 @@ public class KyThuService {
         Map<Long, KetQuaTinh> tinhLai = new HashMap<>();
         for (int i = 0; i < tatCa.size(); i += SO_HO_MOI_LO) {
             List<HoLapKy> dsHo = tatCa.subList(i, Math.min(tatCa.size(), i + SO_HO_MOI_LO));
-            Map<Long, KhoanTrongKy> daCoLo = kyMoi ? Map.of()
-                    : db.hoi(new KhoanPhaiThuCuaNhomHo(kyId, dsHo.stream().map(HoLapKy::id).toList())).stream()
-                            .collect(Collectors.toMap(KhoanTrongKy::hoId, Function.identity()));
+            Map<Long, KhoanTrongKy> daCoLo = kyMoi ? Map.of() : khoanCuaLo(kyId, dsHo);
 
             List<KetQuaTinh> moi = new ArrayList<>(dsHo.size());
             for (HoLapKy ho : dsHo) {

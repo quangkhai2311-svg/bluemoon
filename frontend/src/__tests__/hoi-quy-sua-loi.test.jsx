@@ -95,7 +95,7 @@ describe('Hồi quy sửa lỗi frontend', () => {
         return json({ maGiaoDich: 'NT-000007', maHo: 'H1', maCanHo: 'A1', chuHo: 'An', noiDung: 'Phí', soTien: 100000, soTienBangChu: 'Một trăm nghìn đồng', trangThai: 'HOP_LE', soLanIn: 1, laBanSao: false });
       }
       if (u === '/api/xac-nhan/nop-tien/7/in' && o.method === 'POST') {
-        return json({ soLanIn: 2, laBanSao: true });
+        return json({ maGiaoDich: 'NT-000007', trangThai: 'HOP_LE', soTien: 100000, soLanIn: 2, laBanSao: true });
       }
       if (u === '/api/nop-tien/7/huy' && o.method === 'POST') return json({});
       if (u.startsWith('/api/nop-tien?')) {
